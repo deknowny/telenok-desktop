@@ -1,0 +1,160 @@
+name: Telenok Linux.
+
+# Telenok's Linux x64 Release build (upstream linux.yml adapted, Rocky Linux 8
+# docker image, glibc >= 2.28).
+# - Keys: repository secrets TELENOK_API_ID / TELENOK_API_HASH (never in git).
+# - Libraries: every Dockerfile stage is built on its own and cached in the
+#   GitHub Actions cache under its own scope right after it finishes. A stage
+#   build is cut at the time budget, so a run that hits the limit keeps all
+#   finished stages and a re-run continues from there.
+# - Artifact: Telenok-linux-x64.tar.gz (stripped binary) with sha256 sums.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude-desktop-ci
+    paths:
+      - '.github/workflows/telenok-linux.yml'
+
+concurrency:
+  group: telenok-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+
+  linux:
+    name: Linux x64 Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    env:
+      IMAGE_TAG: tdesktop:centos_env
+      # Seconds the library stages may take in one run, from the job start.
+      LIBS_BUDGET: 17400
+
+    steps:
+      - name: Runner.
+        run: |
+          echo "JOB_START=$(date +%s)" >> $GITHUB_ENV
+          echo "CPUs: $(nproc)"; free -g; df -h /
+
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: First set up.
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          curl -sSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
+          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+          echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
+          cd Telegram/build/docker/centos_env
+          poetry install
+          DOCKERFILE=$(DEBUG= LTO= poetry run gen_dockerfile)
+          echo "$DOCKERFILE" > Dockerfile
+          rm -rf __pycache__
+
+      - name: Free up some disk space.
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Set up Docker Buildx.
+        id: setup-buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Expose the cache service to buildx.
+        uses: crazy-max/ghaction-github-runtime@v3
+
+      - name: Libraries.
+        working-directory: Telegram/build/docker/centos_env
+        run: |
+          STAGES=$(sed -n 's/^FROM [^ ]* AS \([A-Za-z0-9_-]*\)$/\1/p' Dockerfile)
+          FROM_ARGS=()
+          for s in $STAGES; do FROM_ARGS+=(--cache-from "type=gha,scope=telenok-linux-$s"); done
+          for s in $STAGES; do
+            left=$(( JOB_START + LIBS_BUDGET - $(date +%s) ))
+            if [ "$left" -le 60 ]; then
+              echo "::warning::time budget is over before stage $s; re-run to continue"
+              exit 1
+            fi
+            echo "::group::stage $s (budget ${left}s)"
+            start=$(date +%s)
+            timeout --signal=INT "$left" docker buildx build . --progress=plain \
+              --target "$s" \
+              "${FROM_ARGS[@]}" \
+              --cache-to "type=gha,scope=telenok-linux-$s,mode=max,ignore-error=true"
+            echo "::endgroup::"
+            echo "stage $s: $(( $(date +%s) - start ))s"
+          done
+          docker buildx build . --progress=plain --load -t "$IMAGE_TAG" "${FROM_ARGS[@]}"
+          docker buildx prune -af >/dev/null || true
+          df -h /
+
+      - name: Restore Telenok cache.
+        id: cache-tdesktop
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-linux-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: telenok-linux-ccache-
+
+      - name: Telenok build.
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: |
+          [ -n "$TELENOK_API_ID" ] || { echo "TELENOK_API_ID secret is not set"; exit 1; }
+          [ -n "$TELENOK_API_HASH" ] || { echo "TELENOK_API_HASH secret is not set"; exit 1; }
+          mkdir -p "$CCACHE_DIR"
+          ccache -z
+          start=$(date +%s)
+          docker run --rm \
+          -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          -e CONFIG=Release \
+          -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          -e TELENOK_API_ID -e TELENOK_API_HASH \
+          $IMAGE_TAG \
+          env -u CCACHE_DISABLE bash -c '/usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            -D TDESKTOP_API_ID="$TELENOK_API_ID" \
+            -D TDESKTOP_API_HASH="$TELENOK_API_HASH" \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
+          echo "APP_BUILD_SECONDS=$(( $(date +%s) - start ))" >> $GITHUB_ENV
+          ccache --print-stats | grep -E '^(cache_miss|direct_cache_hit|preprocessed_cache_hit)' || true
+
+      - name: Save Telenok cache.
+        if: always() && steps.cache-tdesktop.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-linux-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Pack.
+        run: |
+          BIN=out/Release/Telenok
+          test -f "$BIN"
+          mkdir -p artifact
+          strip -o artifact/Telenok "$BIN"
+          cd artifact
+          tar -czf Telenok-linux-x64.tar.gz Telenok
+          sha256sum Telenok Telenok-linux-x64.tar.gz > SHA256SUMS
+          git rev-parse HEAD > COMMIT
+          {
+            echo "app_build_seconds=$APP_BUILD_SECONDS"
+            echo "unstripped_bytes=$(stat -c %s ../$BIN)"
+            echo "stripped_bytes=$(stat -c %s Telenok)"
+            echo "glibc_max=$(objdump -T Telenok | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          } > BUILD-STATS
+          cat SHA256SUMS COMMIT BUILD-STATS
+          rm Telenok
+
+      - uses: actions/upload-artifact@v7
+        name: Upload artifact.
+        with:
+          name: Telenok-linux-x64
+          path: artifact/
+          retention-days: 14
