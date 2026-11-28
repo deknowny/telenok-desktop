@@ -1,0 +1,248 @@
+name: Telenok Windows.
+
+# Telenok's Windows x64 Release build (upstream win.yml adapted).
+# - Keys: repository secrets TELENOK_API_ID / TELENOK_API_HASH (never in git).
+# - Libraries are built once (hours) and cached: one ThirdParty and one
+#   Libraries cache, older entries are deleted after a new one is saved. The
+#   cache is saved after every run that changed it, even when the job hits
+#   the time limit, so a re-run continues from the last finished library.
+# - Artifact: Telenok.exe and Telenok-win-x64.zip with sha256 sums; screenshots
+#   of the screens before login (.github/scripts/telenok-screens.ps1).
+# - Manual start only (workflow_dispatch).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: telenok-win-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # delete superseded cache entries
+
+jobs:
+
+  windows:
+    name: Windows x64 Release
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    env:
+      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Runner.
+        shell: pwsh
+        run: |
+          Write-Host "CPUs: $env:NUMBER_OF_PROCESSORS"
+          Write-Host ('RAM: {0:N1} GB' -f ((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB))
+          Write-Host ('C: free {0:N1} GB' -f ((Get-PSDrive C).Free / 1GB))
+
+      - name: Clean up preinstalled software.
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          # The _Instances registry is how vswhere finds Visual Studio.
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      # As upstream: a short real path C:\Users\runneradmin\TBuild, linked from
+      # the workspace (on another drive). Works because the repository is public:
+      # checkout credentials do not apply through the symlink.
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo REPO_NAME=telenok-desktop>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - name: First set up.
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "release" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+
+          echo "Configurate git for cherry-picks."
+          git config --global user.email "you@example.com"
+          git config --global user.name "Sample"
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources.
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: ThirdParty cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: telenok-win-x64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            telenok-win-x64-third-party-${{ env.CACHE_KEY }}-
+            telenok-win-x64-third-party-
+
+      - name: Libraries cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: telenok-win-x64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            telenok-win-x64-libs-${{ env.CACHE_KEY }}-
+            telenok-win-x64-libs-
+
+      - name: Cache state before.
+        shell: bash
+        run: |
+          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null || true; } ; state_hash() { state | sha256sum | cut -c1-16; }
+          echo "KEYS_BEFORE=$(state_hash)" >> $GITHUB_ENV
+          ls "$LibrariesPath"/cache_keys 2>/dev/null | tr '\n' ' ' || true
+
+      # Release libraries too (no skip-release): the app is built in Release.
+      # The step limit leaves time to save the cache before the job limit.
+      - name: Libraries.
+        id: libraries
+        timeout-minutes: 285
+        run: |
+          set CARGO_INCREMENTAL=0
+          rem breakpad's release part builds dump_syms, which needs ATL for the
+          rem 14.44 toolset (not on the runner); the app does not use it.
+          set SKIP_DUMPSYMS=1
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+
+      - name: Free up some disk space.
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
+        shell: bash
+        run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete || true
+
+      - name: Cache state after.
+        id: cache-state
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
+        shell: bash
+        run: |
+          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null || true; } ; state_hash() { state | sha256sum | cut -c1-16; }
+          AFTER=$(state_hash)
+          echo "before $KEYS_BEFORE after $AFTER"
+          ls "$LibrariesPath"/cache_keys 2>/dev/null | tr '\n' ' ' || true
+          if [ "$AFTER" != "$KEYS_BEFORE" ]; then echo "changed=true" >> $GITHUB_OUTPUT; fi
+
+      - name: Save ThirdParty cache.
+        if: always() && steps.cache-state.outputs.changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: telenok-win-x64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save Libraries cache.
+        if: always() && steps.cache-state.outputs.changed == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: telenok-win-x64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Delete superseded caches.
+        if: always() && steps.cache-state.outputs.changed == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          for prefix in telenok-win-x64-third-party- telenok-win-x64-libs-; do
+            gh cache list -R "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 --json id,key \
+              --jq ".[] | select(.key | endswith(\"-$KEEP\") | not) | .id" |
+            while read -r id; do echo "delete cache $id"; gh cache delete "$id" -R "$GITHUB_REPOSITORY"; done
+          done
+
+      - name: Telenok build.
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: |
+          if "%TELENOK_API_ID%"=="" (echo TELENOK_API_ID secret is not set & exit /b 1)
+          if "%TELENOK_API_HASH%"=="" (echo TELENOK_API_HASH secret is not set & exit /b 1)
+          cd %TBUILD%\%REPO_NAME%\Telegram
+
+          call configure.bat ^
+          x64 ^
+          -D TDESKTOP_API_ID=%TELENOK_API_ID% ^
+          -D TDESKTOP_API_HASH=%TELENOK_API_HASH% ^
+          -D CMAKE_CONFIGURATION_TYPES=Release ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
+          if errorlevel 1 exit /b 1
+
+          cmake --build ..\out --config Release --parallel
+          if errorlevel 1 exit /b 1
+
+      - name: Pack.
+        shell: bash
+        run: |
+          OUT="$TBUILD/$REPO_NAME/out/Release"
+          ls -la "$OUT"
+          mkdir -p "$GITHUB_WORKSPACE/artifact"
+          cd "$GITHUB_WORKSPACE/artifact"
+          cp "$OUT/Telenok.exe" .
+          7z a -tzip -mx=9 Telenok-win-x64.zip Telenok.exe
+          sha256sum Telenok.exe Telenok-win-x64.zip > SHA256SUMS
+          git -C "$TBUILD/$REPO_NAME" rev-parse HEAD > COMMIT
+          cat SHA256SUMS COMMIT
+          ls -la
+
+      - uses: actions/upload-artifact@v7
+        name: Upload artifact.
+        with:
+          name: Telenok-win-x64
+          path: artifact\
+          retention-days: 14
+
+      # Screens before login with an empty workdir: no account, no keys shown.
+      - name: Screenshots.
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & "$env:TBUILD\$env:REPO_NAME\.github\scripts\telenok-screens.ps1" `
+            -Exe "$env:GITHUB_WORKSPACE\artifact\Telenok.exe" `
+            -Out "$env:GITHUB_WORKSPACE\screens"
+
+      - uses: actions/upload-artifact@v7
+        name: Upload screenshots.
+        if: always()
+        continue-on-error: true
+        with:
+          name: screenshots-${{ github.sha }}
+          path: screens\
+          if-no-files-found: warn
+          retention-days: 14
