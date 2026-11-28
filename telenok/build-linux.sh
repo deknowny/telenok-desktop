@@ -7,7 +7,7 @@
 # never through the command line.
 #
 # Disk: everything temporary goes to $TELENOK_BUILD_TMP (default build-tmp/: the rendered
-# Dockerfile, a venv for it, the app's cmake/ninja tree), so `rm -rf build-tmp` cleans up.
+# Dockerfile, the app's cmake/ninja tree), so `rm -rf build-tmp` cleans up.
 # The image (tdesktop:centos_env) and result/ stay. The libraries are built like upstream's
 # GitHub CI (DEBUG= LTO=: no debug info, no fat LTO objects), which roughly halves the image;
 # set TELENOK_LIBS_DEBUG=1 / TELENOK_LIBS_LTO=1 for upstream's local defaults.
@@ -39,12 +39,18 @@ stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
     echo "[$(stamp)] rendering the Dockerfile"
-    if [ ! -x "$TMP/venv/bin/python" ]; then
-        python3 -m venv "$TMP/venv"
-        "$TMP/venv/bin/pip" install -q 'Jinja2>=3.1.6,<4'
+    export DEBUG=${TELENOK_LIBS_DEBUG:-} LTO=${TELENOK_LIBS_LTO:-} JOBS=${TELENOK_JOBS:-}
+    if python3 -c 'import jinja2' 2>/dev/null; then
+        python3 Telegram/build/docker/centos_env/gen_dockerfile.py > "$TMP/Dockerfile"
+    else
+        # No jinja2/pip/venv on the host: render in a throwaway python container.
+        docker run --rm -e DEBUG -e LTO -e JOBS \
+            -v "$ROOT/Telegram/build/docker/centos_env:/src:ro" \
+            python:3.13-alpine \
+            sh -c 'pip install -q --root-user-action=ignore "Jinja2>=3.1.6,<4" >/dev/null && python /src/gen_dockerfile.py' \
+            > "$TMP/Dockerfile"
     fi
-    DEBUG=${TELENOK_LIBS_DEBUG:-} LTO=${TELENOK_LIBS_LTO:-} JOBS=${TELENOK_JOBS:-} \
-        "$TMP/venv/bin/python" Telegram/build/docker/centos_env/gen_dockerfile.py > "$TMP/Dockerfile"
+    test -s "$TMP/Dockerfile"
 
     echo "[$(stamp)] building image $IMAGE"
     image_start=$(date +%s)
