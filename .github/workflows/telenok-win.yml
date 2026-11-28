@@ -136,6 +136,9 @@ jobs:
         timeout-minutes: 285
         run: |
           set CARGO_INCREMENTAL=0
+          rem breakpad's release part builds dump_syms, which needs ATL for the
+          rem 14.44 toolset (not on the runner); the app does not use it.
+          set SKIP_DUMPSYMS=1
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
 
       - name: Free up some disk space.
