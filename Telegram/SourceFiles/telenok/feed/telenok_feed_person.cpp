@@ -33,11 +33,9 @@ const auto kHeart = QString::fromUtf8("\xe2\x9d\xa4");
 	return uint8(int(std::max(post.hue, 0.) * kColors) % kColors);
 }
 
-[[nodiscard]] QString ShortDate(int64_t ms) {
+[[nodiscard]] QString DateText(int64_t ms) {
 	const auto date = QDateTime::fromMSecsSinceEpoch(ms).toLocalTime();
-	return (date.date() == QDate::currentDate())
-		? QLocale().toString(date.time(), QLocale::ShortFormat)
-		: langDayOfMonth(date.date());
+	return QLocale().toString(date, QLocale::ShortFormat);
 }
 
 [[nodiscard]] QString Count(int value) {
@@ -152,9 +150,7 @@ int PersonCard::imageHeight(int inner) const {
 }
 
 int PersonCard::shownTextHeight() const {
-	const auto lines = st::telenokFeedPersonCollapsedLines;
-	const auto max = lines * st::defaultTextStyle.font->height;
-	return (_expanded || _textHeight <= max) ? _textHeight : max;
+	return _textHeight;
 }
 
 QRect PersonCard::textRect() const {
@@ -266,7 +262,7 @@ QString PersonCard::infoText() const {
 			+ Count(_entry.post.stats.views));
 	}
 	if (_entry.post.publishedAt) {
-		parts.push_back(ShortDate(*_entry.post.publishedAt));
+		parts.push_back(DateText(*_entry.post.publishedAt));
 	}
 	return parts.join(u"  "_q);
 }

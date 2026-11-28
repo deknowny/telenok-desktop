@@ -30,7 +30,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
 
-#include <QtCore/QRegularExpression>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
@@ -131,15 +130,7 @@ void Section::setupChips() {
 			if (int(_topics.size()) > st::telenokFeedChipsMax) {
 				break;
 			}
-			auto label = topic.label.split(
-				QRegularExpression(u"\\s*[·,/|]\\s*"_q),
-				Qt::SkipEmptyParts).value(0).trimmed();
-			while (label.startsWith('#')) {
-				label.remove(0, 1);
-			}
-			if (!label.isEmpty()) {
-				label[0] = label[0].toUpper();
-			}
+			const auto &label = topic.label;
 			if (!label.isEmpty()) {
 				_topics.push_back({ topic.id, label });
 			}
