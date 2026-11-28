@@ -24,5 +24,9 @@ constexpr auto AppName = "Telenok"_cs;
 constexpr auto AppFile = "Telenok"_cs;
 constexpr auto AppVersion = 7004007;
 constexpr auto AppVersionStr = "7.4.7";
+// Telenok release version, shown to people. AppVersion above stays the
+// upstream base: local data migrations and the version sent to Telegram
+// servers depend on it.
+constexpr auto TelenokVersionStr = "0.1.0";
 constexpr auto AppBetaVersion = false;
 constexpr auto AppAlphaVersion = TDESKTOP_ALPHA_VERSION;

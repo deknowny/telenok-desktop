@@ -2178,6 +2178,8 @@ PRIVATE
     tde2e/tde2e_integration.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
+    telenok/telenok_links.cpp
+    telenok/telenok_links.h
     test/test_activation.cpp
     test/test_activation.h
     test/test_agent.cpp

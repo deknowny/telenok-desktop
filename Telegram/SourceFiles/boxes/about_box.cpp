@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_channel.h"
 #include "core/update_checker.h"
 #include "core/version.h"
+#include "telenok/telenok_links.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
@@ -44,22 +45,29 @@ rpl::producer<TextWithEntities> Text1() {
 }
 
 rpl::producer<TextWithEntities> Text2() {
+	// Telenok: the fork's own sources, not the upstream repository. The
+	// repository is private for now, so it is shown as text, not a link.
 	return tr::lng_about_text2(
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
-			"https://github.com/telegramdesktop/tdesktop/blob/master/LICENSE")),
+			"https://www.gnu.org/licenses/gpl-3.0.html")),
 		lt_github_link,
-		rpl::single(tr::link(
-			"GitHub",
-			"https://github.com/telegramdesktop/tdesktop")),
+		rpl::single(TextWithEntities{ Telenok::SourceCodeText() }),
 		tr::marked);
 }
 
 rpl::producer<TextWithEntities> Text3() {
-	return tr::lng_about_text3(
-		lt_faq_link,
-		tr::lng_about_text3_faq(tr::url(telegramFaqLink())),
+	// Telenok: our support bot and privacy policy instead of Telegram FAQ.
+	return tr::lng_telenok_about_links(
+		lt_support_link,
+		rpl::single(tr::link(
+			u"@"_q + Telenok::SupportBotUsername(),
+			Telenok::SupportBotUrl())),
+		lt_privacy_link,
+		rpl::single(tr::link(
+			u"telenok.me/privacy"_q,
+			Telenok::PrivacyPageUrl())),
 		tr::marked);
 }
 
@@ -76,7 +84,9 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
 			tr::lng_about_version(
 				tr::now,
 				lt_version,
-				currentVersionText()),
+				currentVersionText())
+				+ u" \u00B7 Telegram Desktop "_q
+				+ QString::fromLatin1(AppVersionStr),
 			st::aboutVersionLink),
 		QMargins(
 			st::boxRowPadding.left(),
@@ -154,7 +164,8 @@ QString telegramFaqLink() {
 namespace {
 
 [[nodiscard]] QString CurrentVersionText(bool withCommit) {
-	auto result = QString::fromLatin1(AppVersionStr);
+	// Telenok: its own version; the upstream base is shown in About.
+	auto result = QString::fromLatin1(TelenokVersionStr);
 	if (Core::BuildIsCanary) {
 		result += Core::CanaryVersionSuffix();
 	} else if (cAlphaVersion()) {

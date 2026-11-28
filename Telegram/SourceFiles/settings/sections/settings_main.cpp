@@ -83,6 +83,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
+#include "window/window_session_controller_link_info.h"
+#include "telenok/telenok_links.h"
 
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
@@ -625,13 +627,7 @@ void BuildHelpSection(SectionBuilder &builder) {
 		});
 	}
 
-	builder.addButton({
-		.id = u"main/features"_q,
-		.title = tr::lng_settings_features(),
-		.icon = { &st::menuIconEmojiObjects },
-		.onClick = [=] { OpenFeatures(controller); },
-		.keywords = { u"tips"_q, u"tutorial"_q },
-	});
+	// Telenok: no "Telegram Features" (@TelegramTips) row.
 
 	builder.addButton({
 		.id = u"main/ask-question"_q,
@@ -639,6 +635,20 @@ void BuildHelpSection(SectionBuilder &builder) {
 		.icon = { &st::menuIconDiscussion },
 		.onClick = [=] { OpenAskQuestionConfirm(controller); },
 		.keywords = { u"contact"_q, u"feedback"_q },
+	});
+
+	builder.addButton({
+		.id = u"main/privacy-policy"_q,
+		.title = tr::lng_telenok_privacy_policy(),
+		.icon = { &st::menuIconPermissions },
+		.onClick = [=] {
+			UrlClickHandler::Open(
+				Telenok::PrivacyPageUrl(),
+				QVariant::fromValue(ClickHandlerContext{
+					.sessionWindow = base::make_weak(controller),
+				}));
+		},
+		.keywords = { u"privacy"_q, u"policy"_q, u"data"_q },
 	});
 
 	builder.addSkip();
@@ -1212,8 +1222,9 @@ Type MainId() {
 }
 
 void OpenFaq(base::weak_ptr<Window::SessionController> weak) {
-	HiddenUrlClickHandler::OpenTranslated(
-		tr::lng_settings_faq_link,
+	// Telenok: our support page with FAQ, not telegram.org/faq.
+	UrlClickHandler::Open(
+		Telenok::SupportPageUrl(),
 		QVariant::fromValue(ClickHandlerContext{
 			.sessionWindow = weak,
 		}));
@@ -1228,38 +1239,11 @@ void OpenFeatures(base::weak_ptr<Window::SessionController> weak) {
 }
 
 void OpenAskQuestionConfirm(not_null<Window::SessionController*> window) {
-	const auto requestId = std::make_shared<mtpRequestId>();
-	const auto sure = [=](Fn<void()> close) {
-		if (*requestId) {
-			return;
-		}
-		*requestId = window->session().api().request(
-			MTPhelp_GetSupport()
-		).done(crl::guard(window, [=](const MTPhelp_Support &result) {
-			*requestId = 0;
-			result.match([&](const MTPDhelp_support &data) {
-				auto &owner = window->session().data();
-				if (const auto user = owner.processUser(data.vuser())) {
-					window->showPeerHistory(user);
-				}
-			});
-			close();
-		})).fail([=] {
-			*requestId = 0;
-			close();
-		}).send();
-	};
-	window->show(Ui::MakeConfirmBox({
-		.text = tr::lng_settings_ask_sure(),
-		.confirmed = sure,
-		.cancelled = [=](Fn<void()> close) {
-			OpenFaq(window);
-			close();
-		},
-		.confirmText = tr::lng_settings_ask_ok(),
-		.cancelText = tr::lng_settings_faq_button(),
-		.strictCancel = true,
-	}));
+	// Telenok: questions go to Telenok's support bot right away, not to
+	// Telegram's volunteer support.
+	window->showPeerByLink(Window::PeerByLinkInfo{
+		.usernameOrId = Telenok::SupportBotUsername(),
+	});
 }
 
 } // namespace Settings

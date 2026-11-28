@@ -47,6 +47,43 @@ constexpr Entry kEntries[] = {
 	{ "lng_outdated_now", "Чтобы Телёнок мог обновляться до новых версий." },
 	{ "lng_screen_reader_bar_text", "Телёнок работает в режиме экранного диктора." },
 	{ "lng_wallet_protection_open_warning_lock", "Любой, кто получит доступ к разблокированному Телёнку на этом компьютере, сможет украсть средства вашего кошелька.\n\nЭто можно изменить позже в разделе «Код-пароль» меню кошелька." },
+	{ "lng_bad_photo", "К сожалению, Телёнок не может обработать изображение этого типа." },
+	{ "lng_bad_video", "К сожалению, Телёнок не может обработать видео этого типа." },
+	{ "lng_settings_auto_start", "Запускать Телёнок при старте системы" },
+	{ "lng_settings_add_sendto", "Добавить Телёнок в меню «Отправить»" },
+	{ "lng_settings_passcode_lock_app", "Блокировать Телёнок код-паролем" },
+	{ "lng_settings_use_winhello_about", "Чтобы разблокировать Телёнок через Windows Hello, сначала один раз введите код-пароль." },
+	{ "lng_settings_use_touchid_about", "Чтобы разблокировать Телёнок через Touch ID, сначала один раз введите код-пароль." },
+	{ "lng_settings_use_applewatch_about", "Чтобы разблокировать Телёнок через Apple Watch, сначала один раз введите код-пароль." },
+	{ "lng_settings_use_systempwd_about", "Чтобы разблокировать Телёнок системным паролем, сначала один раз введите код-пароль." },
+	{ "lng_theme_no_desktop", "К сожалению, в этой теме нет версии для компьютера." },
+	{ "lng_download_path_default_radio", "Папка «Telenok» в системных «Загрузках»" },
+	{ "lng_local_storage_device_telegram", "Кэш Телёнка" },
+	{ "lng_local_storage_device_usage", "Телёнок занимает {percent} памяти устройства." },
+	{ "lng_passcode_winhello_unlock", "Телёнок хочет разблокироваться через Windows Hello." },
+	{ "lng_passcode_unlock_about", "Разблокируйте Телёнок, чтобы продолжить." },
+	{ "lng_proxy_sponsor_about", "Этот канал показывает ваш прокси-сервер.\nЧтобы убрать его из списка чатов,\nотключите прокси в настройках Телёнка." },
+	{ "lng_settings_faq", "Вопросы о Телёнке" },
+	{ "lng_message_unsupported", "Это сообщение не поддерживается вашей версией Телёнка. Установите последнюю версию с {link}. Если у вас уже последняя версия, сообщение может использовать возможность, которой в Телёнке пока нет." },
+	{ "lng_stories_unsupported", "Эта история не поддерживается\nвашей версией Телёнка." },
+	{ "lng_theme_editor_need_unlock", "Чтобы сохранить тему, разблокируйте Телёнок." },
+	{ "lng_group_call_mac_input", "Разрешите Телёнку **Мониторинг ввода** в настройках конфиденциальности." },
+	{ "lng_group_call_mac_accessibility", "Разрешите Телёнку **Универсальный доступ** в настройках конфиденциальности.\n\nВозможно, придётся перезапустить приложение." },
+	{ "lng_group_call_mac_recording", "Разрешите Телёнку **Запись экрана** в настройках конфиденциальности." },
+	{ "lng_no_mic_permission", "Телёнку нужен доступ к микрофону, чтобы вы могли звонить и записывать голосовые сообщения." },
+	{ "lng_export_progress", "Это окно можно закрыть. Не выходите из Телёнка, пока экспорт данных не завершится." },
+	{ "lng_mac_menu_show", "Показать Телёнок" },
+	{ "lng_wallet_protection_passcode_about", "Подтверждайте все траты код-паролем Телёнка." },
+	{ "lng_wallet_protection_open_about", "Любой, у кого есть доступ к вашему Телёнку, сможет потратить ваши средства." },
+	{ "lng_wallet_protection_create_about", "Этот код-пароль защищает ключ кошелька на этом устройстве. Сам Телёнок он не блокирует, пока вы не включите это в Настройках." },
+	{ "lng_wallet_protection_retained", "Телёнок не будет снова спрашивать {provider} 15 минут. {link}" },
+	{ "lng_wallet_protection_hardware_unavailable", "Ключ кошелька на этом устройстве защищён через {provider}, а он сейчас недоступен. Перезапустите Телёнок и попробуйте снова или восстановите кошелёк из зашифрованной резервной копии Telegram либо по секретной фразе, чтобы защитить его иначе." },
+	{ "lng_wallet_passcode_forgot_about", "Без код-пароля это устройство не может открыть сохранённые ключи кошелька. Можно удалить все ключи кошелька на этом устройстве вместе с код-паролем и продолжить пользоваться Телёнком — из аккаунта вы не выйдете." },
+	{ "lng_premium_unavailable", "Эта функция доступна с подпиской **Telegram Premium**.\n\nВ Телёнке **Telegram Premium** не продаётся." },
+	{ "lng_telenok_privacy_policy", "Политика конфиденциальности" },
+	{ "lng_telenok_about_links", "Вопросы и поддержка: {support_link}.\nПолитика конфиденциальности: {privacy_link}." },
+	{ "lng_telenok_stars_unavailable", "Звёзды в Телёнке не продаются." },
+	{ "lng_settings_faq_link", "https://telenok.me/ru/support" },
 };
 
 [[nodiscard]] bool IsRussian(const QString &languageId) {
@@ -69,6 +106,17 @@ BrandValue BrandOverride(
 		}
 	}
 	return BrandValue::NotBrand;
+}
+
+void ForEachBrandValue(
+		const QString &languageId,
+		Fn<void(const QByteArray &key, const QByteArray &value)> callback) {
+	if (!IsRussian(languageId)) {
+		return;
+	}
+	for (const auto &entry : kEntries) {
+		callback(QByteArray(entry.key), QByteArray(entry.russian));
+	}
 }
 
 } // namespace Telenok

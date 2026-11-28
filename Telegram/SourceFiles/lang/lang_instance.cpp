@@ -302,6 +302,7 @@ void Instance::reset(const Language &data) {
 		_values[i] = GetOriginalValue(ushort(i));
 	}
 	ranges::fill(_nonDefaultSet, 0);
+	applyBrandDefaults();
 	updateChoosingStickerReplacement();
 
 	_idChanges.fire_copy(_id);
@@ -547,6 +548,7 @@ void Instance::fillFromSerialized(
 	for (auto i = 0, count = nonDefaultValuesCount * 2; i != count; i += 2) {
 		applyValue(nonDefaultStrings[i], nonDefaultStrings[i + 1]);
 	}
+	applyBrandDefaults();
 	updatePluralRules();
 	updateChoosingStickerReplacement();
 
@@ -698,6 +700,7 @@ void Instance::applyDifferenceToMe(
 			resetValue(key);
 		});
 	}
+	applyBrandDefaults();
 	if (!_derived) {
 		_updated.fire({});
 	} else {
@@ -755,6 +758,24 @@ void Instance::applyValue(const QByteArray &key, const QByteArray &value) {
 				_derived->updateChoosingStickerReplacement();
 			}
 		}
+	});
+}
+
+void Instance::applyBrandDefaults() {
+	// Telenok: Russian brand values even for keys the server pack doesn't
+	// have or hasn't sent yet. Keys it did send went through applyValue().
+	if (_derived) {
+		return;
+	}
+	Telenok::ForEachBrandValue(id(), [&](
+			const QByteArray &key,
+			const QByteArray &value) {
+		if (_nonDefaultValues.contains(key)) {
+			return;
+		}
+		ParseKeyValue(key, value, [&](ushort index, QString &&parsed) {
+			_values[index] = std::move(parsed);
+		});
 	});
 }
 

@@ -23,4 +23,10 @@ enum class BrandValue {
 	const QString &languageId,
 	QByteArray *replacement);
 
+// Our values for this language, also for the keys the server pack never
+// sends (Telenok's own keys): applied on top of the built-in English.
+void ForEachBrandValue(
+	const QString &languageId,
+	Fn<void(const QByteArray &key, const QByteArray &value)> callback);
+
 } // namespace Telenok
