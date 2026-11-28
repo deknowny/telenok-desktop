@@ -2187,6 +2187,8 @@ PRIVATE
     telenok/feed/telenok_feed_data.h
     telenok/feed/telenok_feed_events.cpp
     telenok/feed/telenok_feed_events.h
+    telenok/feed/telenok_feed_guest.cpp
+    telenok/feed/telenok_feed_guest.h
     telenok/feed/telenok_feed_inline.cpp
     telenok/feed/telenok_feed_inline.h
     telenok/feed/telenok_feed_interests.cpp

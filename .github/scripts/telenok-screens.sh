@@ -5,12 +5,14 @@
 # The app starts with an empty -workdir in a temp dir (no tdata, no account),
 # nothing is typed into it and no login happens, so no keys or user data can
 # appear. Screens (best effort, every step is attempted; the whole screen):
-#   01-start           intro, first screen
-#   02-settings        intro "Settings" button (top right): language, connection/proxy
+#   01-start           first screen: the guest feed (log-in card, the feed)
+#   02-settings        the log-in column's menu button: language, connection/proxy
 #   03-settings-closed after Escape
 #   04-next            Enter on the intro: QR login screen
 #   05-phone           click on "Log in using phone number" (under the QR code)
 #   06-phone-back      after Escape
+#   07-guest-popover   a second start: «Войдите, чтобы подписаться» at the
+#                      first channel post (TELENOK_SCREENS_GUEST_POPOVER)
 set -u
 BIN=$1
 OUT=$2
@@ -46,7 +48,7 @@ if [ -z "$WIN" ]; then
     exit 1
 fi
 echo "window $WIN: $(xdotool getwindowname "$WIN" 2>/dev/null)"
-sleep 8
+sleep 20   # the guest feed loads from the feed server
 eval "$(xdotool getwindowgeometry --shell "$WIN")"   # WIDTH HEIGHT X Y
 echo "geometry ${WIDTH}x${HEIGHT}+${X}+${Y}"
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
@@ -57,7 +59,7 @@ click() {   # x y relative to the window
 
 shot 01-start
 
-click $(( WIDTH - 70 )) 35          # intro "Settings" round button
+click 22 27                         # the log-in column's menu button
 sleep 3
 shot 02-settings
 xdotool key --window "$WIN" Escape
@@ -75,6 +77,16 @@ xdotool key --window "$WIN" Escape
 sleep 2
 shot 06-phone-back
 
+kill "$PID" 2>/dev/null
+sleep 2
+kill -9 "$PID" 2>/dev/null
+
+rm -rf "$WORKDIR"
+WORKDIR=$(mktemp -d)
+TELENOK_SCREENS_GUEST_POPOVER=1 "$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
+PID=$!
+sleep 30
+shot 07-guest-popover
 kill "$PID" 2>/dev/null
 sleep 2
 kill -9 "$PID" 2>/dev/null

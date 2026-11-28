@@ -55,12 +55,14 @@ PersonCard::PersonCard(
 	not_null<QNetworkAccessManager*> network,
 	PersonEntry entry,
 	Fn<void(bool liked)> like,
-	Fn<void()> showLess)
+	Fn<void()> showLess,
+	std::optional<Guest> guest)
 : RpWidget(parent)
 , _network(network)
 , _entry(std::move(entry))
 , _like(std::move(like))
 , _showLess(std::move(showLess))
+, _guest(std::move(guest))
 , _userpic(std::make_unique<Ui::EmptyUserpic>(
 	Ui::EmptyUserpic::UserpicColor(ColorIndexFor(_entry.post)),
 	_entry.post.initials.isEmpty() ? _entry.post.name : _entry.post.initials))
@@ -234,6 +236,29 @@ QRect PersonCard::moreRect() const {
 		size);
 }
 
+QRect PersonCard::subscribeRect() const {
+	if (!_guest || !_guest->subscribe) {
+		return QRect();
+	}
+	const auto more = moreRect();
+	const auto font = st::defaultTextStyle.font;
+	const auto width = font->width(tr::lng_telenok_feed_subscribe(tr::now))
+		+ 2 * st::telenokFeedPersonChipPadding;
+	const auto height = st::telenokFeedPersonChipHeight;
+	return QRect(
+		more.x() - width,
+		more.y() + (more.height() - height) / 2,
+		width,
+		height);
+}
+
+QRect PersonCard::subscribeGlobalRect() const {
+	const auto rect = subscribeRect();
+	return rect.isEmpty()
+		? rect
+		: QRect(mapToGlobal(rect.topLeft()), rect.size());
+}
+
 QString PersonCard::infoText() const {
 	auto parts = QStringList();
 	if (_entry.post.stats.views > 0) {
@@ -315,7 +340,9 @@ void PersonCard::paintEvent(QPaintEvent *e) {
 	_userpic->paintCircle(p, left, top, width(), st::telenokFeedPersonPhoto);
 
 	const auto nameLeft = left + st::telenokFeedPersonNameLeft;
-	const auto nameWidth = moreRect().x() - nameLeft;
+	const auto subscribe = subscribeRect();
+	const auto nameWidth = (subscribe.isEmpty() ? moreRect() : subscribe).x()
+		- nameLeft;
 	p.setFont(st::telenokFeedPersonNameFont);
 	p.setPen(st::windowBoldFg);
 	p.drawText(
@@ -341,6 +368,14 @@ void PersonCard::paintEvent(QPaintEvent *e) {
 				nameWidth));
 	}
 	p.setFont(st::defaultTextStyle.font);
+	if (!subscribe.isEmpty()) {
+		const auto radius = subscribe.height() / 2.;
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::lightButtonBg);
+		p.drawRoundedRect(subscribe, radius, radius);
+		p.setPen(st::lightButtonFg);
+		p.drawText(subscribe, Qt::AlignCenter, tr::lng_telenok_feed_subscribe(tr::now));
+	}
 	p.setPen(st::windowSubTextFg);
 	p.drawText(moreRect(), Qt::AlignCenter, QString::fromUtf8("\xe2\x8b\xaf"));
 
@@ -422,7 +457,9 @@ void PersonCard::paintEvent(QPaintEvent *e) {
 
 void PersonCard::mouseMoveEvent(QMouseEvent *e) {
 	auto over = moreRect().contains(e->pos())
-		|| readMoreRect().contains(e->pos());
+		|| readMoreRect().contains(e->pos())
+		|| subscribeRect().contains(e->pos())
+		|| (_guest && commentsRect().contains(e->pos()));
 	for (const auto &chip : _chips) {
 		over = over || chip.rect.contains(e->pos());
 	}
@@ -433,11 +470,27 @@ void PersonCard::mousePressEvent(QMouseEvent *e) {
 	if (e->button() != Qt::LeftButton) {
 		return;
 	}
+	const auto global = [&](QRect rect) {
+		return QRect(mapToGlobal(rect.topLeft()), rect.size());
+	};
 	for (const auto &chip : _chips) {
 		if (chip.rect.contains(e->pos())) {
-			toggleLike();
+			if (_guest && _guest->react) {
+				_guest->react(global(chip.rect));
+			} else {
+				toggleLike();
+			}
 			return;
 		}
+	}
+	if (const auto rect = subscribeRect(); rect.contains(e->pos())) {
+		_guest->subscribe(global(rect));
+		return;
+	} else if (_guest
+		&& _guest->comment
+		&& commentsRect().contains(e->pos())) {
+		_guest->comment(global(commentsRect()));
+		return;
 	}
 	if (readMoreRect().contains(e->pos())) {
 		_expanded = true;

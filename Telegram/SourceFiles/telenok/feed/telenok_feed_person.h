@@ -27,12 +27,23 @@ namespace Telenok::Feed {
 // «Оставить комментарий», «⋯» with «Показывать меньше».
 class PersonCard final : public Ui::RpWidget {
 public:
+	// A guest's card (no account): reactions, «Подписаться» and comments
+	// ask to log in, near the place clicked (global coordinates).
+	struct Guest {
+		Fn<void(QRect)> subscribe;
+		Fn<void(QRect)> comment;
+		Fn<void(QRect)> react;
+	};
+
 	PersonCard(
 		QWidget *parent,
 		not_null<QNetworkAccessManager*> network,
 		PersonEntry entry,
 		Fn<void(bool liked)> like,
-		Fn<void()> showLess);
+		Fn<void()> showLess,
+		std::optional<Guest> guest = std::nullopt);
+
+	[[nodiscard]] QRect subscribeGlobalRect() const;
 	~PersonCard();
 
 	[[nodiscard]] const PersonEntry &entry() const;
@@ -61,6 +72,7 @@ private:
 	[[nodiscard]] QRect footerRect() const;
 	[[nodiscard]] QRect commentsRect() const;
 	[[nodiscard]] QRect moreRect() const;
+	[[nodiscard]] QRect subscribeRect() const;
 	[[nodiscard]] QRect readMoreRect() const;
 	[[nodiscard]] QString infoText() const;
 
@@ -68,6 +80,7 @@ private:
 	const PersonEntry _entry;
 	const Fn<void(bool)> _like;
 	const Fn<void()> _showLess;
+	const std::optional<Guest> _guest;
 	std::unique_ptr<Ui::EmptyUserpic> _userpic;
 	Ui::Text::String _text = { 1 };
 	QImage _image;

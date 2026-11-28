@@ -205,6 +205,10 @@ private:
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _update = { nullptr };
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _settings;
 	object_ptr<Ui::FadeWrap<Ui::FlatLabel>> _testModeLabel = { nullptr };
+	// Telenok: the guest feed over the first step (log-in card and feed).
+	object_ptr<Ui::RpWidget> _telenokGuest = { nullptr };
+	rpl::event_stream<> _telenokSettings;
+	void telenokToggleGuest();
 
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _next;
 	object_ptr<Ui::FadeWrap<Ui::LinkButton>> _changeLanguage = { nullptr };

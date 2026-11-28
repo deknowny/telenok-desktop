@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "intro/intro_widget.h"
 
+#include "telenok/feed/telenok_feed_guest.h" // Telenok: the guest feed.
+
 #include "api/api_text_entities.h"
 #include "base/platform/base_platform_info.h"
 #include "base/qt/qt_common_adapters.h"
@@ -112,6 +114,23 @@ Widget::Widget(
 	case EnterPoint::Start:
 		getNearestDC();
 		appendStep(new StartWidget(this, _account, getData()));
+		_telenokGuest = Telenok::Feed::CreateGuestScreen(this, {
+			.phone = [=] {
+				_account->destroyStaleAuthorizationKeys();
+				moveToStep(
+					new PhoneWidget(this, _account, getData()),
+					StackAction::Forward,
+					Animate::Forward);
+			},
+			.qr = [=] {
+				_account->destroyStaleAuthorizationKeys();
+				moveToStep(
+					new QrWidget(this, _account, getData()),
+					StackAction::Forward,
+					Animate::Forward);
+			},
+			.settings = [=] { _telenokSettings.fire({}); },
+		}); // Telenok: the guest feed.
 		break;
 	case EnterPoint::Phone:
 		appendStep(new PhoneWidget(this, _account, getData()));
@@ -182,7 +201,21 @@ Widget::Widget(
 }
 
 rpl::producer<> Widget::showSettingsRequested() const {
-	return _settings->entity()->clicks() | rpl::to_empty;
+	return rpl::merge(
+		_settings->entity()->clicks() | rpl::to_empty,
+		_telenokSettings.events()); // Telenok: the guest screen's menu.
+}
+
+void Widget::telenokToggleGuest() {
+	if (!_telenokGuest) {
+		return;
+	}
+	const auto first = (_stepHistory.size() == 1);
+	_telenokGuest->setVisible(first);
+	if (first) {
+		_telenokGuest->setGeometry(rect());
+		_telenokGuest->raise();
+	}
 }
 
 not_null<Media::Player::FloatDelegate*> Widget::floatPlayerDelegate() {
@@ -449,6 +482,7 @@ void Widget::fixOrder() {
 	_back->raise();
 	floatPlayerRaiseAll();
 	_connecting->raise();
+	telenokToggleGuest(); // Telenok:
 }
 
 void Widget::moveToStep(Step *step, StackAction action, Animate animate) {
@@ -817,6 +851,7 @@ void Widget::resizeEvent(QResizeEvent *e) {
 	for (const auto step : _stepHistory) {
 		step->setGeometry(rect());
 	}
+	telenokToggleGuest(); // Telenok:
 
 	updateControlsGeometry();
 	floatPlayerAreaUpdated();

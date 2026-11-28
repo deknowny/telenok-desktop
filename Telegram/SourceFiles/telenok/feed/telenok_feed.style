@@ -85,3 +85,63 @@ telenokFeedPersonChipSkip: 6px;
 telenokFeedPersonFooterSkip: 6px;
 telenokFeedPersonCommentsHeight: 36px;
 telenokFeedPersonCollapsedLines: 10;
+telenokGuestColumnWidth: 360px;
+telenokGuestColumnMin: 640px;
+telenokGuestTopHeight: 54px;
+telenokGuestSearch: margins(56px, 10px, 12px, 10px);
+telenokGuestSkeletonTop: 70px;
+telenokGuestSkeletonRow: 72px;
+telenokGuestSkeletonPhoto: 54px;
+telenokGuestSkeletonLeft: 12px;
+telenokGuestSkeletonLine: 10px;
+telenokGuestCardMargin: margins(16px, 220px, 16px, 0px);
+telenokGuestCardPadding: margins(20px, 24px, 20px, 20px);
+telenokGuestCardRadius: 14px;
+telenokGuestIconSize: 64px;
+telenokGuestSkip: 12px;
+telenokGuestTitle: FlatLabel(defaultFlatLabel) {
+	align: align(top);
+	style: TextStyle(defaultTextStyle) {
+		font: font(16px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 200px;
+}
+telenokGuestAbout: FlatLabel(defaultFlatLabel) {
+	align: align(top);
+	textFg: windowSubTextFg;
+	minWidth: 200px;
+}
+telenokGuestButton: RoundButton(defaultActiveButton) {
+	height: 42px;
+	textTop: 12px;
+	radius: 21px;
+}
+telenokGuestButtonLight: RoundButton(defaultLightButton) {
+	height: 42px;
+	textTop: 12px;
+	radius: 21px;
+}
+telenokGuestPopoverWidth: 340px;
+telenokGuestPopoverPadding: margins(16px, 14px, 16px, 14px);
+telenokGuestPopoverRadius: 12px;
+telenokGuestPopoverText: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(14px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 200px;
+}
+telenokGuestPopoverButton: RoundButton(defaultActiveButton) {
+	height: 34px;
+	textTop: 8px;
+	radius: 17px;
+	width: -28px;
+}
+telenokGuestPopoverButtonLight: RoundButton(defaultLightButton) {
+	height: 34px;
+	textTop: 8px;
+	radius: 17px;
+	width: -28px;
+}
+telenokGuestFeedTop: 98px;

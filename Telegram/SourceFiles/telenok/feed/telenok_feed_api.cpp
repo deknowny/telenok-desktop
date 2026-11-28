@@ -517,6 +517,10 @@ std::optional<PersonPost> PersonPost::From(const ServerPost &post) {
 	if (!post.personPost()) {
 		return std::nullopt;
 	}
+	return FromAny(post);
+}
+
+PersonPost PersonPost::FromAny(const ServerPost &post) {
 	return PersonPost{
 		.id = post.id,
 		.authorId = post.author.id,

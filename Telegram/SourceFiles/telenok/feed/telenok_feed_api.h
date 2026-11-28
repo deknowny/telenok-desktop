@@ -193,6 +193,8 @@ struct PersonPost {
 	double score = 0.;
 
 	[[nodiscard]] static std::optional<PersonPost> From(const ServerPost &post);
+	// Any post as server data: a guest reads channel posts this way too.
+	[[nodiscard]] static PersonPost FromAny(const ServerPost &post);
 	[[nodiscard]] bool empty() const;
 
 	friend inline bool operator==(
