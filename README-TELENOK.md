@@ -57,6 +57,14 @@ rm -rf build-tmp                                  # кэш библиотек и
 | glibc | ≥ 2.28 |
 | ошибки компиляции | нет |
 
+**Второй круг ребрендинга (newprod, 28.11, коммит `3714ca6343`):** библиотеки собраны заново (кэша не было), затем
+приложение. Первая попытка упала на одной ошибке (`gift_credits_box.cpp` без `main/main_session.h`), исправлено; повтор
+собрал только приложение на готовых библиотеках и дереве ninja за 3000 с (50 мин). Бинарь 513 341 384 байта, sha256
+`3430fe1bebfab77cb669d9a749d9d3acdb7e5a680456ff87604faf63eadee601`; после `strip` 302 227 440 байт, sha256
+`416d1c8454192fc55a97707314333c01d6cca922dcdce82de0c9f1e03d8b7731`. `build-tmp` на пике 17,7 ГБ, после сборки удалён.
+Внимание: при ошибке компиляции лог содержит командную строку g++ с `-DTDESKTOP_API_HASH=…`. Такой лог не копировать,
+а удалить.
+
 Для запуска нужны обычные библиотеки рабочего стола (gtk3/pango/cairo и т. п.). На сервере без GUI бинарь не стартует.
 
 ### Windows
@@ -85,7 +93,11 @@ Linux можно собирать и через `.github/workflows/linux.yml` (d
 | AppUserModelID Windows `Telenok.TelenokDesktop`, ресурсы версии (Company/Product «Telenok») | `windows_app_user_model_id.cpp`, `Resources/winrc/*.rc` |
 | Иконки: знак Телёнка из iOS (`Telenok.icon`), скруглённый квадрат: png 16…1024, `icon256.ico`, Mac `Images.xcassets` | `Resources/art/`, `Telegram/Telegram/Images.xcassets/` |
 | Заголовки окна, «О программе», вход, меню «Quit/About» — «Telenok» | `window/*.cpp`, `boxes/about_box.cpp`, `intro/intro_start.cpp`, `platform/*/` |
-| Тексты, где Telegram — имя *этого приложения*: 29 ключей en в `lang.strings`. Русские тексты для них — из нашей таблицы: серверный языковой пакет для этих ключей не применяется (для прочих языков остаётся английский) | `Resources/langs/lang.strings`, `telenok/telenok_brand_strings.*`, `lang/lang_instance.cpp` (`applyValue`) |
+| Тексты, где Telegram — имя *этого приложения*: 63 ключа en в `lang.strings` и 3 своих ключа `lng_telenok_*`. Русские тексты для них — из нашей таблицы: серверный языковой пакет для этих ключей не применяется (для прочих языков остаётся английский), а ключи, которых на сервере нет, получают русский текст сразу (`applyBrandDefaults`) | `Resources/langs/lang.strings`, `telenok/telenok_brand_strings.*`, `lang/lang_instance.cpp` (`applyValue`, `applyBrandDefaults`) |
+| Значки трея (монохромные Windows/Linux, symbolic-иконки Linux), шаблон строки меню macOS, центр QR (вход, прокси, QR профиля), обложка приветствия — знак Телёнка (контуры `final-05`, как `Telenok.icon`) | `Resources/icons/tray_monochrome*.svg`, `mac_tray_icon*.png`, `intro_qr_plane*.png`, `intro_plane_*.png`, `plane_white.svg` |
+| «Задать вопрос» и «Связаться с поддержкой» при выходе → сразу @suptelenokbot; «Вопросы о Телёнке» → telenok.me/{ru,en}/support; «Возможности Telegram» убраны; строка «Политика конфиденциальности» → telenok.me/{ru,en}/privacy | `settings/sections/settings_main.cpp`, `telenok/telenok_links.*` |
+| «О программе»: версия Телёнка `TelenokVersionStr` (0.1.0) и рядом база апстрима; исходники — `github.com/deknowny/telenok-desktop` текстом (репозиторий приватный); поддержка и политика вместо Telegram FAQ; ссылки версии и подвал меню → telenok.me. `AppVersion` остаётся апстримовым (миграции данных, версия для серверов) | `boxes/about_box.cpp`, `core/version.h`, `core/application.cpp`, `window/window_main_menu.cpp` |
+| Покупок нет: Premium не продаётся (`_premiumPossible` всегда false — штатный режим Telegram для стран без покупок; у аккаунта с Premium функции остаются), звёзды не продаются (тост «Звёзды в Телёнке не продаются», нет кнопок пополнения и «Подарить звёзды»), подарки скрыты. Тратить имеющиеся звёзды можно. Чужие значки Premium — как в стоке (по `premium_purchase_blocked` сервера) | `main/main_session.cpp`, `settings/sections/settings_credits.cpp`, `settings/settings_credits_graphics.cpp`, `boxes/star_gift_box.cpp`, `boxes/gift_credits_box.cpp`, `history/…`, `window/window_peer_menu.cpp` |
 | Автообновление выключено всегда: апдейтер Telegram заменил бы Телёнок официальной сборкой | корневой `CMakeLists.txt` (`DESKTOP_APP_DISABLE_AUTOUPDATE` FORCE) |
 | Скрипт сборки Linux, ключи из gitignored env-файла | `telenok/build-linux.sh`, `telenok/make-api-env.py` |
 
@@ -97,10 +109,9 @@ Linux можно собирать и через `.github/workflows/linux.yml` (d
 
 1. **Проверить сборку Linux на рабочем столе:** запуск, вход, имя, иконка, русские строки. Сборка 28.11 лежит в
    `~/garvis-owner/telenok/builds/desktop-linux-2026-11-28/`.
-2. **Ребрендинг, второй круг:** монохромные значки трея и Linux (`Resources/icons/tray_monochrome*.svg` пока
-   самолётик); самолётик в QR при входе; «Задать вопрос» → @suptelenokbot, убрать «Telegram FAQ / Features»;
-   ссылка на исходники в «О программе» (`lng_about_text2`) — на наш репозиторий после его создания; скрыть покупки
-   Premium/звёзд/Fragment по образцу iOS; ограничить список языков ru/en; установщик Windows.
+2. **Ребрендинг, осталось:** ограничить список языков ru/en; установщик Windows; страница истории версий Телёнка
+   (сейчас ссылки версии ведут на telenok.me); опубликовать исходники (GPL) — ссылка в «О программе» пока текстом,
+   репозиторий приватный.
 3. **Сеть — два трека параллельно** (решение лида 28.11, OD-280/OD-291):
    - (1) mthell как локальный MTProxy внутри приложения: tdesktop ходит через него штатной поддержкой MTProxy,
      ядро не трогаем;
