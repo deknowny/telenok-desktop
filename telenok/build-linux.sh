@@ -1,20 +1,29 @@
 #!/bin/bash
 # Builds Telenok for Linux the official tdesktop way: in the centos_env docker image
-# (old glibc, static Qt and libraries), output in out/Release/Telenok.
+# (old glibc, static Qt and libraries).
 #
 # Keys: telenok/secrets/api.env (gitignored, mode 600, made by telenok/make-api-env.py),
 # or TELENOK_API_ENV=/path/to/api.env. They reach the container through --env-file only,
 # never through the command line.
 #
-# Needs ~60+ GB free for docker (the image builds Qt, WebRTC, FFmpeg... — hours the first time).
-# Stats (time, size, sha256) go to out/telenok-build-stats.txt for comparing engines later.
+# Disk: everything temporary goes to $TELENOK_BUILD_TMP (default build-tmp/: the rendered
+# Dockerfile, a venv for it, the app's cmake/ninja tree), so `rm -rf build-tmp` cleans up.
+# The image (tdesktop:centos_env) and result/ stay. The libraries are built like upstream's
+# GitHub CI (DEBUG= LTO=: no debug info, no fat LTO objects), which roughly halves the image;
+# set TELENOK_LIBS_DEBUG=1 / TELENOK_LIBS_LTO=1 for upstream's local defaults.
+#
+# Output: result/Telenok and result/telenok-build-stats.txt (time, size, sha256), to compare
+# engines later (tdesktop's MTProto vs mthell).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 KEYS=${TELENOK_API_ENV:-$ROOT/telenok/secrets/api.env}
 IMAGE=${TELENOK_IMAGE:-tdesktop:centos_env}
-STATS=$ROOT/out/telenok-build-stats.txt
+TMP=${TELENOK_BUILD_TMP:-$ROOT/build-tmp}
+RESULT=$ROOT/result
+STATS=$RESULT/telenok-build-stats.txt
+CONFIG=${CONFIG:-Release}
 
 if [ ! -f "$KEYS" ]; then
     echo "no keys file: $KEYS (see telenok/make-api-env.py)" >&2
@@ -25,18 +34,26 @@ if [ "$(stat -c %a "$KEYS" 2>/dev/null || stat -f %Lp "$KEYS")" != "600" ]; then
     exit 1
 fi
 
-mkdir -p "$ROOT/out"
+mkdir -p "$TMP/out" "$RESULT"
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "[$(stamp)] rendering the Dockerfile"
+    if [ ! -x "$TMP/venv/bin/python" ]; then
+        python3 -m venv "$TMP/venv"
+        "$TMP/venv/bin/pip" install -q 'Jinja2>=3.1.6,<4'
+    fi
+    DEBUG=${TELENOK_LIBS_DEBUG:-} LTO=${TELENOK_LIBS_LTO:-} JOBS=${TELENOK_JOBS:-} \
+        "$TMP/venv/bin/python" Telegram/build/docker/centos_env/gen_dockerfile.py > "$TMP/Dockerfile"
+
     echo "[$(stamp)] building image $IMAGE"
     image_start=$(date +%s)
-    (
-        cd Telegram/build/docker/centos_env
-        poetry install
-        poetry run gen_dockerfile | DOCKER_BUILDKIT=1 docker build -t "$IMAGE" -
-    )
-    echo "image_build_seconds=$(( $(date +%s) - image_start ))" >> "$STATS"
+    DOCKER_BUILDKIT=1 docker build --rm --progress=plain -t "$IMAGE" - < "$TMP/Dockerfile"
+    {
+        echo "image=$IMAGE"
+        echo "image_build_seconds=$(( $(date +%s) - image_start ))"
+        echo "image_libs_debug=${TELENOK_LIBS_DEBUG:-0} image_libs_lto=${TELENOK_LIBS_LTO:-0}"
+    } >> "$STATS"
 fi
 
 echo "[$(stamp)] building Telenok"
@@ -44,8 +61,9 @@ start=$(date +%s)
 docker run --rm \
     -u "$(id -u)" \
     -v "$ROOT:/usr/src/tdesktop" \
+    -v "$TMP/out:/usr/src/tdesktop/out" \
     --env-file "$KEYS" \
-    -e CONFIG="${CONFIG:-Release}" \
+    -e CONFIG="$CONFIG" \
     "$IMAGE" \
     bash -c 'exec /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
         -D TDESKTOP_API_ID="$TELENOK_API_ID" \
@@ -53,15 +71,18 @@ docker run --rm \
         -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
 seconds=$(( $(date +%s) - start ))
 
-BIN=$ROOT/out/${CONFIG:-Release}/Telenok
+cp "$TMP/out/$CONFIG/Telenok" "$RESULT/Telenok"
+BIN=$RESULT/Telenok
 {
     echo "date=$(stamp)"
-    echo "commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "commit=$(git rev-parse HEAD 2>/dev/null || cat telenok/COMMIT 2>/dev/null || echo unknown)"
     echo "engine=tdesktop-mtproto"
+    echo "config=$CONFIG"
     echo "app_build_seconds=$seconds"
     echo "binary=$BIN"
     echo "binary_bytes=$(stat -c %s "$BIN" 2>/dev/null || stat -f %z "$BIN")"
     echo "sha256=$(sha256sum "$BIN" 2>/dev/null | cut -d' ' -f1)"
+    echo "out_tree_bytes=$(du -sb "$TMP/out" 2>/dev/null | cut -f1)"
 } >> "$STATS"
 echo "[$(stamp)] done in ${seconds}s: $BIN"
-tail -n 7 "$STATS"
+tail -n 9 "$STATS"
