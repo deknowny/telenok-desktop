@@ -2935,7 +2935,8 @@ void ListWidget::updateItemsGeometry() {
 				view->refreshForumThreadBar(nullptr, showBars);
 				view->setDisplayDate(false);
 			} else {
-				view->setDisplayDate(!HidesDates(_context));
+				view->setDisplayDate(!HidesDates(_context)
+					&& !_delegate->listHidesDates()); // Telenok:
 				view->setAttachToPrevious(false);
 				return i;
 			}
@@ -4600,6 +4601,7 @@ void ListWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				_overState));
 
 	_menu = FillContextMenu(this, request);
+	_delegate->listFillContextMenu(_menu.get(), request.item); // Telenok:
 	if (_menu->empty()) {
 		_menu = nullptr;
 		return;
@@ -6196,7 +6198,8 @@ void ListWidget::refreshAttachmentsFromTill(int from, int till) {
 	if (from == till) {
 		return;
 	}
-	const auto hidesDates = HidesDates(_context);
+	const auto hidesDates = HidesDates(_context)
+		|| _delegate->listHidesDates(); // Telenok:
 	const auto showBars = _delegate->listShowForumThreadBars();
 	const auto previousShown = [&]() -> Element* {
 		for (auto i = from; i != 0;) {

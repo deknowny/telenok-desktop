@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
+#include "telenok/feed/telenok_feed_section.h" // Telenok: the feed.
 #include "telenok/telenok_links.h"
 
 #include "apiwrap.h"
@@ -680,6 +681,13 @@ void MainMenu::setupMenu() {
 		)->setClickedCallback([=] {
 			controller->showSection(
 				Info::Stories::MakeMyProfile(controller->session().user()));
+		});
+		// Telenok: «Лента», right under the profile.
+		addAction(
+			tr::lng_telenok_feed(),
+			{ &st::menuIconTopics }
+		)->setClickedCallback([=] {
+			Telenok::Feed::ShowFeed(controller);
 		});
 
 		SetupMenuBots(_menu, controller);

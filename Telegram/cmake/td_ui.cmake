@@ -82,6 +82,7 @@ set(style_files
     ui/controls/filter_link_header.style
     media/view/media_view.style
     overview/overview.style
+    telenok/feed/telenok_feed.style
     wallet/wallet.style
     tgw/tgw.style
     window/window.style

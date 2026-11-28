@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_widget.h"
 
+#include "telenok/feed/telenok_feed_button.h" // Telenok: «Лента».
+
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
 #include "apiwrap.h"
@@ -593,6 +595,9 @@ Widget::Widget(
 	setupSupportMode();
 	setupScrollUpButton();
 	setupTouchChatPreview();
+	if (_layout == Layout::Main) {
+		Telenok::Feed::SetupFeedButton(this, controller); // Telenok: «Лента».
+	}
 
 	const auto overscrollBg = [=] {
 		return anim::color(

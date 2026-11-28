@@ -50,6 +50,7 @@ constexpr auto kOutboxPref = "telenok_feed_outbox";
 constexpr auto kKnownPref = "telenok_feed_posts";
 constexpr auto kVisualityPref = "telenok_feed_visuality";
 constexpr auto kInterestsPref = "telenok_feed_interests";
+constexpr auto kSeenTopPref = "telenok_feed_seen_top";
 
 [[nodiscard]] int64_t WallNow() {
 	return QDateTime::currentMSecsSinceEpoch();
@@ -154,7 +155,9 @@ private:
 	return texts;
 }
 
-[[nodiscard]] std::vector<not_null<ChannelData*>> FollowedChannels(
+} // namespace
+
+std::vector<not_null<ChannelData*>> FollowedChannels(
 		not_null<Main::Session*> session,
 		int limit) {
 	auto result = std::vector<not_null<ChannelData*>>();
@@ -170,6 +173,8 @@ private:
 	}
 	return result;
 }
+
+namespace {
 
 [[nodiscard]] ChannelText TextOf(not_null<ChannelData*> channel) {
 	auto result = ChannelText{
@@ -568,8 +573,12 @@ std::optional<ServerPostInfo> Link::serverPost(
 
 void Link::signal(SignalKind kind, const std::vector<FullMsgId> &ids) {
 	if (const auto info = serverPost(ids)) {
-		push({ SignalLine(kind, info->postId, info->authorId, WallNow()) });
+		signal(kind, *info);
 	}
+}
+
+void Link::signal(SignalKind kind, const ServerPostInfo &info) {
+	push({ SignalLine(kind, info.postId, info.authorId, WallNow()) });
 }
 
 bool Link::report(
@@ -620,7 +629,7 @@ bool Link::report(
 void Link::updateImpressions(const std::vector<Visibility> &visible) {
 	auto items = std::vector<DwellTracker::Visible>();
 	for (const auto &item : visible) {
-		if (const auto info = serverPost(item.ids)) {
+		if (const auto info = item.info ? item.info : serverPost(item.ids)) {
 			items.push_back({
 				.post = {
 					.postId = info->postId,
@@ -980,7 +989,7 @@ void Link::updateInterestsIfNeeded() {
 		InterestProfile::kMaxChannels);
 	auto ids = std::vector<int64_t>();
 	for (const auto &channel : channels) {
-		ids.push_back(int64_t(channel->bareId()));
+		ids.push_back(int64_t(peerToChannel(channel->id).bare));
 	}
 	const auto fingerprint = InterestProfile::Fingerprint(ids);
 	const auto last = InterestProfile::DeserializeLast(
@@ -1075,6 +1084,10 @@ void Link::commentScores(
 	});
 }
 
+void Link::setTopic(std::optional<int> topicId) {
+	_snapshot = Snapshot{ .topicId = topicId };
+}
+
 bool Link::feedExhausted() const {
 	return _snapshot.exhausted;
 }
@@ -1089,7 +1102,7 @@ void Link::requestFeedPage(
 		return;
 	}
 	if (refresh) {
-		_snapshot = Snapshot();
+		_snapshot = Snapshot{ .topicId = _snapshot.topicId };
 	}
 	if (_snapshot.exhausted) {
 		done(std::vector<PostReference>());
@@ -1101,7 +1114,14 @@ void Link::requestFeedPage(
 	}
 	const auto current = token();
 	const auto bearer = current ? current->token : QString();
-	const auto request = FeedRequest(*server, _snapshot.cursor, limit, bearer);
+	const auto first = !_snapshot.cursor.has_value();
+	const auto topicId = _snapshot.topicId;
+	const auto request = FeedRequest(
+		*server,
+		_snapshot.cursor,
+		limit,
+		bearer,
+		topicId);
 	if (!request) {
 		done(std::nullopt);
 		return;
@@ -1114,13 +1134,14 @@ void Link::requestFeedPage(
 				*server,
 				_snapshot.cursor,
 				limit,
-				QString());
+				QString(),
+				topicId);
 			http(*guest, [=](HttpResponse response) {
 				const auto page = (response.status == 200)
 					? ParseFeedPage(response.body)
 					: std::nullopt;
 				if (page) {
-					acceptPage(*page, done);
+					acceptPage(*page, first, done);
 				} else {
 					done(std::nullopt);
 				}
@@ -1134,7 +1155,7 @@ void Link::requestFeedPage(
 			? ParseFeedPage(response.body)
 			: std::nullopt;
 		if (page) {
-			acceptPage(*page, done);
+			acceptPage(*page, first, done);
 		} else {
 			LOG(("Telenok Feed: a page failed, HTTP %1."
 				).arg(response.status));
@@ -1145,16 +1166,32 @@ void Link::requestFeedPage(
 
 void Link::acceptPage(
 		const FeedPage &page,
+		bool first,
 		Fn<void(std::optional<std::vector<PostReference>>)> done) {
+	if (first && !page.items.empty()) {
+		_session->local().writePref<QByteArray>(
+			kSeenTopPref,
+			page.items.front().id.toUtf8());
+	}
 	_snapshot.cursor = page.nextCursor;
 	_snapshot.inlineCursor = std::nullopt;
 	_snapshot.exhausted = !page.nextCursor.has_value();
 	auto result = std::vector<PostReference>();
 	for (const auto &post : page.items) {
-		const auto messageId = post.messageId();
-		if (!messageId || (post.author.handle.isEmpty() && !post.author.tgId)) {
+		const auto info = ServerPostInfo{
+			.postId = post.id,
+			.authorId = post.author.id,
+			.score = post.score,
+		};
+		if (const auto person = PersonPost::From(post)) {
+			if (!person->empty()) {
+				result.push_back({ .info = info, .person = person });
+			}
+			continue;
+		} else if (!post.channelPost()) {
 			continue;
 		}
+		const auto messageId = post.messageId();
 		result.push_back({
 			.handle = post.author.handle,
 			.channelId = post.author.tgId.value_or(0),
@@ -1184,7 +1221,9 @@ void Link::requestInlineFeedPage(
 	}
 	const auto query = Inline::Query(Inline::FeedPageQuery{
 		.cursor = cursor,
-		.tab = Inline::ForYou(),
+		.tab = _snapshot.topicId
+			? Inline::Tab(Inline::Topic{ int32_t(*_snapshot.topicId) })
+			: Inline::Tab(Inline::ForYou()),
 		.limit = std::clamp(limit, 1, Inline::kMaxFeedLimit),
 	});
 	if (!query) {
@@ -1196,7 +1235,7 @@ void Link::requestInlineFeedPage(
 			&& result.code == u"expired"_q
 			&& cursor
 			&& !retried) {
-			_snapshot = Snapshot();
+			_snapshot = Snapshot{ .topicId = _snapshot.topicId };
 			requestInlineFeedPage(limit, true, done);
 			return;
 		}
@@ -1266,6 +1305,33 @@ void Link::requestMine(Fn<void(MineResult)> done) {
 	});
 }
 
+void Link::checkNewPosts(Fn<void(bool)> done) {
+	const auto server = ServerUrl();
+	if (!server
+		|| Fallback::Instance().path() == Inline::Route::Path::Inline) {
+		done(false);
+		return;
+	}
+	const auto current = token();
+	const auto request = FeedRequest(
+		*server,
+		std::nullopt,
+		1,
+		(current && current->alive(WallNow())) ? current->token : QString());
+	http(*request, [=](HttpResponse response) {
+		const auto page = (response.status == 200)
+			? ParseFeedPage(response.body)
+			: std::nullopt;
+		if (!page || page->items.empty()) {
+			done(false);
+			return;
+		}
+		const auto seen = _session->local().readPref<QByteArray>(
+			kSeenTopPref);
+		done(page->items.front().id.toUtf8() != seen);
+	});
+}
+
 void Link::requestTopicOrder(Fn<void(std::optional<TopicOrder>)> done) {
 	const auto server = ServerUrl();
 	if (!server) {
@@ -1297,7 +1363,8 @@ void Link::resolvePosts(
 	};
 	auto keys = std::vector<QString>();
 	for (const auto &reference : references) {
-		if (reference.handle.isEmpty() && reference.channelId <= 0) {
+		if (reference.person
+			|| (reference.handle.isEmpty() && reference.channelId <= 0)) {
 			continue;
 		}
 		const auto key = keyOf(reference);
@@ -1319,6 +1386,13 @@ void Link::resolvePosts(
 		auto result = std::vector<ResolvedPost>();
 		auto seen = base::flat_set<FullMsgId>();
 		for (const auto &reference : references) {
+			if (reference.person) {
+				result.push_back({
+					.info = reference.info,
+					.person = reference.person,
+				});
+				continue;
+			}
 			const auto i = state->find(keyOf(reference));
 			const auto channel = (i != end(*state)) ? i->second : nullptr;
 			if (!channel) {

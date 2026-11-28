@@ -26,7 +26,7 @@ inline constexpr auto kPageLimit = 12;
 inline constexpr auto kMaxPageLimit = 50;
 inline constexpr auto kRequestTimeoutMs = 12000;
 
-[[nodiscard]] QUrl DefaultServer(); // https://feed.telenok.me/
+[[nodiscard]] QUrl DefaultServer(); // https://api.telenok.me/ (OD-323)
 [[nodiscard]] QStringList LegacyServers();
 [[nodiscard]] QString DefaultBotUsername(); // telenokapp
 
@@ -45,7 +45,8 @@ struct HttpRequest {
 	const QUrl &server,
 	const std::optional<QString> &cursor,
 	int limit,
-	const QString &token);
+	const QString &token,
+	std::optional<int> topicId = std::nullopt);
 [[nodiscard]] std::optional<HttpRequest> MineRequest(
 	const QUrl &server,
 	const std::optional<QString> &cursor,
@@ -116,11 +117,39 @@ enum class ReportOutcome {
 
 struct Author {
 	QString id;
-	std::optional<int64_t> tgId; // Bare channel id, without -100.
+	QString account; // channel; user and the editors' posts: server data.
+	std::optional<int64_t> tgId; // Bare id, without -100.
 	QString handle;
 	QString name;
+	QString initials;
+	double hue = 0.;
+
+	[[nodiscard]] bool person() const;
 
 	friend inline bool operator==(const Author &, const Author &) = default;
+};
+
+struct ServerImage {
+	QString url;
+	int width = 0;
+	int height = 0;
+
+	[[nodiscard]] double aspect() const; // 1 when unknown.
+	[[nodiscard]] QUrl resolved(const QUrl &server) const;
+
+	friend inline bool operator==(
+		const ServerImage &,
+		const ServerImage &) = default;
+};
+
+struct ServerStats {
+	int likes = 0;
+	int comments = 0;
+	int views = 0;
+
+	friend inline bool operator==(
+		const ServerStats &,
+		const ServerStats &) = default;
 };
 
 struct ServerPost {
@@ -130,12 +159,45 @@ struct ServerPost {
 	double score = 0.; // Logged with dwell, never shown.
 	QString text;
 	std::optional<int64_t> publishedAt;
+	std::vector<ServerImage> images; // A photo, an album, a poster.
+	ServerStats stats;
+	bool liked = false;
+	std::vector<std::pair<QString, int>> reactions; // Emoji, count.
 
 	[[nodiscard]] std::optional<int32_t> messageId() const;
+	// A person's own post: drawn from these fields, never read from Telegram.
+	[[nodiscard]] bool personPost() const;
+	[[nodiscard]] bool channelPost() const;
 
 	friend inline bool operator==(
 		const ServerPost &,
 		const ServerPost &) = default;
+};
+
+// A person's own post (author.account user): no Telegram message behind it,
+// the card is the server's data.
+struct PersonPost {
+	QString id;
+	QString authorId;
+	QString name;
+	QString handle; // Without @, may be empty.
+	std::optional<int64_t> tgId;
+	QString initials;
+	double hue = 0.;
+	QString text;
+	std::vector<ServerImage> images;
+	std::optional<int64_t> publishedAt;
+	ServerStats stats;
+	bool liked = false;
+	std::vector<std::pair<QString, int>> reactions;
+	double score = 0.;
+
+	[[nodiscard]] static std::optional<PersonPost> From(const ServerPost &post);
+	[[nodiscard]] bool empty() const;
+
+	friend inline bool operator==(
+		const PersonPost &,
+		const PersonPost &) = default;
 };
 
 struct FeedPage {

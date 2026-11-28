@@ -30,6 +30,7 @@ enum class SignalKind {
 	OpenChannel,
 	OpenPost,
 	Subscribe,
+	Unsubscribe, // Left the post's channel from the feed.
 	Vote,
 	Expand,
 	OpenMedia,

@@ -249,6 +249,12 @@ public:
 	virtual bool listShowForumThreadBars() const { return false; }
 	virtual AboutView *listAboutView() { return nullptr; }
 	virtual bool listInvertedOrder() { return false; }
+	// Telenok: the feed's posts have no date bars and their own menu items.
+	virtual bool listHidesDates() { return false; }
+	virtual void listFillContextMenu(
+		not_null<Ui::PopupMenu*> menu,
+		HistoryItem *item) {
+	}
 };
 
 class WindowListDelegate : public ListDelegate {

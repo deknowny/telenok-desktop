@@ -2179,8 +2179,12 @@ PRIVATE
     tde2e/tde2e_integration.h
     telenok/feed/telenok_feed_api.cpp
     telenok/feed/telenok_feed_api.h
+    telenok/feed/telenok_feed_button.cpp
+    telenok/feed/telenok_feed_button.h
     telenok/feed/telenok_feed_config.cpp
     telenok/feed/telenok_feed_config.h
+    telenok/feed/telenok_feed_data.cpp
+    telenok/feed/telenok_feed_data.h
     telenok/feed/telenok_feed_events.cpp
     telenok/feed/telenok_feed_events.h
     telenok/feed/telenok_feed_inline.cpp
@@ -2189,6 +2193,12 @@ PRIVATE
     telenok/feed/telenok_feed_interests.h
     telenok/feed/telenok_feed_link.cpp
     telenok/feed/telenok_feed_link.h
+    telenok/feed/telenok_feed_list.cpp
+    telenok/feed/telenok_feed_list.h
+    telenok/feed/telenok_feed_person.cpp
+    telenok/feed/telenok_feed_person.h
+    telenok/feed/telenok_feed_section.cpp
+    telenok/feed/telenok_feed_section.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_links.cpp

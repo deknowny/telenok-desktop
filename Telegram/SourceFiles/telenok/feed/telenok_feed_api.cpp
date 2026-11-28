@@ -84,21 +84,86 @@ namespace {
 	if (!id) {
 		return std::nullopt;
 	}
+	const auto account = object.value(u"account"_q);
 	return Author{
 		.id = *id,
+		.account = account.isString() ? account.toString() : u"channel"_q,
 		.tgId = Integer(object.value(u"tg_id"_q)),
 		.handle = object.value(u"handle"_q).toString(),
 		.name = object.value(u"name"_q).toString(),
+		.initials = object.value(u"initials"_q).toString(),
+		.hue = object.value(u"hue"_q).toDouble(0.),
 	};
+}
+
+[[nodiscard]] std::optional<ServerImage> ParseImage(const QJsonValue &value) {
+	const auto object = value.toObject();
+	if (!object.value(u"url"_q).isString()) {
+		return std::nullopt;
+	}
+	return ServerImage{
+		.url = object.value(u"url"_q).toString(),
+		.width = object.value(u"width"_q).toInt(0),
+		.height = object.value(u"height"_q).toInt(0),
+	};
+}
+
+// FeedMedia in Swift's enum encoding: {"photo":{"_0":…}}, {"album":{"_0":[…]}},
+// {"video":{"_0":{"poster":…}}}; a link or a poll has no pictures here.
+[[nodiscard]] std::vector<ServerImage> ParseImages(const QJsonValue &value) {
+	auto result = std::vector<ServerImage>();
+	const auto media = value.toObject();
+	const auto inner = [&](const QString &key) {
+		return media.value(key).toObject().value(u"_0"_q);
+	};
+	if (media.contains(u"photo"_q)) {
+		if (auto image = ParseImage(inner(u"photo"_q))) {
+			result.push_back(std::move(*image));
+		}
+	} else if (media.contains(u"album"_q)) {
+		for (const auto &item : inner(u"album"_q).toArray()) {
+			if (auto image = ParseImage(item)) {
+				result.push_back(std::move(*image));
+			}
+		}
+	} else if (media.contains(u"video"_q)) {
+		const auto poster = inner(u"video"_q).toObject().value(u"poster"_q);
+		if (auto image = ParseImage(poster)) {
+			result.push_back(std::move(*image));
+		}
+	}
+	return result;
+}
+
+[[nodiscard]] std::vector<std::pair<QString, int>> ParseReactions(
+		const QJsonValue &value) {
+	auto result = std::vector<std::pair<QString, int>>();
+	const auto object = value.toObject();
+	for (auto i = object.begin(); i != object.end(); ++i) {
+		const auto count = i.value().toInt(0);
+		if (count > 0) {
+			result.emplace_back(i.key(), count);
+		}
+	}
+	std::stable_sort(result.begin(), result.end(), [](
+			const auto &a,
+			const auto &b) {
+		return a.second > b.second;
+	});
+	return result;
 }
 
 [[nodiscard]] std::optional<ServerPost> ParsePost(const QJsonObject &object) {
 	const auto id = LosslessString(object.value(u"id"_q));
 	const auto author = ParseAuthor(object.value(u"author"_q));
-	const auto message = Integer(object.value(u"channel_message_id"_q));
+	const auto messageValue = object.value(u"channel_message_id"_q);
+	const auto message = (messageValue.isUndefined() || messageValue.isNull())
+		? std::make_optional(int64_t(0))
+		: Integer(messageValue);
 	if (!id || !author || !message) {
 		return std::nullopt;
 	}
+	const auto stats = object.value(u"stats"_q).toObject();
 	const auto published = object.value(u"published_at"_q);
 	return ServerPost{
 		.id = *id,
@@ -109,6 +174,14 @@ namespace {
 		.publishedAt = published.isString()
 			? ParseDate(published.toString())
 			: std::nullopt,
+		.images = ParseImages(object.value(u"media"_q)),
+		.stats = {
+			.likes = stats.value(u"likes"_q).toInt(0),
+			.comments = stats.value(u"comments"_q).toInt(0),
+			.views = stats.value(u"views"_q).toInt(0),
+		},
+		.liked = object.value(u"liked"_q).toBool(false),
+		.reactions = ParseReactions(object.value(u"reaction_counts"_q)),
 	};
 }
 
@@ -179,11 +252,16 @@ namespace {
 } // namespace
 
 QUrl DefaultServer() {
-	return QUrl(u"https://feed.telenok.me/"_q);
+	return QUrl(u"https://api.telenok.me/"_q);
 }
 
 QStringList LegacyServers() {
-	return { u"https://feed.garvis.sh/"_q, u"https://feed.garvis.sh"_q };
+	return {
+		u"https://feed.telenok.me/"_q,
+		u"https://feed.telenok.me"_q,
+		u"https://feed.garvis.sh/"_q,
+		u"https://feed.garvis.sh"_q,
+	};
 }
 
 QString DefaultBotUsername() {
@@ -210,8 +288,15 @@ std::optional<HttpRequest> FeedRequest(
 		const QUrl &server,
 		const std::optional<QString> &cursor,
 		int limit,
-		const QString &token) {
-	return PageRequest(server, u"v1/feed"_q, cursor, limit, token);
+		const QString &token,
+		std::optional<int> topicId) {
+	auto result = PageRequest(server, u"v1/feed"_q, cursor, limit, token);
+	if (result && topicId) {
+		auto query = QUrlQuery(result->url);
+		query.addQueryItem(u"topic_id"_q, QString::number(*topicId));
+		result->url.setQuery(query);
+	}
+	return result;
 }
 
 std::optional<HttpRequest> MineRequest(
@@ -403,6 +488,57 @@ std::optional<QString> InitDataFromWebViewUrl(const QString &url) {
 		}
 	}
 	return std::nullopt;
+}
+
+bool Author::person() const {
+	return !account.isEmpty() && account != u"channel"_q;
+}
+
+double ServerImage::aspect() const {
+	return (width > 0 && height > 0) ? (double(width) / height) : 1.;
+}
+
+QUrl ServerImage::resolved(const QUrl &server) const {
+	const auto value = QUrl(url);
+	return value.scheme().isEmpty() ? server.resolved(value) : value;
+}
+
+bool ServerPost::personPost() const {
+	return author.person();
+}
+
+bool ServerPost::channelPost() const {
+	return messageId().has_value()
+		&& !author.person()
+		&& (!author.handle.isEmpty() || author.tgId.has_value());
+}
+
+std::optional<PersonPost> PersonPost::From(const ServerPost &post) {
+	if (!post.personPost()) {
+		return std::nullopt;
+	}
+	return PersonPost{
+		.id = post.id,
+		.authorId = post.author.id,
+		.name = post.author.name,
+		.handle = post.author.handle,
+		.tgId = post.author.tgId,
+		.initials = post.author.initials.isEmpty()
+			? post.author.name.left(1).toUpper()
+			: post.author.initials,
+		.hue = post.author.hue,
+		.text = post.text,
+		.images = post.images,
+		.publishedAt = post.publishedAt,
+		.stats = post.stats,
+		.liked = post.liked,
+		.reactions = post.reactions,
+		.score = post.score,
+	};
+}
+
+bool PersonPost::empty() const {
+	return text.trimmed().isEmpty() && images.empty();
 }
 
 std::optional<int32_t> ServerPost::messageId() const {

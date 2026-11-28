@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_interests.h"
 
 class QNetworkAccessManager;
+class ChannelData;
 class UserData;
 
 namespace Main {
@@ -30,6 +31,11 @@ namespace Telenok::Feed {
 void SetServerAddress(const QString &address);
 [[nodiscard]] QString BotUsername();
 [[nodiscard]] QString InstallId();
+
+// Broadcast channels the person is in, the most recently active first.
+[[nodiscard]] std::vector<not_null<ChannelData*>> FollowedChannels(
+	not_null<Main::Session*> session,
+	int limit);
 
 struct ServerPostInfo {
 	QString postId;
@@ -48,12 +54,14 @@ struct PostReference {
 	int64_t channelId = 0;
 	int32_t messageId = 0;
 	std::optional<ServerPostInfo> info;
+	std::optional<PersonPost> person; // Drawn from the server's data.
 };
 
 // A post read from Telegram: its messages (an album's all).
 struct ResolvedPost {
 	std::vector<FullMsgId> ids;
 	std::optional<ServerPostInfo> info;
+	std::optional<PersonPost> person; // No ids: a person's own post.
 };
 
 struct MineResult {
@@ -68,6 +76,7 @@ struct MineResult {
 
 struct Visibility {
 	std::vector<FullMsgId> ids;
+	std::optional<ServerPostInfo> info; // A person's post, no messages.
 	int position = 0;
 	double fraction = 0.;
 };
@@ -100,6 +109,7 @@ public:
 	[[nodiscard]] std::optional<ServerPostInfo> serverPost(
 		const std::vector<FullMsgId> &ids) const;
 	void signal(SignalKind kind, const std::vector<FullMsgId> &ids);
+	void signal(SignalKind kind, const ServerPostInfo &info);
 	// False when it is not a server post: report it to Telegram instead.
 	bool report(
 		const std::vector<FullMsgId> &ids,
@@ -125,7 +135,12 @@ public:
 		int limit,
 		Fn<void(std::optional<std::vector<PostReference>>)> done);
 	[[nodiscard]] bool feedExhausted() const;
+	// A topic chip of GET /v1/topics; nullopt: «Все». Starts a new snapshot.
+	void setTopic(std::optional<int> topicId);
 	void requestMine(Fn<void(MineResult)> done);
+	// Whether the server's first post is one the reader has not seen in
+	// «Новое» yet (the feed button's dot).
+	void checkNewPosts(Fn<void(bool)> done);
 	void requestTopicOrder(Fn<void(std::optional<TopicOrder>)> done);
 
 	// Reads the posts from Telegram with the account's session, in order;
@@ -151,6 +166,7 @@ private:
 		QString code;
 	};
 	struct Snapshot {
+		std::optional<int> topicId;
 		std::optional<QString> cursor;
 		std::optional<QString> inlineCursor;
 		bool exhausted = false;
@@ -186,6 +202,7 @@ private:
 
 	void acceptPage(
 		const FeedPage &page,
+		bool first,
 		Fn<void(std::optional<std::vector<PostReference>>)> done);
 	void requestInlineFeedPage(
 		int limit,

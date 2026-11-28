@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 
+#include <cmath>
 #include <cstdio>
 #include <functional>
 
@@ -70,28 +71,29 @@ void ExpectEq(const A &a, const B &b, const QString &what) {
 void CheckRequests() {
 	const auto server = DefaultServer();
 	const auto feed = FeedRequest(server, u"c 1"_q, 80, u"tf1.x"_q);
-	ExpectEq(Url(feed), u"https://feed.telenok.me/v1/feed?limit=50&cursor=c%201"_q, "feed url");
+	ExpectEq(Url(feed), u"https://api.telenok.me/v1/feed?limit=50&cursor=c%201"_q, "feed url");
 	ExpectEq(feed->token, u"tf1.x"_q, "feed token");
 	ExpectEq(feed->method, QByteArray("GET"), "feed method");
 	const auto guest = FeedRequest(QUrl(u"http://127.0.0.1:8088"_q), std::nullopt, 12, QString());
 	ExpectEq(Url(guest), u"http://127.0.0.1:8088/v1/feed?limit=12"_q, "guest url");
+	ExpectEq(Url(FeedRequest(server, std::nullopt, 12, QString(), 7)), u"https://api.telenok.me/v1/feed?limit=12&topic_id=7"_q, "topic chip");
 	Expect(guest->token.isEmpty(), "guest has no token");
-	ExpectEq(Url(MineRequest(server, u"c"_q, 99, u"t"_q)), u"https://feed.telenok.me/v1/feed/mine?limit=50&cursor=c"_q, "mine url");
-	ExpectEq(Url(CommentsRequest(server, u"101"_q, QString())), u"https://feed.telenok.me/v1/posts/101/comments"_q, "comments url");
+	ExpectEq(Url(MineRequest(server, u"c"_q, 99, u"t"_q)), u"https://api.telenok.me/v1/feed/mine?limit=50&cursor=c"_q, "mine url");
+	ExpectEq(Url(CommentsRequest(server, u"101"_q, QString())), u"https://api.telenok.me/v1/posts/101/comments"_q, "comments url");
 	Expect(!CommentsRequest(server, QString(), QString()), "empty post id");
 
 	const auto auth = AuthRequest(server, u"a=1&hash=2"_q);
-	ExpectEq(auth.url.toString(), u"https://feed.telenok.me/v1/auth/telegram"_q, "auth url");
+	ExpectEq(auth.url.toString(), u"https://api.telenok.me/v1/auth/telegram"_q, "auth url");
 	ExpectEq(auth.method, QByteArray("POST"), "auth method");
 	ExpectEq(Object(auth.body).value(u"init_data"_q).toString(), u"a=1&hash=2"_q, "auth body");
 	Expect(auth.token.isEmpty(), "auth has no token");
 
 	const auto events = EventsRequest(server, Outbox::Body({ "{}" }), u"tf1.t"_q);
-	ExpectEq(events.url.toString(), u"https://feed.telenok.me/v1/events"_q, "events url");
+	ExpectEq(events.url.toString(), u"https://api.telenok.me/v1/events"_q, "events url");
 	ExpectEq(events.body, QByteArray("{\"events\":[{}]}"), "events body");
 
 	const auto visuality = VisualityRequest(server, 0.333, u"tf1.t"_q);
-	ExpectEq(visuality.url.toString(), u"https://feed.telenok.me/v1/profile"_q, "profile url");
+	ExpectEq(visuality.url.toString(), u"https://api.telenok.me/v1/profile"_q, "profile url");
 	ExpectEq(Object(visuality.body).value(u"visuality"_q).toDouble(), 0.33, "visuality rounded");
 
 	const auto topics = TopicsProfileRequest(server, { { 12, 1. }, { 3, 0.25 } }, 4, u"tf1.t"_q);
@@ -99,19 +101,21 @@ void CheckRequests() {
 	ExpectEq(body.keys(), QStringList({ u"topics"_q, u"version"_q }), "profile keys");
 	ExpectEq(body.value(u"version"_q).toInt(), 4, "profile version");
 	ExpectEq(body.value(u"topics"_q).toObject().value(u"3"_q).toDouble(), 0.25, "profile weight");
-	ExpectEq(TopicsRequest(server).url.toString(), u"https://feed.telenok.me/v1/topics"_q, "topics url");
+	ExpectEq(TopicsRequest(server).url.toString(), u"https://api.telenok.me/v1/topics"_q, "topics url");
 	Expect(LegacyServers().contains(u"https://feed.garvis.sh/"_q), "legacy server");
+	Expect(LegacyServers().contains(u"https://feed.telenok.me/"_q), "earlier default follows the default");
+	Expect(!LegacyServers().contains(DefaultServer().toString()), "default is not legacy");
 }
 
 void CheckInitData() {
 	const auto raw = u"query_id=AAH&user=%7B%22id%22%3A42%2C%22first_name%22%3A%22Ian%22%7D&auth_date=1763600000&hash=abc123"_q;
 	const auto encoded = QString::fromLatin1(QUrl::toPercentEncoding(raw));
-	ExpectEq(InitDataFromWebViewUrl(u"https://feed.telenok.me/#tgWebAppData="_q + encoded + u"&tgWebAppVersion=9.1&tgWebAppPlatform=tdesktop"_q), std::make_optional(raw), "fragment");
+	ExpectEq(InitDataFromWebViewUrl(u"https://api.telenok.me/#tgWebAppData="_q + encoded + u"&tgWebAppVersion=9.1&tgWebAppPlatform=tdesktop"_q), std::make_optional(raw), "fragment");
 	const auto raw2 = u"user=%7B%22id%22%3A1%7D&auth_date=1&hash=ff"_q;
 	const auto encoded2 = QString::fromLatin1(QUrl::toPercentEncoding(raw2));
-	ExpectEq(InitDataFromWebViewUrl(u"https://feed.telenok.me/?tgWebAppData="_q + encoded2), std::make_optional(raw2), "query");
-	Expect(!InitDataFromWebViewUrl(u"https://feed.telenok.me/#tgWebAppVersion=9.1"_q), "no data");
-	Expect(!InitDataFromWebViewUrl(u"https://feed.telenok.me/#tgWebAppData=user%3D1%26auth_date%3D1"_q), "unsigned");
+	ExpectEq(InitDataFromWebViewUrl(u"https://api.telenok.me/?tgWebAppData="_q + encoded2), std::make_optional(raw2), "query");
+	Expect(!InitDataFromWebViewUrl(u"https://api.telenok.me/#tgWebAppVersion=9.1"_q), "no data");
+	Expect(!InitDataFromWebViewUrl(u"https://api.telenok.me/#tgWebAppData=user%3D1%26auth_date%3D1"_q), "unsigned");
 }
 
 void CheckToken() {
@@ -235,7 +239,7 @@ void CheckEvents() {
 	for (const auto kind : SignalKinds()) {
 		keys.push_back(SignalKindKey(kind));
 	}
-	ExpectEq(keys.join(','), u"like,unlike,not_interested,undo_not_interested,hide_author,unhide_author,report,share,open_channel,open_post,subscribe,vote,expand,open_media,expand_comments"_q, "kinds");
+	ExpectEq(keys.join(','), u"like,unlike,not_interested,undo_not_interested,hide_author,unhide_author,report,share,open_channel,open_post,subscribe,unsubscribe,vote,expand,open_media,expand_comments"_q, "kinds");
 
 	auto tracker = DwellTracker();
 	const auto post = ImpressionPost{ u"101"_q, u"7"_q, 0.42 };
@@ -316,7 +320,7 @@ void CheckOutbox() {
 void CheckReports() {
 	const auto server = DefaultServer();
 	const auto signedIn = ReportRequest(server, u"101"_q, ReportReason::Porn, u"  ужас  "_q, u"tf1.t"_q, QString());
-	ExpectEq(Url(signedIn), u"https://feed.telenok.me/v1/posts/101/report"_q, "report url");
+	ExpectEq(Url(signedIn), u"https://api.telenok.me/v1/posts/101/report"_q, "report url");
 	ExpectEq(signedIn ? signedIn->body : QByteArray(), QByteArray(R"({"comment":"ужас","reason":"porn"})"), "report body");
 	const auto install = NewInstallId();
 	Expect(IsValidInstall(install), "install id");
@@ -660,12 +664,56 @@ void CheckInterests() {
 	Expect(last && last->fingerprint == a && last->version == 3 && last->at == 1000, "last stored");
 }
 
+void CheckPersonPosts() {
+	const auto page = ParseFeedPage(R"({"items":[
+		{"id":"201","author":{"id":"u5","account":"user","tg_id":5441187193,"name":"Ян К","handle":"ian","initials":"ЯК","hue":0.6},
+		 "channel_message_id":0,"published_at":"2026-11-28T09:00:00Z","text":"Мой пост",
+		 "media":{"album":{"_0":[{"url":"/v1/media/201/0","width":1200,"height":900},{"url":"https://api.telenok.me/v1/media/201/1","width":0,"height":0}]}},
+		 "stats":{"likes":4,"comments":1,"shares":0,"views":70},"score":0.3,"liked":true,"reaction_counts":{"❤":3,"🔥":5,"👍":0}},
+		{"id":"202","author":{"id":"u6","account":"user","name":"Без медиа","handle":"","initials":"","hue":0.1},
+		 "published_at":"2026-11-28T08:00:00Z","text":"Текст","media":{"poll":{"_0":{"question":"?"}}},"score":0.2},
+		{"id":"203","author":{"id":"7","account":"channel","tg_id":1234567890,"name":"Кофейня","handle":"coffee"},
+		 "channel_message_id":55,"text":"Новый сорт",
+		 "media":{"video":{"_0":{"url":"https://api.telenok.me/v1/media/203/0","poster":{"url":"https://api.telenok.me/v1/media/203/p","width":640,"height":360},"duration":3.5}}},"score":0.42}
+	],"next_cursor":null})");
+	Expect(page && page->items.size() == 3, "three posts");
+	if (!page || page->items.size() != 3) {
+		return;
+	}
+	const auto &person = page->items[0];
+	Expect(person.personPost() && !person.channelPost(), "person post");
+	const auto card = PersonPost::From(person);
+	Expect(card.has_value(), "person card");
+	if (card) {
+		ExpectEq(card->name, u"Ян К"_q, "name");
+		ExpectEq(card->handle, u"ian"_q, "handle");
+		ExpectEq(card->initials, u"ЯК"_q, "initials");
+		ExpectEq(int(card->images.size()), 2, "images");
+		Expect(std::abs(card->images[0].aspect() - 1200. / 900.) < 1e-9, "aspect");
+		ExpectEq(card->images[1].aspect(), 1., "unknown aspect");
+		ExpectEq(card->images[0].resolved(DefaultServer()).toString(), u"https://api.telenok.me/v1/media/201/0"_q, "relative image");
+		ExpectEq(card->images[1].resolved(DefaultServer()).toString(), u"https://api.telenok.me/v1/media/201/1"_q, "absolute image");
+		ExpectEq(card->stats, (ServerStats{ 4, 1, 70 }), "stats");
+		Expect(card->liked && !card->empty(), "liked, not empty");
+		Expect(card->reactions.size() == 2 && card->reactions[0].first == u"🔥"_q && card->reactions[0].second == 5, "reaction chips, most first, no zeros");
+	}
+	const auto plain = PersonPost::From(page->items[1]);
+	Expect(plain && plain->images.empty() && plain->initials == u"Б"_q, "plain person card");
+	Expect(!page->items[1].messageId(), "no message id");
+	const auto &channel = page->items[2];
+	Expect(channel.channelPost() && !PersonPost::From(channel), "channel post");
+	Expect(channel.images.size() == 1 && channel.images[0].url == u"https://api.telenok.me/v1/media/203/p"_q, "video poster");
+	const auto old = ParseFeedPage(R"({"items":[{"id":"1","author":{"id":"7","name":"К","handle":"coffee"},"channel_message_id":5}],"next_cursor":null})");
+	Expect(old && old->items.size() == 1 && old->items[0].author.account == u"channel"_q && old->items[0].channelPost(), "author without account");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
 		{ "api.init-data", CheckInitData },
 		{ "api.token", CheckToken },
 		{ "api.feed-page", CheckFeedPage },
+		{ "api.person-posts", CheckPersonPosts },
 		{ "api.mine-and-topics", CheckMine },
 		{ "api.comments", CheckComments },
 		{ "api.mixing", CheckMixing },

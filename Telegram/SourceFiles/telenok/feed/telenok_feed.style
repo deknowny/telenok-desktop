@@ -1,0 +1,87 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+
+using "ui/widgets/widgets.style";
+using "info/info.style";
+
+telenokFeedTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px semibold);
+	}
+	textFg: windowBoldFg;
+}
+telenokFeedTitleLeft: 18px;
+telenokFeedTitleTop: 17px;
+telenokFeedTabs: SettingsSlider(defaultTabsSlider) {
+	height: topBarHeight;
+	barTop: 50px;
+	labelTop: 18px;
+}
+telenokFeedTabsSkip: 16px;
+telenokFeedWeek: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 120px;
+}
+telenokFeedWeekPadding: margins(18px, 8px, 18px, 8px);
+telenokFeedEmptyWidth: 320px;
+telenokFeedEmptyPadding: margins(16px, 12px, 16px, 12px);
+telenokFeedServerAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 200px;
+}
+telenokFeedPersonMargin: margins(10px, 6px, 10px, 6px);
+telenokFeedPersonMaxWidth: 520px;
+telenokFeedPersonPadding: margins(12px, 10px, 12px, 8px);
+telenokFeedPersonRadius: 12px;
+telenokFeedPersonPhoto: 36px;
+telenokFeedPersonNameLeft: 46px;
+telenokFeedPersonNameTop: 1px;
+telenokFeedPersonSubTop: 19px;
+telenokFeedPersonSkip: 8px;
+telenokFeedPersonImageMinAspect: 0.5;
+telenokFeedPersonImageRadius: 8px;
+telenokFeedPersonMoreFont: font(15px semibold);
+telenokFeedPersonButtonsHeight: 30px;
+telenokFeedPersonButtonSkip: 18px;
+telenokFeedPersonNameFont: font(14px semibold);
+telenokFeedPersonSubFont: font(12px);
+telenokFeedButtonSize: 56px;
+telenokFeedButtonMargin: 20px;
+telenokFeedButtonShadow: 2px;
+telenokFeedButtonDot: 10px;
+telenokFeedButtonDotShift: 6px;
+telenokFeedButtonMinColumn: 240px;
+telenokFeedButtonIcon: icon {{ "menu/topics", windowActiveTextFg }};
+telenokFeedButtonIconActive: icon {{ "menu/topics", activeButtonFg }};
+telenokFeedChip: RoundButton(defaultLightButton) {
+	width: -24px;
+	height: 28px;
+	textTop: 5px;
+	fullRadius: true;
+	textBg: windowBgOver;
+	textFg: windowFg;
+	textFgOver: windowFg;
+}
+telenokFeedChipActive: RoundButton(defaultActiveButton) {
+	width: -24px;
+	height: 28px;
+	textTop: 5px;
+	fullRadius: true;
+}
+telenokFeedChipsHeight: 44px;
+telenokFeedChipsLeft: 12px;
+telenokFeedChipsTop: 8px;
+telenokFeedChipSkip: 6px;
+telenokFeedChipsMax: 12;
+telenokFeedTabsWidth: 360px;
+telenokFeedPersonChipHeight: 28px;
+telenokFeedPersonChipPadding: 10px;
+telenokFeedPersonChipSkip: 6px;
+telenokFeedPersonFooterSkip: 6px;
+telenokFeedPersonCommentsHeight: 36px;
+telenokFeedPersonCollapsedLines: 10;

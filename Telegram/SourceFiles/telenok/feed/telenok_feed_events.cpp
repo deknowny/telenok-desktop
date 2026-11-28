@@ -40,6 +40,7 @@ QString SignalKindKey(SignalKind kind) {
 	case SignalKind::OpenChannel: return u"open_channel"_q;
 	case SignalKind::OpenPost: return u"open_post"_q;
 	case SignalKind::Subscribe: return u"subscribe"_q;
+	case SignalKind::Unsubscribe: return u"unsubscribe"_q;
 	case SignalKind::Vote: return u"vote"_q;
 	case SignalKind::Expand: return u"expand"_q;
 	case SignalKind::OpenMedia: return u"open_media"_q;
@@ -61,6 +62,7 @@ std::vector<SignalKind> SignalKinds() {
 		SignalKind::OpenChannel,
 		SignalKind::OpenPost,
 		SignalKind::Subscribe,
+		SignalKind::Unsubscribe,
 		SignalKind::Vote,
 		SignalKind::Expand,
 		SignalKind::OpenMedia,
