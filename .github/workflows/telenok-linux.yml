@@ -7,19 +7,20 @@ name: Telenok Linux.
 #   GitHub Actions cache under its own scope right after it finishes. A stage
 #   build is cut at the time budget, so a run that hits the limit keeps all
 #   finished stages and a re-run continues from there.
-# - Artifact: Telenok-linux-x64.tar.gz (stripped binary) with sha256 sums.
+# - Artifact: Telenok-linux-x64.tar.gz (stripped binary) with sha256 sums;
+#   screenshots of the screens before login (.github/scripts/telenok-screens.sh).
+# - Manual start only (workflow_dispatch).
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude-desktop-ci
-    paths:
-      - '.github/workflows/telenok-linux.yml'
 
 concurrency:
   group: telenok-linux-${{ github.ref }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # gha layer cache, delete superseded ccache entries
 
 jobs:
 
@@ -117,6 +118,7 @@ jobs:
           -v $CCACHE_DIR:/var/cache/ccache \
           -e CONFIG=Release \
           -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          -e CCACHE_MAXSIZE=2G \
           -e TELENOK_API_ID -e TELENOK_API_HASH \
           $IMAGE_TAG \
           env -u CCACHE_DISABLE bash -c '/usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
@@ -132,6 +134,17 @@ jobs:
         with:
           path: ${{ env.CCACHE_DIR }}
           key: telenok-linux-ccache-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Delete superseded ccache entries.
+        if: always() && steps.cache-tdesktop.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key telenok-linux-ccache- --limit 100 --json id,key \
+            --jq ".[] | select(.key | endswith(\"-$KEEP\") | not) | .id" |
+          while read -r id; do echo "delete cache $id"; gh cache delete "$id" -R "$GITHUB_REPOSITORY"; done
 
       - name: Pack.
         run: |
@@ -150,11 +163,38 @@ jobs:
             echo "glibc_max=$(objdump -T Telenok | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
           } > BUILD-STATS
           cat SHA256SUMS COMMIT BUILD-STATS
-          rm Telenok
+          mv Telenok "$RUNNER_TEMP/Telenok"
 
       - uses: actions/upload-artifact@v7
         name: Upload artifact.
         with:
           name: Telenok-linux-x64
           path: artifact/
+          retention-days: 14
+
+      # Screens before login with an empty workdir: no account, no keys shown.
+      - name: Screenshots.
+        if: always()
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick xdotool fonts-dejavu-core
+          # Desktop libraries the binary loads at run time; names differ between Ubuntu releases.
+          for p in libgtk-3-0t64 libgtk-3-0 libglib2.0-0t64 libglib2.0-0 libxkbcommon-x11-0 \
+                   libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+                   libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-shm0 \
+                   libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libpulse0; do
+            sudo apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 || echo "no package $p"
+          done
+          xvfb-run -a -s "-screen 0 1280x800x24" \
+            .github/scripts/telenok-screens.sh "$RUNNER_TEMP/Telenok" screens
+
+      - uses: actions/upload-artifact@v7
+        name: Upload screenshots.
+        if: always()
+        continue-on-error: true
+        with:
+          name: screenshots-${{ github.sha }}
+          path: screens/
+          if-no-files-found: warn
           retention-days: 14

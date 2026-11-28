@@ -2,22 +2,24 @@ name: Telenok Windows.
 
 # Telenok's Windows x64 Release build (upstream win.yml adapted).
 # - Keys: repository secrets TELENOK_API_ID / TELENOK_API_HASH (never in git).
-# - Libraries are built once (2-cores private runner: several hours) and cached.
-#   The cache is saved after every run that changed it, even when the job hits
+# - Libraries are built once (hours) and cached: one ThirdParty and one
+#   Libraries cache, older entries are deleted after a new one is saved. The
+#   cache is saved after every run that changed it, even when the job hits
 #   the time limit, so a re-run continues from the last finished library.
-# - Artifact: Telenok.exe and Telenok-win-x64.zip with sha256 sums.
+# - Artifact: Telenok.exe and Telenok-win-x64.zip with sha256 sums; screenshots
+#   of the screens before login (.github/scripts/telenok-screens.ps1).
+# - Manual start only (workflow_dispatch).
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude-desktop-ci
-    paths:
-      - '.github/workflows/telenok-win.yml'
 
 concurrency:
   group: telenok-win-${{ github.ref }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # delete superseded cache entries
 
 jobs:
 
@@ -169,6 +171,20 @@ jobs:
           path: ${{ env.LibrariesPath }}
           key: telenok-win-x64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Delete superseded caches.
+        if: always() && steps.cache-state.outputs.changed == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          for prefix in telenok-win-x64-third-party- telenok-win-x64-libs-; do
+            gh cache list -R "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 --json id,key \
+              --jq ".[] | select(.key | endswith(\"-$KEEP\") | not) | .id" |
+            while read -r id; do echo "delete cache $id"; gh cache delete "$id" -R "$GITHUB_REPOSITORY"; done
+          done
+
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
@@ -209,4 +225,24 @@ jobs:
         with:
           name: Telenok-win-x64
           path: artifact\
+          retention-days: 14
+
+      # Screens before login with an empty workdir: no account, no keys shown.
+      - name: Screenshots.
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE\src\.github\scripts\telenok-screens.ps1" `
+            -Exe "$env:GITHUB_WORKSPACE\artifact\Telenok.exe" `
+            -Out "$env:GITHUB_WORKSPACE\screens"
+
+      - uses: actions/upload-artifact@v7
+        name: Upload screenshots.
+        if: always()
+        continue-on-error: true
+        with:
+          name: screenshots-${{ github.sha }}
+          path: screens\
+          if-no-files-found: warn
           retention-days: 14
