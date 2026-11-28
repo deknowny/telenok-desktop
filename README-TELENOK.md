@@ -26,22 +26,38 @@ python3 -I telenok/make-api-env.py <путь к telegram.prod.json>   # → tele
 
 ## Сборка
 
-### Linux (официальный путь — docker `centos_env`)
+### Linux (официальный путь — Dockerfile `centos_env`)
 
-Нужно: docker, poetry, **~60+ ГБ свободного места** под docker. Первая сборка образа идёт часы: в нём собираются
-Qt, WebRTC, FFmpeg и остальные библиотеки. Потом образ переиспользуется, и сборка самого приложения занимает
-десятки минут.
+Нужно: docker с buildx. poetry/jinja2 на хосте не обязательны: без них Dockerfile рендерится во временном
+python-контейнере. Свободно должно быть **≥25 ГБ**: скрипт проверяет это перед стартом.
 
 ```sh
 git clone --recursive <repo> telenok-desktop     # или rsync уже клонированного дерева
 cd telenok-desktop
-telenok/build-linux.sh                            # образ tdesktop:centos_env, если его нет, затем приложение
+python3 -I telenok/make-api-env.py <telegram.prod.json>
+telenok/build-linux.sh                            # → result/Telenok, result/telenok-build-stats.txt
+rm -rf build-tmp                                  # кэш библиотек и дерево сборки, если повтор не нужен
 ```
 
-Скрипт собирает образ, если его ещё нет (`poetry run gen_dockerfile | docker build`). Затем приложение собирается
-штатным `Telegram/build/docker/centos_env/build.sh`. Результат — `out/Release/Telenok`.
-Время сборки, размер бинаря и sha256 дописываются в `out/telenok-build-stats.txt`. По этим числам потом сравним
-сборку на mthell и на родном движке.
+Сборка рассчитана на общий сервер. Она идёт в собственном демоне BuildKit (`docker run`, контейнер `telenok-buildkitd`)
+с ограничениями: 4 ядра через `--cpuset-cpus` (поэтому `make -j$(nproc)`, ninja и meson берут по 4 задачи),
+`--cpus=4`, `--cpu-shares=128`, `nice 19`, один шаг за раз; `CMAKE_BUILD_PARALLEL_LEVEL` и потоки cargo тоже 4.
+Общий builder хоста не используется. Всё временное лежит в `build-tmp/`: состояние демона (слои библиотек — это и
+есть переиспользуемый «образ»), дерево cmake/ninja и Dockerfile. Библиотеки собираются как в CI апстрима
+(`DEBUG= LTO=`).
+
+**Первая сборка (newprod, 28.11, коммит `a7cb755655`):**
+
+| | |
+|---|---|
+| всего | 8485 с (2 ч 21 мин): библиотеки ≈1 ч 20 мин, приложение 3655 с (1 ч 1 мин), 4 ядра |
+| бинарь | 513 374 304 байта, sha256 `3464db7c47e553cb005c0fecaac4eb564ded15621e32bd472377cae57f35c990` |
+| после `strip` | 302 256 112 байт, sha256 `095dac4d82fef2e2d24e3981fcc122075b07773d7579bcb72c6a2f2c3b17cfdb` |
+| место | `build-tmp` 17,3 ГБ (из них дерево сборки 7,6 ГБ) |
+| glibc | ≥ 2.28 |
+| ошибки компиляции | нет |
+
+Для запуска нужны обычные библиотеки рабочего стола (gtk3/pango/cairo и т. п.). На сервере без GUI бинарь не стартует.
 
 ### Windows
 
@@ -79,8 +95,8 @@ Linux можно собирать и через `.github/workflows/linux.yml` (d
 
 ## Что дальше
 
-1. **Первая сборка Linux** — на хосте, где свободно ≥60 ГБ. На newprod 28.11 было свободно 21 ГБ, поэтому сборку
-   не запускали.
+1. **Проверить сборку Linux на рабочем столе:** запуск, вход, имя, иконка, русские строки. Сборка 28.11 лежит в
+   `~/garvis-owner/telenok/builds/desktop-linux-2026-11-28/`.
 2. **Ребрендинг, второй круг:** монохромные значки трея и Linux (`Resources/icons/tray_monochrome*.svg` пока
    самолётик); самолётик в QR при входе; «Задать вопрос» → @suptelenokbot, убрать «Telegram FAQ / Features»;
    ссылка на исходники в «О программе» (`lng_about_text2`) — на наш репозиторий после его создания; скрыть покупки
