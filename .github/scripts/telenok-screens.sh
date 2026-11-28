@@ -5,12 +5,11 @@
 # The app starts with an empty -workdir in a temp dir (no tdata, no account),
 # nothing is typed into it and no login happens, so no keys or user data can
 # appear. Screens (best effort, every step is attempted; the whole screen):
-#   01-start           intro, first screen
-#   02-settings        intro "Settings" button (top right): language, connection/proxy
-#   03-settings-closed after Escape
-#   04-next            Enter on the intro: QR login screen
-#   05-phone           click on "Log in using phone number" (under the QR code)
-#   06-phone-back      after Escape
+#   01-start     intro, first screen
+#   02-qr        Enter ("Start Messaging"): QR login screen
+#   03-settings  "SETTINGS" on the QR screen: language, connection/proxy
+#   04-phone     "Log in using phone number" (under the QR code)
+# The QR code is a short-lived login token of this empty session.
 set -u
 BIN=$1
 OUT=$2
@@ -57,23 +56,22 @@ click() {   # x y relative to the window
 
 shot 01-start
 
-click $(( WIDTH - 70 )) 35          # intro "Settings" round button
-sleep 3
-shot 02-settings
-xdotool key --window "$WIN" Escape
-sleep 2
-shot 03-settings-closed
-
+# Positions measured on the first CI screenshots (window 818x642 with frame):
+# the intro has no Settings button; the QR screen has "SETTINGS" top right
+# and "Log in using phone number" under the code.
 xdotool key --window "$WIN" Return  # "Start Messaging"
 sleep 8
-shot 04-next
+shot 02-qr
 
-click $(( WIDTH / 2 )) $(( HEIGHT - 75 ))   # "Log in using phone number"
-sleep 4
-shot 05-phone
+click $(( WIDTH - 67 )) 59          # "SETTINGS": language, connection/proxy
+sleep 3
+shot 03-settings
 xdotool key --window "$WIN" Escape
 sleep 2
-shot 06-phone-back
+
+click $(( WIDTH / 2 )) $(( HEIGHT * 776 / 1000 ))   # "Log in using phone number"
+sleep 4
+shot 04-phone
 
 kill "$PID" 2>/dev/null
 sleep 2
