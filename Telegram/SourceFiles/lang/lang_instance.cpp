@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "lang/lang_file_parser.h"
 #include "lang/lang_tag.h" // kTextCommandLangTag.
+#include "telenok/telenok_brand_strings.h"
 #include "base/platform/base_platform_info.h"
 #include "base/qthelp_regex.h"
 #include "test/test_l10n_seams.h"
@@ -733,7 +734,13 @@ QString Instance::getNonDefaultValue(const QByteArray &key) const {
 
 void Instance::applyValue(const QByteArray &key, const QByteArray &value) {
 	_nonDefaultValues[key] = value;
-	ParseKeyValue(key, value, [&](ushort key, QString &&value) {
+	auto branded = QByteArray();
+	switch (Telenok::BrandOverride(key, id(), &branded)) {
+	case Telenok::BrandValue::Keep: return;
+	case Telenok::BrandValue::Replace: break;
+	case Telenok::BrandValue::NotBrand: branded = value; break;
+	}
+	ParseKeyValue(key, branded, [&](ushort key, QString &&value) {
 		_nonDefaultSet[key] = 1;
 		if (!_derived) {
 			_values[key] = std::move(value);

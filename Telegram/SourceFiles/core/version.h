@@ -18,10 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #endif // TDESKTOP_ALLOW_CLOSED_ALPHA
 
 // used in Updater.cpp and Setup.iss for Windows
-constexpr auto AppId = "{53F49750-6209-4FBF-9CA8-7A333C87D1ED}"_cs;
+constexpr auto AppId = "{AE7958A1-F883-4B41-8C34-35B08DEF37FE}"_cs; // Telenok: not the Telegram Desktop installer id.
 constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
-constexpr auto AppName = "Telegram Desktop"_cs;
-constexpr auto AppFile = "Telegram"_cs;
+constexpr auto AppName = "Telenok"_cs;
+constexpr auto AppFile = "Telenok"_cs;
 constexpr auto AppVersion = 7004007;
 constexpr auto AppVersionStr = "7.4.7";
 constexpr auto AppBetaVersion = false;
