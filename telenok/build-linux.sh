@@ -75,7 +75,7 @@ cp "$TMP/out/$CONFIG/Telenok" "$RESULT/Telenok"
 BIN=$RESULT/Telenok
 {
     echo "date=$(stamp)"
-    echo "commit=$(git rev-parse HEAD 2>/dev/null || cat telenok/COMMIT 2>/dev/null || echo unknown)"
+    echo "commit=$(git -c safe.directory="$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
     echo "engine=tdesktop-mtproto"
     echo "config=$CONFIG"
     echo "app_build_seconds=$seconds"
