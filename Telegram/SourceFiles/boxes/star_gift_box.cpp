@@ -2486,6 +2486,9 @@ std::vector<not_null<UserData*>> CollectGiftFrequentUsers(
 void ChooseStarGiftRecipient(
 		not_null<Window::SessionController*> window) {
 	const auto session = &window->session();
+	if (!session->premiumCanBuy()) {
+		return; // Telenok: gifts are purchases, not offered.
+	}
 	session->promoSuggestions().requestContactBirthdays([=] {
 		auto controller = std::make_unique<Controller>(
 			session,
@@ -2527,7 +2530,8 @@ bool CanSendStarGiftTo(not_null<PeerData*> peer) {
 	} else if (const auto channel = peer->asBroadcast()) {
 		return !channel->isForbidden()
 			&& channel->stargiftsAvailable()
-			&& !channel->amCreator();
+			&& !channel->amCreator()
+			&& channel->session().premiumCanBuy(); // Telenok.
 	}
 	return false;
 }
@@ -2537,6 +2541,8 @@ void ShowStarGiftBox(
 		not_null<PeerData*> peer) {
 	if (controller->showFrozenError()) {
 		return;
+	} else if (!controller->session().premiumCanBuy()) {
+		return; // Telenok: gifts are purchases, not offered.
 	}
 
 	struct Session {

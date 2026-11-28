@@ -557,7 +557,8 @@ void Credits::setupContent() {
 	};
 	const auto state = content->lifetime().make_state<State>();
 
-	{
+	// Telenok: no top-up button, Stars and Grams are not sold here.
+	if (controller()->session().premiumCanBuy()) {
 		const auto button = content->add(
 			object_ptr<Ui::RoundButton>(
 				content,
@@ -1093,7 +1094,7 @@ void BuildCreditsButtons(
 		}
 	}
 
-	if (!isCurrency) {
+	if (!isCurrency && session->premiumCanBuy()) { // Telenok.
 		const auto gift = builder.addButton({
 			.id = u"stars/gift"_q,
 			.title = tr::lng_credits_gift_button(),
@@ -1227,6 +1228,12 @@ BuyStarsHandler::~BuyStarsHandler() = default;
 Fn<void()> BuyStarsHandler::handler(
 		std::shared_ptr<::Main::SessionShow> show,
 		Fn<void()> paid) {
+	if (!show->session().premiumCanBuy()) {
+		// Telenok: Stars are not sold in the app.
+		return [=] {
+			show->showToast(tr::lng_telenok_stars_unavailable(tr::now));
+		};
+	}
 	const auto optionsBox = [=](not_null<Ui::GenericBox*> box) {
 		box->setStyle(st::giveawayGiftCodeBox);
 		box->setWidth(st::boxWideWidth);

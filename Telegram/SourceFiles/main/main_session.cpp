@@ -294,11 +294,13 @@ void Session::appConfigRefreshed() {
 		.appealUrl = config.get<QString>(u"freeze_appeal_url"_q, QString()),
 	};
 
-#ifndef OS_MAC_STORE
-	_premiumPossible = !config.get<bool>(
+	// Telenok sells neither Premium nor Stars: _premiumPossible stays false,
+	// like in Telegram's own builds where purchases are blocked. A Premium
+	// account keeps its features (premiumPossible() is true for it). Other
+	// people's Premium badges follow the server, as in stock Telegram.
+	_premiumBadgesAllowed = !config.get<bool>(
 		u"premium_purchase_blocked"_q,
 		true);
-#endif // OS_MAC_STORE
 
 	_messagePrimaryEditedDate = config.get<bool>(
 		u"message_primary_edited_date"_q,
@@ -381,7 +383,7 @@ bool Session::premiumPossible() const {
 }
 
 bool Session::premiumBadgesShown() const {
-	return supportMode() || premiumPossible();
+	return supportMode() || premiumPossible() || _premiumBadgesAllowed;
 }
 
 rpl::producer<bool> Session::premiumPossibleValue() const {

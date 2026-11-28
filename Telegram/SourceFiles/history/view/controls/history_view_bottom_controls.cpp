@@ -482,7 +482,8 @@ void BottomControls::refreshGiftToChannelShown() {
 	const auto channel = _peer->asChannel();
 	_giftToChannel->setVisible(channel
 		&& channel->isBroadcast()
-		&& channel->stargiftsAvailable());
+		&& channel->stargiftsAvailable()
+		&& channel->session().premiumCanBuy()); // Telenok.
 }
 
 void BottomControls::refreshDirectMessageShown() {

@@ -864,7 +864,7 @@ void FillCreditOptions(
 	using ApiOptions = Api::CreditsTopupOptions;
 	const auto apiCredits = content->lifetime().make_state<ApiOptions>(peer);
 
-	if (show->session().premiumPossible()) {
+	if (show->session().premiumCanBuy()) { // Telenok: no Stars offers.
 		if (preloadedTopupOptions.empty()) {
 			fillLoading();
 			std::move(showFinishes) | rpl::on_next([=] {
@@ -3868,7 +3868,7 @@ void MaybeRequestBalanceIncrease(
 			if (const auto onstack = done) {
 				onstack(SmallBalanceResult::Blocked);
 			}
-		} else if (show->session().premiumPossible()) {
+		} else if (show->session().premiumCanBuy()) {
 			const auto success = [=] {
 				state->success = true;
 				if (const auto onstack = done) {
@@ -3892,7 +3892,7 @@ void MaybeRequestBalanceIncrease(
 			}, box->lifetime());
 		} else {
 			show->showToast(
-				tr::lng_credits_purchase_blocked(tr::now));
+				tr::lng_telenok_stars_unavailable(tr::now));
 			if (const auto onstack = done) {
 				onstack(SmallBalanceResult::Blocked);
 			}

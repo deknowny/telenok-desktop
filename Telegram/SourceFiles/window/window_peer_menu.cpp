@@ -1717,7 +1717,9 @@ void Filler::addSendGift() {
 			|| !user->session().premiumCanBuy())) {
 		return;
 	} else if (channel
-		&& (channel->isForbidden() || !channel->stargiftsAvailable())) {
+		&& (channel->isForbidden()
+			|| !channel->stargiftsAvailable()
+			|| !channel->session().premiumCanBuy())) { // Telenok.
 		return;
 	}
 

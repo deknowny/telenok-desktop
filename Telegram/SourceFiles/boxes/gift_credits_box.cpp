@@ -186,6 +186,9 @@ void GiftCreditsBox(
 void ShowGiftCreditsBox(
 		not_null<Window::SessionController*> controller,
 		Fn<void()> gifted) {
+	if (!controller->session().premiumCanBuy()) {
+		return; // Telenok: Stars are not sold, so not gifted either.
+	}
 
 	class Controller final : public ContactsBoxController {
 	public:

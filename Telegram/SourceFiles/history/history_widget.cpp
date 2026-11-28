@@ -1303,7 +1303,8 @@ void HistoryWidget::refreshGiftToChannelShown() {
 	const auto channel = _peer->asChannel();
 	_giftToChannel->setVisible(channel
 		&& channel->isBroadcast()
-		&& channel->stargiftsAvailable());
+		&& channel->stargiftsAvailable()
+		&& session().premiumCanBuy()); // Telenok.
 }
 
 void HistoryWidget::refreshDirectMessageShown() {
@@ -4183,6 +4184,7 @@ void HistoryWidget::refreshSendGiftToggle() {
 		| Type::Limited
 		| Type::Unique;
 	const auto has = user
+		&& session().premiumCanBuy() // Telenok.
 		&& _canSendMessages
 		&& !user->isServiceUser()
 		&& !user->isSelf()

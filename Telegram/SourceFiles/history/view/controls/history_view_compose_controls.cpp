@@ -5706,6 +5706,7 @@ void ComposeControls::refreshSendGiftToggle() {
 		| Type::Unique;
 	const auto has = _regularWindow
 		&& user
+		&& user->session().premiumCanBuy() // Telenok.
 		&& !_writeRestriction.current()
 		&& !user->isServiceUser()
 		&& !user->isSelf()
