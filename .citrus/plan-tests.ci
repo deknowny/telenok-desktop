@@ -1,0 +1,15 @@
+#![citrus(2)]
+
+#[test]
+fn the_default_profile_runs_no_actions_build() -> Result<()> {
+    let plan = std::plan::of(["Telegram/SourceFiles/main.cpp"])?;
+    assert !plan.selects("build-linux");
+    assert !plan.selects("build-windows");
+}
+
+#[test]
+fn the_actions_profile_builds_both() -> Result<()> {
+    let plan = std::plan::change(["Telegram/SourceFiles/main.cpp"]).profile("actions").plan()?;
+    assert plan.selects("build-linux");
+    assert plan.selects("build-windows");
+}

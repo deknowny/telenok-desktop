@@ -1,0 +1,18 @@
+#![citrus(2)]
+
+// Citrus for the Telenok Desktop fork (OD-326 in garvis docs/owner-decisions.md): builds run in GitHub Actions
+// (.github/workflows/telenok-linux.yml, telenok-win.yml, CMake inside); Citrus dispatches them for a commit,
+// follows them and brings the artifacts back. Language: https://github.com/deknowny/citrus/blob/main/docs/design/language.md
+
+#![main("origin/telenok-main")]
+#![cache(false)]
+#![private("telenok/secrets/**")]
+
+#![command("task", "citrus run --profile actions", "Build this commit in GitHub Actions (Linux and Windows) and fetch the artifacts")]
+#![command("release", "citrus release start desktop --approve", "Linux and Windows builds of the commit, artifacts to ~/garvis-owner/telenok/builds/desktop-<commit>")]
+
+/// The default profile: nothing heavy (an Actions build takes up to hours); the builds are `actions`.
+profile fast;
+
+/// The GitHub Actions builds.
+profile actions;
