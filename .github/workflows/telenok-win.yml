@@ -199,12 +199,17 @@ jobs:
           -D TDESKTOP_API_ID=%TELENOK_API_ID% ^
           -D TDESKTOP_API_HASH=%TELENOK_API_HASH% ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
           if errorlevel 1 exit /b 1
 
+          rem No debug information (as upstream CI): with it the out tree
+          rem filled the runner's disk (54 GB free after the clean up).
           cmake --build ..\out --config Release --parallel
-          if errorlevel 1 exit /b 1
+          set BUILD_ERROR=%errorlevel%
+          powershell -Command "Write-Host ('C: free {0:N1} GB' -f ((Get-PSDrive C).Free / 1GB))"
+          if not "%BUILD_ERROR%"=="0" exit /b 1
 
       - name: Pack.
         shell: bash
