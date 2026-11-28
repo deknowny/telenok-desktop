@@ -57,25 +57,22 @@ jobs:
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
           exit 0
 
-      # The repository is private: actions/checkout keeps its credentials in an
-      # includeIf for the checkout path, which does not match through a symlink
-      # (upstream checks out into a symlinked TBuild). So: check out into the
-      # workspace, then move the tree to a short real path and leave a junction.
+      # As upstream: a short real path C:\Users\runneradmin\TBuild, linked from
+      # the workspace (on another drive). Works because the repository is public:
+      # checkout credentials do not apply through the symlink.
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo REPO_NAME=telenok-desktop>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
       - name: Clone.
         uses: actions/checkout@v7
         with:
           submodules: recursive
-          path: src
-
-      - name: Prepare directories.
-        run: |
-          mkdir %userprofile%\TBuild\Libraries
-          move %GITHUB_WORKSPACE%\src %userprofile%\TBuild\telenok-desktop
-          if errorlevel 1 exit /b 1
-          mklink /J %GITHUB_WORKSPACE%\src %userprofile%\TBuild\telenok-desktop
-          echo TBUILD=%userprofile%\TBuild>>%GITHUB_ENV%
-          echo REPO_NAME=telenok-desktop>>%GITHUB_ENV%
-          echo LibrariesPath=%userprofile%\TBuild\Libraries\win64>>%GITHUB_ENV%
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
 
       - name: First set up.
         shell: bash
@@ -128,8 +125,8 @@ jobs:
       - name: Cache state before.
         shell: bash
         run: |
-          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null | sha256sum | cut -c1-16; }
-          echo "KEYS_BEFORE=$(state)" >> $GITHUB_ENV
+          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null || true; } ; state_hash() { state | sha256sum | cut -c1-16; }
+          echo "KEYS_BEFORE=$(state_hash)" >> $GITHUB_ENV
           ls "$LibrariesPath"/cache_keys 2>/dev/null | tr '\n' ' ' || true
 
       # Release libraries too (no skip-release): the app is built in Release.
@@ -142,17 +139,17 @@ jobs:
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
 
       - name: Free up some disk space.
-        if: always()
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
         shell: bash
         run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete || true
 
       - name: Cache state after.
         id: cache-state
-        if: always()
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
         shell: bash
         run: |
-          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null | sha256sum | cut -c1-16; }
-          AFTER=$(state)
+          state() { cat "$TBUILD"/ThirdParty/cache_keys/* "$LibrariesPath"/cache_keys/* 2>/dev/null || true; } ; state_hash() { state | sha256sum | cut -c1-16; }
+          AFTER=$(state_hash)
           echo "before $KEYS_BEFORE after $AFTER"
           ls "$LibrariesPath"/cache_keys 2>/dev/null | tr '\n' ' ' || true
           if [ "$AFTER" != "$KEYS_BEFORE" ]; then echo "changed=true" >> $GITHUB_OUTPUT; fi
@@ -233,7 +230,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          & "$env:GITHUB_WORKSPACE\src\.github\scripts\telenok-screens.ps1" `
+          & "$env:TBUILD\$env:REPO_NAME\.github\scripts\telenok-screens.ps1" `
             -Exe "$env:GITHUB_WORKSPACE\artifact\Telenok.exe" `
             -Out "$env:GITHUB_WORKSPACE\screens"
 
