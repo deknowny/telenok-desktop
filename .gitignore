@@ -79,3 +79,4 @@ settings.local.json
 /telenok/secrets/
 /build-tmp/
 /result/
+/result-check/

@@ -79,6 +79,7 @@ include(cmake/test_export_formats.cmake)
 include(cmake/test_iv_editor_state.cmake)
 include(cmake/test_iv_editor_table_grid.cmake)
 include(cmake/test_text_contracts.cmake)
+include(cmake/test_telenok_feed.cmake)
 include(cmake/test_wallet_card_tint.cmake)
 include(cmake/test_wallet_phrase_shares.cmake)
 
@@ -2176,6 +2177,18 @@ PRIVATE
     support/support_templates.h
     tde2e/tde2e_integration.cpp
     tde2e/tde2e_integration.h
+    telenok/feed/telenok_feed_api.cpp
+    telenok/feed/telenok_feed_api.h
+    telenok/feed/telenok_feed_config.cpp
+    telenok/feed/telenok_feed_config.h
+    telenok/feed/telenok_feed_events.cpp
+    telenok/feed/telenok_feed_events.h
+    telenok/feed/telenok_feed_inline.cpp
+    telenok/feed/telenok_feed_inline.h
+    telenok/feed/telenok_feed_interests.cpp
+    telenok/feed/telenok_feed_interests.h
+    telenok/feed/telenok_feed_link.cpp
+    telenok/feed/telenok_feed_link.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_links.cpp
