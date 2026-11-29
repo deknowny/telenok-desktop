@@ -156,6 +156,8 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 		Core::App().settings().setSystemDarkModeEnabled(false);
 		crl::on_main(this, [] {
 			Window::Theme::ToggleNightMode();
+			// No «Keep this theme?» over the screenshots.
+			Window::Theme::KeepApplied();
 		});
 	}
 	setupLeft();

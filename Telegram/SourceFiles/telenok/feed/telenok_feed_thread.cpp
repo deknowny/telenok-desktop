@@ -206,7 +206,12 @@ int CommentsList::resizeGetHeight(int newWidth) {
 		return st::telenokCardBarHeight * 3;
 	}
 	const auto &padding = st::telenokThreadBubblePadding;
-	const auto side = st::telenokCardSide + st::telenokCardInset;
+	// The comments under the post's card, in the same column.
+	const auto column = std::min(
+		newWidth - 2 * st::telenokCardSide,
+		int(st::telenokCardMaxWidth));
+	const auto outer = (newWidth - column) / 2;
+	const auto side = outer + st::telenokCardInset;
 	auto y = st::telenokThreadSkip * 2;
 	for (auto &row : _rows) {
 		const auto depth = std::min(row.depth, int(st::telenokThreadMaxDepth));
