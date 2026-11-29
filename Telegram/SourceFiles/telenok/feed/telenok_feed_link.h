@@ -149,6 +149,26 @@ public:
 		std::vector<PostReference> references,
 		Fn<void(std::vector<ResolvedPost>)> done);
 
+	// Telenok's own thread of a server post (app_thread): the whole of it,
+	// a new comment, deleting or hiding one, reporting one.
+	void requestThread(
+		const QString &postId,
+		Fn<void(std::optional<CommentsPage>)> done);
+	void sendComment(
+		const QString &postId,
+		const QString &text,
+		std::optional<int64_t> replyTo,
+		Fn<void(std::optional<CommentsPage::Comment>)> done);
+	void removeComment(
+		const QString &postId,
+		int64_t messageId,
+		Fn<void(bool)> done);
+	void reportComment(
+		const QString &postId,
+		int64_t messageId,
+		ReportReason reason,
+		Fn<void(ReportOutcome)> done);
+
 private:
 	struct HttpResponse {
 		int status = 0;

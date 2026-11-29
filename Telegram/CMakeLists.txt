@@ -2181,10 +2181,14 @@ PRIVATE
     telenok/feed/telenok_feed_api.h
     telenok/feed/telenok_feed_button.cpp
     telenok/feed/telenok_feed_button.h
+    telenok/feed/telenok_feed_card.cpp
+    telenok/feed/telenok_feed_card.h
     telenok/feed/telenok_feed_config.cpp
     telenok/feed/telenok_feed_config.h
     telenok/feed/telenok_feed_data.cpp
     telenok/feed/telenok_feed_data.h
+    telenok/feed/telenok_feed_demo.cpp
+    telenok/feed/telenok_feed_demo.h
     telenok/feed/telenok_feed_events.cpp
     telenok/feed/telenok_feed_events.h
     telenok/feed/telenok_feed_guest.cpp
@@ -2197,10 +2201,10 @@ PRIVATE
     telenok/feed/telenok_feed_link.h
     telenok/feed/telenok_feed_list.cpp
     telenok/feed/telenok_feed_list.h
-    telenok/feed/telenok_feed_person.cpp
-    telenok/feed/telenok_feed_person.h
     telenok/feed/telenok_feed_section.cpp
     telenok/feed/telenok_feed_section.h
+    telenok/feed/telenok_feed_thread.cpp
+    telenok/feed/telenok_feed_thread.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_links.cpp

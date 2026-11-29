@@ -152,6 +152,65 @@ struct ServerStats {
 		const ServerStats &) = default;
 };
 
+// The text's formatting as the server keeps it (bold, italic, spoiler, url…).
+struct TextEntity {
+	QString kind;
+	int offset = 0;
+	int length = 0;
+	QString url;
+
+	friend inline bool operator==(
+		const TextEntity &,
+		const TextEntity &) = default;
+};
+
+// One of a post's inline buttons: url | web_app | login_url | copy | callback.
+struct PostButton {
+	QString text;
+	QString kind;
+	QString url;
+	QString value;
+
+	friend inline bool operator==(
+		const PostButton &,
+		const PostButton &) = default;
+};
+
+// Who wrote a comment of Telenok's own thread, or a post's top commenter.
+struct CommentAuthor {
+	int64_t id = 0;
+	QString kind; // user | ...
+	QString name;
+	QString username;
+	double hue = 0.;
+	QString avatarUrl;
+
+	// Telegram's colour, 0…6.
+	[[nodiscard]] int colorIndex() const;
+
+	friend inline bool operator==(
+		const CommentAuthor &,
+		const CommentAuthor &) = default;
+};
+
+// What a card of the server's data shows besides the text and pictures
+// (iOS TelenokFeedPersonAdapter).
+struct PostExtras {
+	std::vector<TextEntity> entities;
+	QString forwardName; // «Переслано из …».
+	bool edited = false;
+	std::vector<std::vector<PostButton>> buttons;
+	std::optional<int> peerColor; // The channel's name colour preset.
+	bool verified = false;
+	std::vector<CommentAuthor> commenters;
+	bool appThread = false; // Telenok's own thread, not a discussion group.
+	bool discussion = false;
+
+	friend inline bool operator==(
+		const PostExtras &,
+		const PostExtras &) = default;
+};
+
 struct ServerPost {
 	QString id;
 	Author author;
@@ -163,6 +222,7 @@ struct ServerPost {
 	ServerStats stats;
 	bool liked = false;
 	std::vector<std::pair<QString, int>> reactions; // Emoji, count.
+	PostExtras extras;
 
 	[[nodiscard]] std::optional<int32_t> messageId() const;
 	// A person's own post: drawn from these fields, never read from Telegram.
@@ -191,6 +251,13 @@ struct PersonPost {
 	bool liked = false;
 	std::vector<std::pair<QString, int>> reactions;
 	double score = 0.;
+	PostExtras extras;
+	bool editorial = false; // Telenok's own post: the verified mark.
+	bool channel = false; // A channel's post read as data (a guest).
+
+	// Telegram's colour of the author: the channel's preset when known,
+	// else a person's tg_id % 7, else the server's hue.
+	[[nodiscard]] int colorIndex() const;
 
 	[[nodiscard]] static std::optional<PersonPost> From(const ServerPost &post);
 	// Any post as server data: a guest reads channel posts this way too.
@@ -277,15 +344,52 @@ struct CommentsPage {
 		std::optional<int64_t> replyTo;
 		double score = 0.;
 		bool folded = false;
+		// Telenok's own thread (`thread` = `telenok`): the comment itself.
+		QString text;
+		std::optional<int64_t> date; // Unix ms.
+		std::optional<CommentAuthor> author;
+		bool own = false; // The signed-in reader wrote it.
+		int reactions = 0;
 	};
 	QString postId;
 	int count = 0;
 	std::vector<Comment> comments;
+	QString thread; // telenok | telegram
+	bool canComment = false;
+	bool canHide = false;
 
+	[[nodiscard]] bool own() const; // Telenok's own thread.
 	[[nodiscard]] std::map<int32_t, CommentScore> scores() const;
 };
 [[nodiscard]] std::optional<CommentsPage> ParseCommentsPage(
 	const QByteArray &json);
+// POST /v1/posts/{id}/comments answers with the new comment alone.
+[[nodiscard]] std::optional<CommentsPage::Comment> ParseNewComment(
+	const QByteArray &json);
+
+// Telenok's own thread: the writer's name from the app's Telegram session.
+[[nodiscard]] std::optional<HttpRequest> NewCommentRequest(
+	const QUrl &server,
+	const QString &postId,
+	const QString &text,
+	std::optional<int64_t> replyTo,
+	const QString &firstName,
+	const QString &lastName,
+	const QString &username,
+	const QString &token);
+// The writer deletes their comment, the post's author hides another's.
+[[nodiscard]] std::optional<HttpRequest> RemoveCommentRequest(
+	const QUrl &server,
+	const QString &postId,
+	int64_t messageId,
+	const QString &token);
+[[nodiscard]] std::optional<HttpRequest> ReportCommentRequest(
+	const QUrl &server,
+	const QString &postId,
+	int64_t messageId,
+	ReportReason reason,
+	const QString &token,
+	const QString &install);
 
 struct Token {
 	QString token;

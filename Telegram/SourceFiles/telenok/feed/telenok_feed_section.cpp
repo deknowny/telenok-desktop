@@ -6,10 +6,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_section.h"
 
+#include "data/data_chat_participant_status.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "storage/storage_account.h"
 #include "telenok/feed/telenok_feed_button.h"
+#include "telenok/feed/telenok_feed_card.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/feed/telenok_feed_list.h"
 #include "ui/layers/generic_box.h"
@@ -63,11 +65,9 @@ Section::Section(
 	Tab tab)
 : Window::SectionWidget(parent, controller)
 , _tab(tab)
-, _topBar(this)
-, _shadow(this)
-, _chips(this) {
+, _topBar(this, TabIndex(tab), [=] { writePost(); })
+, _shadow(this) {
 	setupTopBar();
-	setupChips();
 	showTab(tab);
 	Link::For(&controller->session())->start(Visuality(&controller->session()));
 	SetFeedShown(controller, true);
@@ -78,12 +78,6 @@ Section::~Section() {
 }
 
 void Section::setupTopBar() {
-	_topBar->paintRequest(
-	) | rpl::on_next([=](QRect clip) {
-		auto p = QPainter(_topBar.data());
-		p.fillRect(clip, st::topBarBg);
-	}, _topBar->lifetime());
-
 	_back.create(_topBar.data(), st::historyTopBarBack);
 	_back->setClickedCallback([=] {
 		controller()->showBackFromStack();
@@ -91,77 +85,14 @@ void Section::setupTopBar() {
 	controller()->adaptive().oneColumnValue(
 	) | rpl::on_next([=](bool one) {
 		_back->setVisible(one);
+		_topBar->setLeftSkip(one ? _back->width() : 0);
 		updateControlsGeometry();
 	}, lifetime());
 
-
-	_tabs.create(_topBar.data(), st::telenokFeedTabs);
-	_tabs->setSections({
-		tr::lng_telenok_feed_new(tr::now),
-		tr::lng_telenok_feed_following(tr::now),
-		tr::lng_telenok_feed_mine(tr::now),
-	});
-	_tabs->setActiveSectionFast(TabIndex(_tab));
-	_tabs->sectionActivated(
+	_topBar->activated(
 	) | rpl::on_next([=](int index) {
 		showTab(TabFromIndex(index));
-	}, _tabs->lifetime());
-
-	_menuToggle.create(_topBar.data(), st::topBarMenuToggle);
-	_menuToggle->setClickedCallback([=] {
-		showMenu();
-	});
-}
-
-void Section::setupChips() {
-	_chips->paintRequest(
-	) | rpl::on_next([=](QRect clip) {
-		auto p = QPainter(_chips.data());
-		p.fillRect(clip, st::topBarBg);
-	}, _chips->lifetime());
-	_topics.push_back({ std::nullopt, tr::lng_telenok_feed_all_topics(tr::now) });
-	refreshChips();
-	Link::For(&controller()->session())->requestTopicOrder(crl::guard(this, [=](
-			std::optional<TopicOrder> order) {
-		if (!order) {
-			return;
-		}
-		for (const auto &topic : order->topics) {
-			if (int(_topics.size()) > st::telenokFeedChipsMax) {
-				break;
-			}
-			const auto &label = topic.label;
-			if (!label.isEmpty()) {
-				_topics.push_back({ topic.id, label });
-			}
-		}
-		refreshChips();
-	}));
-}
-
-void Section::refreshChips() {
-	_chipButtons.clear();
-	for (const auto &[id, label] : _topics) {
-		const auto active = (id == _topic);
-		auto button = object_ptr<Ui::RoundButton>(
-			_chips.data(),
-			rpl::single(label),
-			active ? st::telenokFeedChipActive : st::telenokFeedChip);
-		const auto topic = id;
-		button->setClickedCallback(crl::guard(this, [=] {
-			if (_topic == topic) {
-				return;
-			}
-			_topic = topic;
-			if (const auto data = _data[TabIndex(Tab::New)].get()) {
-				data->setTopic(topic);
-			}
-			crl::on_main(this, [=] { refreshChips(); });
-		}));
-		button->show();
-		_chipButtons.push_back(std::move(button));
-	}
-	updateControlsGeometry();
+	}, _topBar->lifetime());
 }
 
 void Section::showTab(Tab tab) {
@@ -176,11 +107,11 @@ void Section::showTab(Tab tab) {
 			controller(),
 			_data[index].get(),
 			crl::guard(this, [=](Tab tab) {
-				_tabs->setActiveSection(TabIndex(tab));
 				showTab(tab);
 			}));
 	}
 	_tab = tab;
+	_topBar->setActive(index);
 	session->local().writePref<QByteArray>(
 		kTabPref,
 		QByteArray::number(index));
@@ -195,52 +126,12 @@ void Section::showTab(Tab tab) {
 }
 
 void Section::updateControlsGeometry() {
-	const auto barHeight = st::topBarHeight;
-	_topBar->setGeometry(0, 0, width(), barHeight);
-	auto left = st::telenokFeedTitleLeft;
-	if (_back && !_back->isHidden()) {
-		_back->moveToLeft(0, 0);
-		left = _back->width();
+	_topBar->resizeToWidth(width());
+	_topBar->moveToLeft(0, 0);
+	if (_back) {
+		_back->moveToLeft(0, (_topBar->height() - _back->height()) / 2);
 	}
-	if (_menuToggle) {
-		_menuToggle->moveToRight(0, 0);
-	}
-	if (_tabs) {
-		const auto right = _menuToggle ? _menuToggle->width() : 0;
-		const auto side = std::max(left, right);
-		const auto available = std::max(width() - 2 * side, 0);
-		const auto tabsWidth = std::min(available, st::telenokFeedTabsWidth);
-		_tabs->resizeToWidth(tabsWidth);
-		_tabs->moveToLeft((width() - tabsWidth) / 2, 0);
-	}
-	auto top = barHeight;
-	const auto chips = (_tab == Tab::New) && _chips;
-	if (_chips) {
-		_chips->setVisible(chips);
-	}
-	if (chips) {
-		_chips->setGeometry(0, top, width(), st::telenokFeedChipsHeight);
-		const auto skip = st::telenokFeedChipSkip;
-		const auto available = width() - 2 * st::telenokFeedChipsLeft;
-		auto total = 0;
-		auto count = 0;
-		for (const auto &button : _chipButtons) {
-			const auto next = total + (count ? skip : 0) + button->width();
-			if (next > available) {
-				break;
-			}
-			total = next;
-			++count;
-		}
-		auto left = (width() - total) / 2;
-		for (auto i = 0; i != int(_chipButtons.size()); ++i) {
-			const auto &button = _chipButtons[i];
-			button->setVisible(i < count);
-			button->moveToLeft(left, st::telenokFeedChipsTop);
-			left += button->width() + skip;
-		}
-		top += st::telenokFeedChipsHeight;
-	}
+	const auto top = _topBar->height();
 	_shadow->setGeometry(0, top, width(), st::lineWidth);
 	const auto rect = QRect(
 		0,
@@ -283,7 +174,6 @@ bool Section::showInternal(
 		not_null<Window::SectionMemento*> memento,
 		const Window::SectionShow &params) {
 	if (const auto feed = dynamic_cast<Memento*>(memento.get())) {
-		_tabs->setActiveSection(TabIndex(feed->tab()));
 		showTab(feed->tab());
 		return true;
 	}
@@ -305,46 +195,6 @@ bool Section::floatPlayerHandleWheelEvent(QEvent *e) {
 
 QRect Section::floatPlayerAvailableRect() {
 	return mapToGlobal(rect());
-}
-
-void Section::showMenu() {
-	_menu = base::make_unique_q<Ui::PopupMenu>(
-		this,
-		st::popupMenuWithIcons);
-	const auto session = &controller()->session();
-	_menu->addAction(tr::lng_telenok_feed_write(tr::now), [=] {
-		writePost();
-	}, &st::menuIconEdit);
-	_menu->addAction(tr::lng_telenok_feed_refresh(tr::now), [=] {
-		if (const auto data = _data[TabIndex(_tab)].get()) {
-			data->refresh();
-		}
-	}, &st::menuIconRestore);
-	_menu->addSeparator();
-	const auto current = Visuality(session);
-	const auto addVisuality = [&](QString text, double value) {
-		_menu->addAction(text, [=] {
-			setVisuality(value);
-		}, (std::abs(current - value) < 0.01) ? &st::menuIconSelect : nullptr);
-	};
-	addVisuality(tr::lng_telenok_feed_visuality_text(tr::now), 0.);
-	addVisuality(tr::lng_telenok_feed_visuality_even(tr::now), 0.5);
-	addVisuality(tr::lng_telenok_feed_visuality_visual(tr::now), 1.);
-	_menu->addSeparator();
-	_menu->addAction(tr::lng_telenok_feed_server(tr::now), [=] {
-		ShowServerBox(controller());
-	}, &st::menuIconSettings);
-	_menu->popup(_menuToggle->mapToGlobal(QPoint(
-		_menuToggle->width(),
-		_menuToggle->height())));
-}
-
-void Section::setVisuality(double value) {
-	const auto session = &controller()->session();
-	session->local().writePref<QByteArray>(
-		kVisualityPref,
-		QByteArray::number(value));
-	Link::For(session)->updateVisuality(value);
 }
 
 void Section::writePost() {

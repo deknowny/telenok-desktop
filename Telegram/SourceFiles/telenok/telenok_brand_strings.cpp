@@ -138,6 +138,17 @@ constexpr Entry kEntries[] = {
 	{ "lng_telenok_feed_hidden", "Этот пост больше не покажется." },
 	{ "lng_telenok_feed_show_less", "Показывать меньше" },
 	{ "lng_telenok_feed_leave_channel", "Покинуть канал" },
+	{ "lng_telenok_feed_open_telegram", "Открыть в Telegram" },
+	{ "lng_telenok_feed_attachment", "Вложение" },
+	{ "lng_telenok_thread_title", "Комментарии" },
+	{ "lng_telenok_thread_empty", "Пока нет комментариев. Напишите первым" },
+	{ "lng_telenok_thread_placeholder", "Комментарий" },
+	{ "lng_telenok_thread_guest", "Чтобы писать и реагировать, подключите Telegram" },
+	{ "lng_telenok_thread_hide", "Скрыть" },
+	{ "lng_telenok_thread_delete", "Удалить" },
+	{ "lng_telenok_thread_reply", "Ответить" },
+	{ "lng_telenok_thread_failed", "Не отправилось. Попробуйте ещё раз" },
+	{ "lng_telenok_thread_author", "автор" },
 	{ "lng_settings_faq_link", "https://telenok.me/ru/support" },
 };
 

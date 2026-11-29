@@ -9534,5 +9534,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_telenok_feed_hidden" = "This post won't be shown again.";
 "lng_telenok_feed_show_less" = "Show less";
 "lng_telenok_feed_leave_channel" = "Leave channel";
+"lng_telenok_feed_open_telegram" = "Open in Telegram";
+"lng_telenok_feed_attachment" = "Attachment";
+"lng_telenok_thread_title" = "Comments";
+"lng_telenok_thread_empty" = "No comments yet. Write the first one";
+"lng_telenok_thread_placeholder" = "Comment";
+"lng_telenok_thread_guest" = "Connect Telegram to comment and react";
+"lng_telenok_thread_hide" = "Hide";
+"lng_telenok_thread_delete" = "Delete";
+"lng_telenok_thread_reply" = "Reply";
+"lng_telenok_thread_failed" = "Couldn't send. Try again";
+"lng_telenok_thread_author" = "author";
 
 // Keys finished

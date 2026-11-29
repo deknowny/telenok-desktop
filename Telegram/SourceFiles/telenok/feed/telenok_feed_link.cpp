@@ -342,6 +342,8 @@ void Link::http(const HttpRequest &request, Fn<void(HttpResponse)> done) {
 	}
 	const auto reply = (request.method == "POST")
 		? _network->post(network, request.body)
+		: (request.method == "DELETE")
+		? _network->deleteResource(network)
 		: _network->get(network);
 	QObject::connect(reply, &QNetworkReply::finished, _network.get(), [=] {
 		reply->deleteLater();
@@ -624,6 +626,107 @@ bool Link::report(
 		done(ReportOutcomeFor(response.status, response.body));
 	});
 	return true;
+}
+
+void Link::requestThread(
+		const QString &postId,
+		Fn<void(std::optional<CommentsPage>)> done) {
+	const auto server = ServerUrl();
+	const auto current = token();
+	const auto bearer = (current && current->alive(WallNow()))
+		? current->token
+		: QString();
+	const auto request = server
+		? CommentsRequest(*server, postId, bearer)
+		: std::nullopt;
+	if (!request) {
+		done(std::nullopt);
+		return;
+	}
+	http(*request, [=](HttpResponse response) {
+		done((response.status == 200)
+			? ParseCommentsPage(response.body)
+			: std::nullopt);
+	});
+}
+
+void Link::sendComment(
+		const QString &postId,
+		const QString &text,
+		std::optional<int64_t> replyTo,
+		Fn<void(std::optional<CommentsPage::Comment>)> done) {
+	const auto server = ServerUrl();
+	const auto current = token();
+	if (!current || !current->alive(WallNow())) {
+		signIn();
+	}
+	const auto user = _session->user();
+	const auto request = (server && current)
+		? NewCommentRequest(
+			*server,
+			postId,
+			text,
+			replyTo,
+			user->firstName,
+			user->lastName,
+			user->username(),
+			current->token)
+		: std::nullopt;
+	if (!request) {
+		done(std::nullopt);
+		return;
+	}
+	http(*request, [=](HttpResponse response) {
+		done((response.status == 200 || response.status == 201)
+			? ParseNewComment(response.body)
+			: std::nullopt);
+	});
+}
+
+void Link::removeComment(
+		const QString &postId,
+		int64_t messageId,
+		Fn<void(bool)> done) {
+	const auto server = ServerUrl();
+	const auto current = token();
+	const auto request = (server && current)
+		? RemoveCommentRequest(*server, postId, messageId, current->token)
+		: std::nullopt;
+	if (!request) {
+		done(false);
+		return;
+	}
+	http(*request, [=](HttpResponse response) {
+		done(response.status >= 200 && response.status < 300);
+	});
+}
+
+void Link::reportComment(
+		const QString &postId,
+		int64_t messageId,
+		ReportReason reason,
+		Fn<void(ReportOutcome)> done) {
+	const auto server = ServerUrl();
+	const auto current = token();
+	const auto bearer = (current && current->alive(WallNow()))
+		? current->token
+		: QString();
+	const auto request = server
+		? ReportCommentRequest(
+			*server,
+			postId,
+			messageId,
+			reason,
+			bearer,
+			InstallId())
+		: std::nullopt;
+	if (!request) {
+		done(ReportOutcome::Failed);
+		return;
+	}
+	http(*request, [=](HttpResponse response) {
+		done(ReportOutcomeFor(response.status, response.body));
+	});
 }
 
 void Link::updateImpressions(const std::vector<Visibility> &visible) {

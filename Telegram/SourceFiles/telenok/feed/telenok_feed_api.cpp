@@ -153,6 +153,96 @@ namespace {
 	return result;
 }
 
+[[nodiscard]] std::optional<CommentAuthor> ParseCommentAuthor(
+		const QJsonValue &value) {
+	if (!value.isObject()) {
+		return std::nullopt;
+	}
+	const auto object = value.toObject();
+	const auto id = Integer(object.value(u"id"_q));
+	if (!id) {
+		return std::nullopt;
+	}
+	return CommentAuthor{
+		.id = *id,
+		.kind = object.value(u"kind"_q).toString(u"user"_q),
+		.name = object.value(u"name"_q).toString(),
+		.username = object.value(u"username"_q).toString(),
+		.hue = object.value(u"hue"_q).toDouble(0.),
+		.avatarUrl = object.value(u"avatar_url"_q).toString(),
+	};
+}
+
+[[nodiscard]] PostExtras ParseExtras(const QJsonObject &object) {
+	auto result = PostExtras();
+	for (const auto &value : object.value(u"entities"_q).toArray()) {
+		const auto entity = value.toObject();
+		const auto length = entity.value(u"length"_q).toInt(0);
+		if (length <= 0) {
+			continue;
+		}
+		result.entities.push_back({
+			.kind = entity.value(u"kind"_q).toString(),
+			.offset = entity.value(u"offset"_q).toInt(0),
+			.length = length,
+			.url = entity.value(u"url"_q).toString(),
+		});
+	}
+	result.forwardName = object.value(
+		u"forward"_q).toObject().value(u"name"_q).toString();
+	const auto edited = object.value(u"edited_at"_q);
+	result.edited = edited.isString() && !edited.toString().isEmpty();
+	for (const auto &row : object.value(u"buttons"_q).toArray()) {
+		auto buttons = std::vector<PostButton>();
+		for (const auto &value : row.toArray()) {
+			const auto button = value.toObject();
+			buttons.push_back({
+				.text = button.value(u"text"_q).toString(),
+				.kind = button.value(u"kind"_q).toString(),
+				.url = button.value(u"url"_q).toString(),
+				.value = button.value(u"value"_q).toString(),
+			});
+		}
+		if (!buttons.empty()) {
+			result.buttons.push_back(std::move(buttons));
+		}
+	}
+	const auto author = object.value(u"author"_q).toObject();
+	if (const auto color = Integer(
+			author.value(u"peer_color"_q).toObject().value(u"id"_q))) {
+		result.peerColor = int(*color);
+	}
+	result.verified = author.value(u"verified"_q).toBool(false);
+	for (const auto &value : object.value(u"top_commenters"_q).toArray()) {
+		if (auto commenter = ParseCommentAuthor(value)) {
+			result.commenters.push_back(std::move(*commenter));
+		}
+	}
+	result.appThread = object.value(u"app_thread"_q).toBool(false);
+	result.discussion = object.value(u"discussion"_q).isObject();
+	return result;
+}
+
+[[nodiscard]] std::optional<CommentsPage::Comment> ParseComment(
+		const QJsonObject &comment) {
+	const auto id = Integer(comment.value(u"message_id"_q));
+	if (!id) {
+		return std::nullopt;
+	}
+	const auto date = comment.value(u"date"_q);
+	return CommentsPage::Comment{
+		.messageId = *id,
+		.replyTo = Integer(comment.value(u"reply_to"_q)),
+		.score = comment.value(u"score"_q).toDouble(0.),
+		.folded = comment.value(u"folded"_q).toBool(false),
+		.text = comment.value(u"text"_q).toString(),
+		.date = date.isString() ? ParseDate(date.toString()) : std::nullopt,
+		.author = ParseCommentAuthor(comment.value(u"author"_q)),
+		.own = comment.value(u"own"_q).toBool(false),
+		.reactions = comment.value(u"reactions"_q).toInt(0),
+	};
+}
+
 [[nodiscard]] std::optional<ServerPost> ParsePost(const QJsonObject &object) {
 	const auto id = LosslessString(object.value(u"id"_q));
 	const auto author = ParseAuthor(object.value(u"author"_q));
@@ -182,6 +272,7 @@ namespace {
 		},
 		.liked = object.value(u"liked"_q).toBool(false),
 		.reactions = ParseReactions(object.value(u"reaction_counts"_q)),
+		.extras = ParseExtras(object),
 	};
 }
 
@@ -538,7 +629,110 @@ PersonPost PersonPost::FromAny(const ServerPost &post) {
 		.liked = post.liked,
 		.reactions = post.reactions,
 		.score = post.score,
+		.extras = post.extras,
+		.editorial = (post.author.account == u"editorial"_q),
+		.channel = !post.author.person(),
 	};
+}
+
+int PersonPost::colorIndex() const {
+	if (extras.peerColor) {
+		return std::abs(*extras.peerColor) % 7;
+	}
+	if (tgId) {
+		return int(std::abs(*tgId) % 7);
+	}
+	return std::clamp(int(std::floor(hue * 7.)), 0, 6);
+}
+
+int CommentAuthor::colorIndex() const {
+	return std::clamp(int(hue * 7.), 0, 6);
+}
+
+bool CommentsPage::own() const {
+	return thread == u"telenok"_q;
+}
+
+std::optional<CommentsPage::Comment> ParseNewComment(const QByteArray &json) {
+	const auto object = ParseObject(json);
+	return object ? ParseComment(*object) : std::nullopt;
+}
+
+std::optional<HttpRequest> NewCommentRequest(
+		const QUrl &server,
+		const QString &postId,
+		const QString &text,
+		std::optional<int64_t> replyTo,
+		const QString &firstName,
+		const QString &lastName,
+		const QString &username,
+		const QString &token) {
+	if (postId.isEmpty() || token.isEmpty() || text.trimmed().isEmpty()) {
+		return std::nullopt;
+	}
+	auto body = QJsonObject{
+		{ u"first_name"_q, firstName },
+		{ u"text"_q, text },
+	};
+	if (!lastName.isEmpty()) {
+		body.insert(u"last_name"_q, lastName);
+	}
+	if (replyTo) {
+		body.insert(u"reply_to"_q, double(*replyTo));
+	}
+	if (!username.isEmpty()) {
+		body.insert(u"username"_q, username);
+	}
+	return MakeRequest(
+		Path(server, u"v1/posts/"_q + EscapedId(postId) + u"/comments"_q),
+		"POST",
+		token,
+		Compact(body));
+}
+
+std::optional<HttpRequest> RemoveCommentRequest(
+		const QUrl &server,
+		const QString &postId,
+		int64_t messageId,
+		const QString &token) {
+	if (postId.isEmpty() || token.isEmpty()) {
+		return std::nullopt;
+	}
+	return MakeRequest(
+		Path(server, u"v1/posts/"_q
+			+ EscapedId(postId)
+			+ u"/comments/"_q
+			+ QString::number(messageId)),
+		"DELETE",
+		token);
+}
+
+std::optional<HttpRequest> ReportCommentRequest(
+		const QUrl &server,
+		const QString &postId,
+		int64_t messageId,
+		ReportReason reason,
+		const QString &token,
+		const QString &install) {
+	if (postId.isEmpty()) {
+		return std::nullopt;
+	}
+	auto body = QJsonObject{ { u"reason"_q, ReportReasonKey(reason) } };
+	if (token.isEmpty()) {
+		if (!IsValidInstall(install)) {
+			return std::nullopt;
+		}
+		body.insert(u"install"_q, install);
+	}
+	return MakeRequest(
+		Path(server, u"v1/posts/"_q
+			+ EscapedId(postId)
+			+ u"/comments/"_q
+			+ QString::number(messageId)
+			+ u"/report"_q),
+		"POST",
+		token,
+		Compact(body));
 }
 
 bool PersonPost::empty() const {
@@ -706,19 +900,14 @@ std::optional<CommentsPage> ParseCommentsPage(const QByteArray &json) {
 	auto result = CommentsPage{
 		.postId = *postId,
 		.count = object->value(u"count"_q).toInt(0),
+		.thread = object->value(u"thread"_q).toString(u"telegram"_q),
+		.canComment = object->value(u"can_comment"_q).toBool(false),
+		.canHide = object->value(u"can_hide"_q).toBool(false),
 	};
 	for (const auto &value : object->value(u"comments"_q).toArray()) {
-		const auto comment = value.toObject();
-		const auto id = Integer(comment.value(u"message_id"_q));
-		if (!id) {
-			continue;
+		if (auto comment = ParseComment(value.toObject())) {
+			result.comments.push_back(std::move(*comment));
 		}
-		result.comments.push_back({
-			.messageId = *id,
-			.replyTo = Integer(comment.value(u"reply_to"_q)),
-			.score = comment.value(u"score"_q).toDouble(0.),
-			.folded = comment.value(u"folded"_q).toBool(false),
-		});
 	}
 	return result;
 }

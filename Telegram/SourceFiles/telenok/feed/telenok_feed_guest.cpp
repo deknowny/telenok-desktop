@@ -8,10 +8,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "lang/lang_keys.h"
 #include "telenok/feed/telenok_feed_link.h"
-#include "telenok/feed/telenok_feed_person.h"
+#include "telenok/feed/telenok_feed_card.h"
+#include "telenok/feed/telenok_feed_demo.h"
+#include "telenok/feed/telenok_feed_thread.h"
+#include "window/themes/window_theme.h"
 #include "ui/painter.h"
 #include "ui/widgets/buttons.h"
-#include "ui/widgets/discrete_sliders.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/vertical_layout.h"
@@ -91,15 +93,16 @@ private:
 	void setupLeft();
 	void setupRight();
 	void requestPage();
-	void requestTopics();
-	void refreshChips();
-	void addPosts(const FeedPage &page);
+	void addPosts(const std::vector<PersonPost> &posts);
+	void showTab(int index);
+	void openThread(const CardData &card);
 	void checkPreload();
 	void showPopover(QRect global, QString text);
 	void updateGeometries();
 
 	const GuestCallbacks _callbacks;
 	const std::unique_ptr<QNetworkAccessManager> _network;
+	const bool _demo = false;
 
 	object_ptr<Ui::IconButton> _menu;
 	object_ptr<Ui::RpWidget> _card;
@@ -108,14 +111,11 @@ private:
 	object_ptr<Ui::RoundButton> _phone;
 	object_ptr<Ui::RoundButton> _qr;
 
-	object_ptr<Ui::SettingsSlider> _tabs;
-	object_ptr<Ui::RpWidget> _chips;
-	std::vector<std::pair<std::optional<int>, QString>> _topics;
-	std::vector<object_ptr<Ui::RoundButton>> _chipButtons;
-	std::optional<int> _topic;
+	object_ptr<FeedHeader> _header;
 	object_ptr<Ui::ScrollArea> _scroll;
 	QPointer<Ui::VerticalLayout> _posts;
 	object_ptr<Ui::FlatLabel> _empty;
+	object_ptr<Ui::RpWidget> _thread = { nullptr };
 
 	std::optional<QString> _cursor;
 	bool _loading = false;
@@ -129,20 +129,44 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 : RpWidget(parent)
 , _callbacks(std::move(callbacks))
 , _network(std::make_unique<QNetworkAccessManager>())
+, _demo(Demo::Enabled())
 , _menu(this, st::topBarMenuToggle)
 , _card(this)
 , _title(_card.data(), tr::lng_telenok_guest_title(), st::telenokGuestTitle)
 , _about(_card.data(), tr::lng_telenok_guest_about(), st::telenokGuestAbout)
 , _phone(_card.data(), tr::lng_telenok_guest_phone(), st::telenokGuestButton)
 , _qr(_card.data(), tr::lng_telenok_guest_qr(), st::telenokGuestButtonLight)
-, _tabs(this, st::telenokFeedTabs)
-, _chips(this)
+, _header(this, 0, [=] {
+	if (!_demo) {
+		showPopover(
+			QRect(
+				_header->mapToGlobal(QPoint(_header->width(), 0)),
+				QSize(1, _header->height())),
+			tr::lng_telenok_guest_posts(tr::now));
+	}
+})
 , _scroll(this, st::defaultScrollArea)
 , _empty(this, tr::lng_telenok_feed_loading(), st::telenokGuestAbout) {
+	if (_demo
+		&& qEnvironmentVariable("TELENOK_THEME") == u"dark"_q
+		&& !Window::Theme::IsNightMode()) {
+		crl::on_main(this, [] {
+			Window::Theme::ToggleNightMode();
+		});
+	}
 	setupLeft();
 	setupRight();
-	requestTopics();
-	requestPage();
+	if (_demo) {
+		showTab(Demo::StartTab());
+		if (Demo::StartThread()) {
+			const auto posts = Demo::New();
+			if (!posts.empty()) {
+				openThread(Demo::Card(posts.front()));
+			}
+		}
+	} else {
+		requestPage();
+	}
 }
 
 void GuestScreen::setupLeft() {
@@ -172,90 +196,59 @@ void GuestScreen::setupLeft() {
 }
 
 void GuestScreen::setupRight() {
-	_tabs->setSections({
-		tr::lng_telenok_feed_new(tr::now),
-		tr::lng_telenok_feed_following(tr::now),
-		tr::lng_telenok_feed_mine(tr::now),
-	});
-	_tabs->setActiveSectionFast(0);
-	_tabs->sectionActivated(
+	_header->activated(
 	) | rpl::on_next([=](int index) {
-		if (!index) {
+		if (_demo) {
+			showTab(index);
+			return;
+		} else if (!index) {
 			return;
 		}
-		const auto rect = QRect(
-			_tabs->mapToGlobal(QPoint(_tabs->lookupSectionLeft(index), 0)),
-			QSize(_tabs->width() / 3, _tabs->height()));
-		crl::on_main(this, [=] {
-			_tabs->setActiveSection(0);
-			showPopover(rect, (index == 1)
+		const auto rect = _header->sectionRect(index);
+		showPopover(
+			QRect(_header->mapToGlobal(rect.topLeft()), rect.size()),
+			(index == 1)
 				? tr::lng_telenok_guest_channels(tr::now)
 				: tr::lng_telenok_guest_posts(tr::now));
-		});
-	}, _tabs->lifetime());
+	}, _header->lifetime());
 
 	_posts = _scroll->setOwnedWidget(object_ptr<Ui::VerticalLayout>(this));
 	_scroll->scrollTopValue(
 	) | rpl::on_next([=] {
 		checkPreload();
 	}, _scroll->lifetime());
-	_topics.push_back({
-		std::nullopt,
-		tr::lng_telenok_feed_all_topics(tr::now),
-	});
-	refreshChips();
 }
 
-void GuestScreen::requestTopics() {
-	const auto server = ServerUrl();
-	if (!server) {
-		return;
-	}
-	const auto reply = _network->get(QNetworkRequest(
-		TopicsRequest(*server).url));
-	QObject::connect(reply, &QNetworkReply::finished, this, [=] {
-		reply->deleteLater();
-		const auto order = ParseTopicOrder(reply->readAll());
-		if (!order) {
-			return;
-		}
-		for (const auto &topic : order->topics) {
-			if (int(_topics.size()) > st::telenokFeedChipsMax) {
-				break;
-			}
-			const auto &label = topic.label;
-			if (!label.isEmpty()) {
-				_topics.push_back({ topic.id, label });
-			}
-		}
-		refreshChips();
-	});
+void GuestScreen::showTab(int index) {
+	_header->setActive(index);
+	_posts->clear();
+	_scroll->scrollToY(0);
+	addPosts((index == 1)
+		? Demo::Following()
+		: (index == 2)
+		? Demo::Mine()
+		: Demo::New());
+	_exhausted = true;
+	updateGeometries();
 }
 
-void GuestScreen::refreshChips() {
-	_chipButtons.clear();
-	for (const auto &[id, label] : _topics) {
-		auto button = object_ptr<Ui::RoundButton>(
-			_chips.data(),
-			rpl::single(label),
-			(id == _topic) ? st::telenokFeedChipActive : st::telenokFeedChip);
-		const auto topic = id;
-		button->setClickedCallback(crl::guard(this, [=] {
-			if (_topic == topic) {
-				return;
-			}
-			_topic = topic;
-			_cursor = std::nullopt;
-			_exhausted = false;
-			_loading = false;
-			++_generation;
-			_posts->clear();
-			requestPage();
-			crl::on_main(this, [=] { refreshChips(); });
-		}));
-		button->show();
-		_chipButtons.push_back(std::move(button));
+void GuestScreen::openThread(const CardData &card) {
+	auto page = _demo ? Demo::Thread(card.key) : std::nullopt;
+	if (!page) {
+		page = CommentsPage{ .postId = card.key, .thread = u"telenok"_q };
 	}
+	_thread = CreateThreadScreen(this, _network.get(), ThreadDescriptor{
+		.card = card,
+		.postId = card.key,
+		.page = std::move(page),
+		.back = crl::guard(this, [=] {
+			crl::on_main(this, [=] {
+				_thread.destroy();
+				updateGeometries();
+			});
+		}),
+	});
+	_thread->show();
 	updateGeometries();
 }
 
@@ -272,8 +265,7 @@ void GuestScreen::requestPage() {
 		*server,
 		_cursor,
 		kPageLimit,
-		QString(),
-		_topic);
+		QString());
 	auto network = QNetworkRequest(request->url);
 	network.setTransferTimeout(kRequestTimeoutMs);
 	network.setRawHeader("Accept", "application/json");
@@ -295,56 +287,69 @@ void GuestScreen::requestPage() {
 		} else {
 			_cursor = page->nextCursor;
 			_exhausted = !page->nextCursor;
-			addPosts(*page);
+			auto posts = std::vector<PersonPost>();
+			for (const auto &post : page->items) {
+				posts.push_back(PersonPost::FromAny(post));
+			}
+			addPosts(posts);
 		}
 		_empty->setText(tr::lng_telenok_feed_empty_new(tr::now));
 		updateGeometries();
 	});
 }
 
-void GuestScreen::addPosts(const FeedPage &page) {
-	const auto loginPhone = _callbacks.phone;
-	for (const auto &post : page.items) {
-		auto entry = PersonEntry{
-			.post = PersonPost::FromAny(post),
-			.info = ServerPostInfo{
-				.postId = post.id,
-				.authorId = post.author.id,
-				.score = post.score,
-			},
-		};
-		if (entry.post.empty()) {
+void GuestScreen::addPosts(const std::vector<PersonPost> &posts) {
+	for (const auto &post : posts) {
+		if (post.empty()) {
 			continue;
 		}
-		auto guest = PersonCard::Guest{
-			.comment = [=](QRect rect) {
-				showPopover(rect, tr::lng_telenok_guest_comment(tr::now));
-			},
-			.react = [=](QRect rect) {
-				showPopover(rect, tr::lng_telenok_guest_react(tr::now));
+		auto data = _demo ? Demo::Card(post) : CardFromServer(post);
+		// A guest is in no channel: «+» on a channel's avatar asks to log in.
+		data.offerJoin = !_demo && post.channel;
+		const auto first = !_posts->count();
+		const auto ask = [=](QString text) {
+			return [=] {
+				showPopover(
+					QRect(QCursor::pos(), QSize(1, 1)),
+					text);
+			};
+		};
+		auto callbacks = CardCallbacks{
+			.join = ask(tr::lng_telenok_guest_subscribe(tr::now)),
+			.react = [=](QString) {
+				if (!_demo) {
+					ask(tr::lng_telenok_guest_react(tr::now))();
+				}
 			},
 		};
-		if (!post.personPost()) {
-			guest.subscribe = [=](QRect rect) {
-				showPopover(rect, tr::lng_telenok_guest_subscribe(tr::now));
-			};
-		}
-		const auto card = _posts->add(object_ptr<PersonCard>(
+		const auto card = _posts->add(object_ptr<PostCard>(
 			_posts.data(),
 			_network.get(),
-			std::move(entry),
-			[](bool) {},
-			[] {},
-			std::move(guest)));
+			data,
+			CardCallbacks(),
+			false));
+		callbacks.openComments = crl::guard(card, [=] {
+			if (_demo || card->data().appThread) {
+				openThread(card->data());
+			} else {
+				ask(tr::lng_telenok_guest_comment(tr::now))();
+			}
+		});
+		card->setCallbacks(std::move(callbacks));
+		card->setFirst(first);
 		if (qEnvironmentVariableIsSet("TELENOK_SCREENS_GUEST_POPOVER")
-			&& !post.personPost()
+			&& data.offerJoin
 			&& !_popover) {
 			// The CI screenshot of the log-in ask, without clicking blind.
 			crl::on_main(card, [=] {
-				const auto rect = card->subscribeGlobalRect();
-				if (!rect.isEmpty()) {
-					showPopover(rect, tr::lng_telenok_guest_subscribe(tr::now));
-				}
+				const auto bubble = card->bubbleRect();
+				showPopover(
+					QRect(
+						card->mapToGlobal(bubble.topLeft()),
+						QSize(
+							st::telenokCardNameLeft,
+							st::telenokCardHeaderTop + st::telenokCardAvatar)),
+					tr::lng_telenok_guest_subscribe(tr::now));
 			});
 		}
 	}
@@ -410,43 +415,28 @@ void GuestScreen::updateGeometries() {
 
 	const auto right = width() - left;
 	const auto feedVisible = wide && right > 0;
-	_tabs->setVisible(feedVisible);
-	_chips->setVisible(feedVisible);
+	_header->setVisible(feedVisible);
 	_scroll->setVisible(feedVisible);
 	_empty->setVisible(feedVisible && _posts && !_posts->count());
+	if (_thread) {
+		_thread->setVisible(feedVisible);
+	}
 	if (!feedVisible) {
 		return;
 	}
-	const auto tabsWidth = std::min(right, st::telenokFeedTabsWidth);
-	_tabs->resizeToWidth(tabsWidth);
-	_tabs->moveToLeft(left + (right - tabsWidth) / 2, 0);
-	_chips->setGeometry(left, top, right, st::telenokFeedChipsHeight);
-	const auto skip = st::telenokFeedChipSkip;
-	const auto available = right - 2 * st::telenokFeedChipsLeft;
-	auto total = 0;
-	auto count = 0;
-	for (const auto &button : _chipButtons) {
-		const auto next = total + (count ? skip : 0) + button->width();
-		if (next > available) {
-			break;
-		}
-		total = next;
-		++count;
-	}
-	auto chipLeft = (right - total) / 2;
-	for (auto i = 0; i != int(_chipButtons.size()); ++i) {
-		const auto &button = _chipButtons[i];
-		button->setVisible(i < count);
-		button->moveToLeft(chipLeft, st::telenokFeedChipsTop);
-		chipLeft += button->width() + skip;
-	}
-	const auto feedTop = top + st::telenokFeedChipsHeight;
+	_header->resizeToWidth(right);
+	_header->moveToLeft(left, 0);
+	const auto feedTop = _header->height();
 	_scroll->setGeometry(left, feedTop, right, height() - feedTop);
 	_posts->resizeToWidth(right);
 	_empty->resizeToWidth(std::min(right, st::telenokFeedEmptyWidth));
 	_empty->moveToLeft(
 		left + (right - _empty->width()) / 2,
 		feedTop + (height() - feedTop) / 3);
+	if (_thread) {
+		_thread->setGeometry(left, 0, right, height());
+		_thread->raise();
+	}
 }
 
 void GuestScreen::resizeEvent(QResizeEvent *e) {
@@ -490,9 +480,6 @@ void GuestScreen::paintEvent(QPaintEvent *e) {
 			QRect(textLeft, y + 3 * line, textWidth * 3 / 4, line),
 			line / 2.,
 			line / 2.);
-	}
-	if (wide) {
-		p.fillRect(QRect(left, 0, width() - left, st::telenokGuestTopHeight + st::telenokFeedChipsHeight), st::topBarBg);
 	}
 }
 

@@ -13,6 +13,7 @@
 #   06-phone-back      after Escape
 #   07-guest-popover   a second start: «Войдите, чтобы подписаться» at the
 #                      first channel post (TELENOK_SCREENS_GUEST_POPOVER)
+#   10..14-demo-*      the feed's demo in the dark theme (see below)
 set -u
 BIN=$1
 OUT=$2
@@ -90,6 +91,49 @@ shot 07-guest-popover
 kill "$PID" 2>/dev/null
 sleep 2
 kill -9 "$PID" 2>/dev/null
+
+# The feed's demo (TELENOK_FEED_DEMO: iOS's debug account posts, no server,
+# no account), dark theme, the window over the whole screen:
+#   10-demo-new, 11-demo-new-scrolled, 12-demo-following, 13-demo-mine,
+#   14-demo-thread
+demo() {   # name tab thread scrolls
+    rm -rf "$WORKDIR"
+    WORKDIR=$(mktemp -d)
+    env TELENOK_FEED_DEMO=1 TELENOK_THEME=dark TELENOK_FEED_DEMO_TAB="$2" \
+        ${3:+TELENOK_FEED_DEMO_THREAD=1} \
+        "$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
+    PID=$!
+    WIN=
+    for _ in $(seq "$TIMEOUT"); do
+        WIN=$(xdotool search --onlyvisible --pid "$PID" 2>/dev/null | tail -1)
+        [ -n "$WIN" ] && break
+        sleep 1
+    done
+    if [ -n "$WIN" ]; then
+        xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 1280 800 2>/dev/null
+        sleep 8
+        if [ "$4" -gt 0 ]; then
+            xdotool mousemove --window "$WIN" 900 500
+            for _ in $(seq "$4"); do
+                xdotool click 5
+                sleep 0.2
+            done
+            sleep 2
+        fi
+        shot "$1"
+    else
+        echo "demo $1: no window"
+    fi
+    kill "$PID" 2>/dev/null
+    sleep 2
+    kill -9 "$PID" 2>/dev/null
+}
+demo 10-demo-new 0 "" 0
+demo 11-demo-new-scrolled 0 "" 6
+demo 12-demo-following 1 "" 0
+demo 13-demo-mine 2 "" 0
+demo 14-demo-thread 0 1 0
+
 # The workdir and the app's output are not uploaded.
 rm -rf "$WORKDIR" "$LOG"
 exit 0

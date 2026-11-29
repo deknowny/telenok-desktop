@@ -23,10 +23,10 @@ class SettingsSlider;
 namespace Telenok::Feed {
 
 class FeedList;
+class FeedHeader;
 
-// «Лента» in the main column, opened from the main menu: the tabs
-// «Новое | Подписки | Мои» over the posts, the «⋮» menu with «Написать
-// пост», the reader's text/pictures balance and the feed server.
+// «Лента» in the main column, opened from the main menu: iOS's header —
+// «Новое | Подписки | Мои» in a capsule and the round «write a post».
 class Section final : public Window::SectionWidget {
 public:
 	Section(
@@ -57,23 +57,12 @@ private:
 	void setupTopBar();
 	void showTab(Tab tab);
 	void updateControlsGeometry();
-	void showMenu();
 	void writePost();
-	void setVisuality(double value);
-	void setupChips();
-	void refreshChips();
 
 	Tab _tab = Tab::New;
-	object_ptr<Ui::RpWidget> _topBar;
+	object_ptr<FeedHeader> _topBar;
 	object_ptr<Ui::IconButton> _back = { nullptr };
-	object_ptr<Ui::SettingsSlider> _tabs = { nullptr };
-	object_ptr<Ui::IconButton> _menuToggle = { nullptr };
 	object_ptr<Ui::PlainShadow> _shadow;
-	object_ptr<Ui::RpWidget> _chips;
-	std::vector<std::pair<std::optional<int>, QString>> _topics;
-	std::optional<int> _topic;
-	std::vector<object_ptr<Ui::RoundButton>> _chipButtons;
-	base::unique_qptr<Ui::PopupMenu> _menu;
 	std::array<std::unique_ptr<FeedData>, 3> _data;
 	std::array<QPointer<FeedList>, 3> _lists;
 	bool _shown = true;

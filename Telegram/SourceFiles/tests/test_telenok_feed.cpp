@@ -707,6 +707,64 @@ void CheckPersonPosts() {
 	Expect(old && old->items.size() == 1 && old->items[0].author.account == u"channel"_q && old->items[0].channelPost(), "author without account");
 }
 
+void CheckPostExtras() {
+	const auto json = QByteArray(R"({"items":[
+		{"id":"c1-100","author":{"id":"1","account":"channel","tg_id":9500008,"name":"Игровой клуб","peer_color":{"id":2}},
+		"channel_message_id":100,"text":"Дарим сюрприз","entities":[{"kind":"spoiler","offset":6,"length":7},{"kind":"bold","offset":0,"length":0}],
+		"forward":{"name":"Jet Feed"},"edited_at":"2026-11-29T10:00:00Z",
+		"buttons":[[{"text":"Участвую!","kind":"callback","data":"am9pbg=="}],[{"text":"Правила","kind":"url","url":"https://telenok.me"}]],
+		"discussion":{"group_id":1,"top_message_id":1},
+		"top_commenters":[{"id":9600001,"kind":"user","name":"Анна","hue":0.8,"avatar_url":"/a.jpg"},{"kind":"user"}]},
+		{"id":"1","author":{"id":"1","account":"user","tg_id":5441187193,"name":"Ян","hue":0.28},"text":"привет!!","app_thread":true},
+		{"id":"w","author":{"id":"telenok","account":"editorial","name":"Телёнок","verified":true},"text":"x"}],"next_cursor":null})");
+	const auto page = ParseFeedPage(json);
+	Expect(page && page->items.size() == 3, "extras items");
+	if (!page || page->items.size() != 3) {
+		return;
+	}
+	const auto &club = page->items[0].extras;
+	ExpectEq(int(club.entities.size()), 1, "zero-length entity dropped");
+	ExpectEq(club.forwardName, u"Jet Feed"_q, "forward");
+	Expect(club.edited, "edited");
+	ExpectEq(int(club.buttons.size()), 2, "button rows");
+	ExpectEq(club.buttons.size() > 1 ? club.buttons[1][0].url : QString(), u"https://telenok.me"_q, "button url");
+	ExpectEq(club.peerColor.value_or(-1), 2, "peer color");
+	Expect(club.discussion && !club.appThread, "discussion");
+	ExpectEq(int(club.commenters.size()), 1, "commenter without id dropped");
+	ExpectEq(club.commenters.empty() ? 0 : club.commenters[0].colorIndex(), 5, "commenter colour");
+	const auto person = PersonPost::FromAny(page->items[1]);
+	Expect(person.extras.appThread && !person.channel, "person thread");
+	ExpectEq(person.colorIndex(), int(5441187193LL % 7), "person tg_id % 7");
+	ExpectEq(PersonPost::FromAny(page->items[0]).colorIndex(), 2, "channel preset");
+	const auto editorial = PersonPost::FromAny(page->items[2]);
+	Expect(editorial.editorial && editorial.extras.verified, "editorial verified");
+
+	const auto thread = ParseCommentsPage(R"({"post_id":"1","count":2,"thread":"telenok","can_comment":true,"can_hide":false,
+		"comments":[{"message_id":1,"score":0.5,"folded":false,"text":"Привет","date":"2026-11-29T10:00:00Z","own":false,
+		"author":{"id":9600011,"kind":"user","name":"Мария","username":"maria_s","hue":0.36}},
+		{"message_id":2,"reply_to":1,"score":0.5,"folded":false,"text":"Спасибо","own":true}]})");
+	Expect(thread && thread->own() && thread->canComment && !thread->canHide, "telenok thread");
+	if (thread && thread->comments.size() == 2) {
+		ExpectEq(thread->comments[0].author ? thread->comments[0].author->name : QString(), u"Мария"_q, "comment author");
+		Expect(thread->comments[0].date.has_value(), "comment date");
+		Expect(thread->comments[1].own && thread->comments[1].replyTo == 1, "own answer");
+	} else {
+		Expect(false, "thread comments");
+	}
+	const auto added = ParseNewComment(R"({"message_id":7,"text":"Новый","own":true})");
+	Expect(added && added->messageId == 7 && added->text == u"Новый"_q, "new comment");
+
+	const auto server = QUrl(u"https://api.telenok.me/"_q);
+	const auto post = NewCommentRequest(server, u"1"_q, u"Привет"_q, 3, u"Ян"_q, QString(), u"deknw"_q, u"t"_q);
+	Expect(post && post->method == "POST" && post->url.path() == u"/v1/posts/1/comments"_q, "new comment request");
+	Expect(post && post->body.contains("\"reply_to\":3"), "reply_to in body");
+	Expect(!NewCommentRequest(server, u"1"_q, u"x"_q, std::nullopt, u"Ян"_q, QString(), QString(), QString()), "no token, no comment");
+	const auto remove = RemoveCommentRequest(server, u"1"_q, 7, u"t"_q);
+	Expect(remove && remove->method == "DELETE" && remove->url.path() == u"/v1/posts/1/comments/7"_q, "remove request");
+	const auto report = ReportCommentRequest(server, u"1"_q, 7, ReportReason::Spam, QString(), u"0123456789abcdef"_q);
+	Expect(report && report->url.path() == u"/v1/posts/1/comments/7/report"_q && report->body.contains("install"), "report comment");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -714,6 +772,7 @@ void CheckPersonPosts() {
 		{ "api.token", CheckToken },
 		{ "api.feed-page", CheckFeedPage },
 		{ "api.person-posts", CheckPersonPosts },
+		{ "api.post-extras", CheckPostExtras },
 		{ "api.mine-and-topics", CheckMine },
 		{ "api.comments", CheckComments },
 		{ "api.mixing", CheckMixing },
