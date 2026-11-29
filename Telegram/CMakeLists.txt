@@ -2886,6 +2886,10 @@ if (WIN32)
     #     $<IF:${release},"Appending compatibility manifest.","Finalizing build.">
     # )
 
+    # Telenok: the feed's QNetworkAccessManager pulls static Qt Network's
+    # qdnslookup_win (DnsQuery_W, DnsFree, ...), which lives in dnsapi.
+    target_link_libraries(Telegram PRIVATE Dnsapi)
+
     if (DESKTOP_APP_WIN7_BASELINE)
         target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)
         # ANGLE loads d3dcompiler_47.dll from modules folder next to exe.
