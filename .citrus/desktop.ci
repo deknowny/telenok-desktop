@@ -1,0 +1,62 @@
+#![citrus(2)]
+
+// The desktop app: the Linux and Windows Release builds in GitHub Actions, followed from here.
+
+/// Everything in the repository: the builds below run on demand (profile actions) and for a release.
+#[paths("**")]
+group sources {}
+
+/// What the builds read: every tracked file but documentation.
+const SOURCES = ["**"] - ["**/*.md", "docs/**", "changelog.txt", "LEGAL", "LICENSE", ".citrus/**"];
+
+/// The Linux x64 Release build (telenok-linux.yml) of this commit passes; Telenok-linux-x64 comes back.
+#[when(profile(actions))]
+#[reads(SOURCES)]
+#[outputs("telenok/out/citrus/Telenok-linux-x64/**")]
+#[meta(requires = ["gh"])]
+#[cache]
+check build_linux {
+    run!("python3 -I telenok/citrus-actions.py build telenok-linux.yml Telenok-linux-x64")?;
+}
+
+/// The Windows x64 Release build (telenok-win.yml) of this commit passes; Telenok-win-x64 comes back.
+#[when(profile(actions))]
+#[reads(SOURCES)]
+#[outputs("telenok/out/citrus/Telenok-win-x64/**")]
+#[meta(requires = ["gh"])]
+#[cache]
+check build_windows {
+    run!("python3 -I telenok/citrus-actions.py build telenok-win.yml Telenok-win-x64")?;
+}
+
+/// The owner's builds folder: one desktop release at a time.
+environment desktop_builds;
+
+/// Linux and Windows builds of the release commit from GitHub Actions, their artifacts checked by sha256 and kept
+/// in ~/garvis-owner/telenok/builds/desktop-<commit>/.
+#[environment(desktop_builds)]
+#[version(initial = "0.1.0", scope = ["telenok-desktop"])]
+#[checks(none)]
+release desktop {
+    step linux(r: Release) {
+        run!("python3 -I telenok/citrus-actions.py build telenok-linux.yml Telenok-linux-x64")?;
+    }
+
+    step windows(r: Release) {
+        run!("python3 -I telenok/citrus-actions.py build telenok-win.yml Telenok-win-x64")?;
+    }
+
+    #[production]
+    step keep(r: Release) {
+        let home = std::env::var("HOME").unwrap_or("");
+        let out = "{home}/garvis-owner/telenok/builds/desktop-{r.commit}";
+        run!("mkdir -p {out}")?;
+        run!("cp -R telenok/out/citrus/Telenok-linux-x64 telenok/out/citrus/Telenok-win-x64 {out}/")?;
+    }
+
+    step verify(r: Release) {
+        let home = std::env::var("HOME").unwrap_or("");
+        run!("test -s {home}/garvis-owner/telenok/builds/desktop-{r.commit}/Telenok-linux-x64/commit")?;
+        run!("test -s {home}/garvis-owner/telenok/builds/desktop-{r.commit}/Telenok-win-x64/commit")?;
+    }
+}
