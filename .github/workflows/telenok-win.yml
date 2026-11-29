@@ -195,6 +195,17 @@ jobs:
           maximum-size: 40GB
           disk-root: "D:"
 
+      # The app's build tree (objects, PCH, PDB) does not fit next to the
+      # libraries on C: (run 46273559416: C1085 «No space left on device»):
+      # out\ lives on D: through a junction.
+      - name: Build tree on D:.
+        shell: cmd
+        run: |
+          mkdir D:\telenok-out
+          mklink /J %TBUILD%\%REPO_NAME%\out D:\telenok-out
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -Command "Get-PSDrive C,D | ForEach-Object { '{0}: free {1:N1} GB' -f $_.Name, ($_.Free / 1GB) }"
+
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
