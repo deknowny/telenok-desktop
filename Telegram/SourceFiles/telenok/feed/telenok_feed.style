@@ -193,6 +193,16 @@ telenokCardButtonFont: font(13px semibold);
 telenokCardJoin: 18px;
 telenokCardMaxLinesText: 11;
 telenokCardMaxLinesMedia: 7;
+// An album at the default visuality: one row of tiles under the text.
+telenokCardStripTop: 8px;
+telenokCardStripRadius: 8px;
+// The link preview (iOS placeLink): its block, its small picture top right.
+telenokCardLinkTop: 6px;
+telenokCardLinkPadding: margins(10px, 6px, 8px, 7px);
+telenokCardLinkPicture: 54px;
+telenokCardLinkPictureRadius: 4px;
+telenokCardLinkTitleLines: 2;
+telenokCardLinkTextLines: 4;
 telenokCardCommentsIcon: icon {{ "history_comments", msgInServiceFg }};
 telenokCardArrow: icon {{ "history_comments_open", msgInServiceFg }};
 telenokCardEyeIcon: icon {{ "history_views", msgInDateFg }};

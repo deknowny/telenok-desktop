@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_photo.h"
 #include "data/data_photo_media.h"
 #include "data/data_session.h"
+#include "data/data_web_page.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h"
@@ -23,11 +24,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "telenok/feed/telenok_feed_link.h"
+#include "ui/basic_click_handlers.h"
 #include "ui/click_handler.h"
+#include "ui/controls/swipe_handler.h"
 #include "ui/empty_userpic.h"
+#include "ui/grouped_layout.h"
 #include "ui/image/image.h"
 #include "ui/painter.h"
 #include "ui/text/text_options.h"
+#include "ui/text/text_utilities.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 #include "styles/style_dialogs.h"
@@ -43,7 +48,13 @@ namespace {
 
 constexpr auto kImageTimeoutMs = 20000;
 constexpr auto kMaxFaces = 3;
-constexpr auto kMaxGrid = 4;
+constexpr auto kMaxStrip = 4; // iOS placeStrip.
+constexpr auto kMaxMosaic = 10; // The thread's whole album.
+constexpr auto kMaxCutTries = 24;
+// iOS's swipe to share: the action at 60 pt (tdesktop's own threshold is 50).
+constexpr auto kSwipeThreshold = 60.;
+constexpr auto kSwipeDefaultThreshold = 50.;
+constexpr auto kSwipeMax = 180;
 
 const auto kHeart = QString::fromUtf8("\xe2\x9d\xa4");
 
@@ -139,6 +150,49 @@ void PaintRoundImage(QPainter &p, QRect rect, const QImage &image) {
 		(scaled.height() - rect.height()) / 2. * factor,
 		rect.width() * factor,
 		rect.height() * factor));
+}
+
+void PaintRoundedImage(
+		QPainter &p,
+		QRect rect,
+		const QImage &image,
+		int radius) {
+	if (radius <= 0) {
+		PaintRoundImage(p, rect, image);
+		return;
+	}
+	auto path = QPainterPath();
+	path.addRoundedRect(QRectF(rect), radius, radius);
+	p.save();
+	p.setClipPath(path);
+	PaintRoundImage(p, rect, image);
+	p.restore();
+}
+
+// Where a text may end before «Подробнее» (iOS telenokFeedCutAtSentence):
+// a paragraph's end or a sentence's, followed by a space or a new line.
+[[nodiscard]] std::vector<int> SentenceEnds(const QString &text) {
+	auto result = std::vector<int>();
+	const auto enders = QString::fromUtf8(".!?\xe2\x80\xa6\xc2\xbb)");
+	for (auto i = 0; i != text.size(); ++i) {
+		const auto c = text[i];
+		if (c == '\n') {
+			result.push_back(i);
+		} else if (enders.contains(c) && i + 1 < text.size()) {
+			const auto next = text[i + 1];
+			if (next == ' ' || next == '\n') {
+				result.push_back(i + 1);
+			}
+		}
+	}
+	return result;
+}
+
+[[nodiscard]] int TrimmedLength(const QString &text, int length) {
+	while (length > 0 && text[length - 1].isSpace()) {
+		--length;
+	}
+	return length;
 }
 
 } // namespace
@@ -289,6 +343,34 @@ CardData CardFromItems(const std::vector<not_null<HistoryItem*>> &items) {
 		const auto media = item->media();
 		if (!media) {
 			continue;
+		} else if (const auto page = media->webpage()) {
+			// Telegram's link preview (iOS TelenokFeedPost.link): the site,
+			// the title, the text and a picture.
+			if (!result.link
+				&& !page->failed
+				&& !page->pendingTill
+				&& !page->url.isEmpty()) {
+				auto link = CardLink{
+					.site = !page->siteName.isEmpty()
+						? page->siteName
+						: !QUrl(page->url).host().isEmpty()
+						? QUrl(page->url).host()
+						: page->displayUrl,
+					.title = page->title,
+					.text = page->description.text,
+					.url = page->url,
+				};
+				if (const auto photo = page->photo) {
+					link.picture = {
+						.photo = photo,
+						.context = item->fullId(),
+						.width = photo->width(),
+						.height = photo->height(),
+					};
+				}
+				result.link = std::move(link);
+			}
+			continue;
 		} else if (const auto photo = media->photo()) {
 			result.pictures.push_back({
 				.photo = photo,
@@ -296,14 +378,15 @@ CardData CardFromItems(const std::vector<not_null<HistoryItem*>> &items) {
 				.width = photo->width(),
 				.height = photo->height(),
 			});
-		} else if (media->webpage()) {
-			continue;
 		} else if (result.mediaWord.isEmpty()) {
 			const auto document = media->document();
 			result.mediaWord = (document && document->isVideoFile())
 				? tr::lng_in_dlg_video(tr::now)
 				: tr::lng_telenok_feed_attachment(tr::now);
 		}
+	}
+	if (!result.pictures.empty()) {
+		result.link = std::nullopt;
 	}
 	for (const auto &reaction : main->reactions()) {
 		const auto emoji = reaction.id.emoji();
@@ -363,6 +446,9 @@ PostCard::PostCard(
 , _data(std::move(data)) {
 	setMouseTracking(true);
 	prepare();
+	if (!_thread) {
+		setupSwipe();
+	}
 }
 
 PostCard::~PostCard() = default;
@@ -373,12 +459,14 @@ const CardData &PostCard::data() const {
 
 void PostCard::setData(CardData data) {
 	const auto samePictures = (data.pictures.size() == _data.pictures.size())
+		&& (data.link.has_value() == _data.link.has_value())
 		&& (data.key == _data.key);
 	auto pictures = std::move(_pictures);
 	_data = std::move(data);
 	prepare();
 	if (samePictures) {
-		for (auto i = 0; i != int(pictures.size()); ++i) {
+		const auto count = std::min(pictures.size(), _pictures.size());
+		for (auto i = 0; i != int(count); ++i) {
 			if (_pictures[i].image.isNull()) {
 				_pictures[i].image = std::move(pictures[i].image);
 			}
@@ -410,6 +498,11 @@ void PostCard::prepare() {
 		Ui::Text::MarkedContext{
 			.repaint = crl::guard(this, [=] { update(); }),
 		});
+	_cut = Cut();
+	if (const auto &link = _data.link) {
+		_linkTitle.setText(st::webPageTitleStyle, link->title);
+		_linkText.setText(st::webPageDescriptionStyle, link->text);
+	}
 	_letters = std::make_unique<Ui::EmptyUserpic>(
 		Ui::EmptyUserpic::UserpicColor(uint8(_data.colorIndex % 7)),
 		_data.person ? _data.name : FirstWord(_data.name));
@@ -477,8 +570,13 @@ void PostCard::loadUrl(const QString &url, Fn<void(QImage)> done) {
 
 void PostCard::loadPictures() {
 	_pictures.clear();
-	for (auto i = 0; i != int(_data.pictures.size()); ++i) {
-		const auto &picture = _data.pictures[i];
+	// The link preview's picture goes after the post's own.
+	auto all = _data.pictures;
+	if (_data.link) {
+		all.push_back(_data.link->picture);
+	}
+	for (auto i = 0; i != int(all.size()); ++i) {
+		const auto &picture = all[i];
 		auto entry = Picture{ .image = picture.image };
 		if (const auto photo = picture.photo) {
 			entry.media = photo->createMediaView();
@@ -573,13 +671,20 @@ int PostCard::maxLines() const {
 		: st::telenokCardMaxLinesMedia;
 }
 
+bool PostCard::strip() const {
+	// iOS at the default visuality (TelenokFeedAdaptiveLayout, v 0.2): an
+	// album is one row of tiles under the text; its thread shows it whole.
+	return !_thread && (_data.pictures.size() > 1);
+}
+
+int PostCard::lineHeight() const {
+	const auto &style = st::messageTextStyle;
+	return std::max(style.lineHeight, style.font->height);
+}
+
 int PostCard::mediaHeight(int width) const {
-	const auto count = int(_data.pictures.size());
-	if (!count) {
+	if (_data.pictures.empty()) {
 		return 0;
-	} else if (count > 1) {
-		const auto rows = (std::min(count, kMaxGrid) + 1) / 2;
-		return rows * (width / 2) + (rows - 1) * st::telenokCardMediaSkip;
 	}
 	const auto &picture = _data.pictures.front();
 	auto w = picture.width;
@@ -593,6 +698,241 @@ int PostCard::mediaHeight(int width) const {
 	// iOS placeWide at the middle visuality: the picture's own shape,
 	// at most 0.875 of the width tall.
 	return int(std::round(width * std::clamp(ratio, 0.5, 0.875)));
+}
+
+int PostCard::layoutPictures(
+		Layout &layout,
+		int left,
+		int top,
+		int width) const {
+	const auto count = int(_data.pictures.size());
+	layout.pictures.assign(count, QRect());
+	if (!count) {
+		return 0;
+	}
+	const auto skip = st::telenokCardMediaSkip;
+	if (strip()) {
+		// iOS placeStrip: four square slots in the text column.
+		const auto inset = st::telenokCardInset;
+		const auto inner = width - 2 * inset;
+		const auto tile = std::max((inner - (kMaxStrip - 1) * skip) / kMaxStrip, 1);
+		const auto shown = std::min(count, kMaxStrip);
+		for (auto i = 0; i != shown; ++i) {
+			layout.pictures[i] = QRect(
+				left + inset + i * (tile + skip),
+				top,
+				tile,
+				tile);
+		}
+		return tile;
+	} else if (count == 1) {
+		const auto height = mediaHeight(width);
+		layout.pictures[0] = QRect(left, top, width, height);
+		return height;
+	}
+	// The thread: Telegram's album (iOS chatMessageBubbleMosaicLayout).
+	const auto shown = std::min(count, kMaxMosaic);
+	auto sizes = std::vector<QSize>();
+	for (auto i = 0; i != shown; ++i) {
+		const auto &picture = _data.pictures[i];
+		auto size = QSize(picture.width, picture.height);
+		if (size.isEmpty()) {
+			size = pictureImage(i).size();
+		}
+		sizes.push_back(size.isEmpty() ? QSize(1000, 1000) : size);
+	}
+	const auto group = Ui::LayoutMediaGroup(
+		sizes,
+		width,
+		st::historyGroupWidthMin,
+		skip);
+	auto right = 1;
+	auto bottom = 0;
+	for (const auto &entry : group) {
+		right = std::max(right, entry.geometry.x() + entry.geometry.width());
+	}
+	const auto scale = double(width) / right;
+	for (auto i = 0; i != int(group.size()); ++i) {
+		const auto &g = group[i].geometry;
+		const auto x1 = int(std::round(g.x() * scale));
+		const auto y1 = int(std::round(g.y() * scale));
+		const auto x2 = int(std::round((g.x() + g.width()) * scale));
+		const auto y2 = int(std::round((g.y() + g.height()) * scale));
+		layout.pictures[i] = QRect(left + x1, top + y1, x2 - x1, y2 - y1);
+		bottom = std::max(bottom, y2);
+	}
+	return bottom;
+}
+
+int PostCard::layoutLink(
+		Layout &layout,
+		int left,
+		int top,
+		int width) const {
+	// Telegram's link preview (iOS placeLink, the thumbnail variant): the
+	// block in the channel's colour, site, title and text, a small picture
+	// top right.
+	const auto &link = *_data.link;
+	const auto &padding = st::telenokCardLinkPadding;
+	const auto block = QRect(
+		left + st::telenokCardInset,
+		top,
+		width - 2 * st::telenokCardInset,
+		0);
+	const auto picture = (link.picture.photo
+		|| !link.picture.image.isNull()
+		|| !link.picture.url.isEmpty());
+	const auto size = st::telenokCardLinkPicture;
+	const auto innerWidth = block.width() - padding.left() - padding.right();
+	const auto textWidth = std::max(
+		picture ? (innerWidth - size - padding.right()) : innerWidth,
+		1);
+	auto y = top + padding.top();
+	y += st::webPageTitleFont->height;
+	layout.linkTitleTop = y;
+	if (!link.title.isEmpty()) {
+		const auto line = st::webPageTitleFont->height;
+		y += std::min(
+			_linkTitle.countHeight(textWidth),
+			st::telenokCardLinkTitleLines * line);
+	}
+	layout.linkTextTop = y;
+	if (!link.text.isEmpty()) {
+		const auto line = st::webPageDescriptionFont->height;
+		y += std::min(
+			_linkText.countHeight(textWidth),
+			st::telenokCardLinkTextLines * line);
+	}
+	layout.linkTextWidth = textWidth;
+	if (picture) {
+		layout.linkPicture = QRect(
+			block.x() + block.width() - padding.right() + 2 - size,
+			top + padding.top(),
+			size,
+			size);
+		y = std::max(y, layout.linkPicture.y() + size);
+	} else {
+		layout.linkPicture = QRect();
+	}
+	y += padding.bottom();
+	layout.link = QRect(block.x(), top, block.width(), y - top);
+	return y;
+}
+
+void PostCard::countCut(int width) {
+	if (_cut.width == width) {
+		return;
+	}
+	_cut = Cut{ .width = width };
+	const auto lines = maxLines();
+	if (!lines || _data.text.text.isEmpty()) {
+		return;
+	}
+	const auto line = lineHeight();
+	if (_text.countHeight(width) <= lines * line) {
+		return;
+	}
+	_cut.cut = true;
+
+	// The text can end no later than where the full one's last shown line
+	// does.
+	const auto last = _text.getState(
+		QPoint(width - 1, lines * line - (line / 2)),
+		width);
+	const auto text = Drawable(_data.text);
+	const auto limit = std::clamp(int(last.symbol) + 1, 1, int(text.text.size()));
+	const auto &font = st::messageTextStyle.font;
+	const auto space = font->spacew;
+	const auto moreWidth = font->width(
+		tr::lng_telenok_feed_read_more(tr::now));
+	const auto context = Ui::Text::MarkedContext{
+		.repaint = crl::guard(this, [=] { update(); }),
+	};
+	// Lines the shown part takes with «Подробнее» after it, and where the
+	// word goes.
+	const auto measure = [&](int length, bool dots) {
+		auto shown = Ui::Text::Mid(text, 0, length);
+		if (dots) {
+			shown.text.append(QChar(0x2026));
+		}
+		_cutText.setMarkedText(
+			st::messageTextStyle,
+			shown,
+			Ui::ItemTextDefaultOptions(),
+			context);
+		const auto widths = _cutText.countLineWidths(width);
+		auto count = int(widths.size());
+		const auto right = widths.empty() ? 0 : widths.back();
+		auto more = QPoint(right + space, (count - 1) * line);
+		if (!count || right + space + moreWidth > width) {
+			more = QPoint(0, count * line);
+			++count;
+		}
+		return std::make_pair(count, more);
+	};
+	const auto accept = [&](int length, bool dots) {
+		const auto [count, more] = measure(length, dots);
+		_cut.lines = count;
+		_cut.more = more;
+	};
+
+	// Where a sentence or a paragraph ends, with «Подробнее» after it.
+	const auto minLines = std::max(2, int(std::round(lines * 0.6)));
+	auto ends = SentenceEnds(text.text);
+	std::sort(ends.begin(), ends.end(), std::greater<>());
+	ends.erase(std::unique(ends.begin(), ends.end()), ends.end());
+	auto tries = 0;
+	for (const auto position : ends) {
+		if (position > limit) {
+			continue;
+		}
+		const auto length = TrimmedLength(text.text, position);
+		if (!length) {
+			continue;
+		}
+		const auto [count, more] = measure(length, false);
+		if (count <= lines) {
+			if (count >= minLines) {
+				_cut.lines = count;
+				_cut.more = more;
+				return;
+			}
+			break;
+		} else if (++tries > kMaxCutTries) {
+			break;
+		}
+	}
+
+	// Else the chat's «… Подробнее»: as many words as fit.
+	auto bounds = std::vector<int>();
+	for (auto i = 1; i < limit; ++i) {
+		if (text.text[i].isSpace() && !text.text[i - 1].isSpace()) {
+			bounds.push_back(i);
+		}
+	}
+	if (bounds.empty()) {
+		for (auto i = 1; i <= limit; ++i) {
+			bounds.push_back(i);
+		}
+	}
+	auto from = 0;
+	auto till = int(bounds.size()) - 1;
+	auto found = 0;
+	while (from <= till) {
+		const auto middle = (from + till) / 2;
+		const auto length = TrimmedLength(text.text, bounds[middle]);
+		if (length > 0 && measure(length, true).first <= lines) {
+			found = length;
+			from = middle + 1;
+		} else {
+			till = middle - 1;
+		}
+	}
+	accept(std::max(found, 1), true);
+}
+
+const Ui::Text::String &PostCard::shownText() const {
+	return _cut.cut ? _cutText : _text;
 }
 
 void PostCard::layoutChips(
@@ -633,24 +973,38 @@ PostCard::Layout PostCard::countLayout(int width) const {
 	const auto inset = st::telenokCardInset;
 	const auto inner = std::max(bubbleWidth - 2 * inset, 1);
 	auto y = top + st::telenokCardHeaderTop + st::telenokCardAvatar;
-	if (const auto media = mediaHeight(bubbleWidth)) {
-		y += st::telenokCardMediaTop + media;
+	const auto pictures = !_data.pictures.empty();
+	const auto stripped = strip();
+	if (pictures && !stripped) {
+		y += st::telenokCardMediaTop;
+		y += layoutPictures(result, left, y, bubbleWidth);
 	}
 	const auto hasText = !_data.text.text.isEmpty();
 	if (hasText) {
-		y += _data.pictures.empty()
-			? st::telenokCardTextTop
-			: st::telenokCardTextAfterMedia;
-		const auto full = _text.countHeight(inner);
-		const auto &style = st::messageTextStyle;
-		const auto line = std::max(style.lineHeight, style.font->height);
-		const auto lines = maxLines();
-		result.textCut = lines > 0 && full > lines * line;
-		result.textHeight = result.textCut ? (lines * line) : full;
+		y += (pictures && !stripped)
+			? st::telenokCardTextAfterMedia
+			: st::telenokCardTextTop;
+		result.textCut = _cut.cut;
+		result.textHeight = _cut.cut
+			? (_cut.lines * lineHeight())
+			: _text.countHeight(inner);
 		result.textTop = y;
 		y += result.textHeight;
 	}
-	result.dateInText = hasText && _chips.empty() && !result.textCut;
+	if (stripped) {
+		y += hasText ? st::telenokCardStripTop : st::telenokCardMediaTop;
+		y += layoutPictures(result, left, y, bubbleWidth);
+	}
+	if (_data.link) {
+		y += hasText ? st::telenokCardLinkTop : st::telenokCardMediaTop;
+		y = layoutLink(result, left, y, bubbleWidth);
+	}
+	// The time goes at the end of the text when the text is the last thing.
+	result.dateInText = hasText
+		&& _chips.empty()
+		&& !result.textCut
+		&& !stripped
+		&& !_data.link;
 	if (!result.dateInText) {
 		y += st::telenokCardStatusTop;
 		result.statusTop = y;
@@ -692,6 +1046,10 @@ PostCard::Layout PostCard::countLayout(int width) const {
 }
 
 int PostCard::resizeGetHeight(int newWidth) {
+	const auto bubbleWidth = std::min(
+		newWidth - 2 * st::telenokCardSide,
+		st::telenokCardMaxWidth);
+	countCut(std::max(bubbleWidth - 2 * st::telenokCardInset, 1));
 	_layout = countLayout(newWidth);
 	auto height = _layout.buttonsTop;
 	if (!_thread) {
@@ -754,6 +1112,10 @@ void PostCard::paintEvent(QPaintEvent *e) {
 	const auto &layout = _layout;
 	const auto bubble = layout.bubble;
 	const auto radius = st::telenokCardRadius;
+	if (const auto shift = swipeShift()) {
+		paintSwipe(p, layout);
+		p.translate(shift, 0);
+	}
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::msgInShadow);
 	p.drawRoundedRect(bubble.translated(0, st::lineWidth), radius, radius);
@@ -765,16 +1127,17 @@ void PostCard::paintEvent(QPaintEvent *e) {
 
 	if (const auto text = textRect(layout); !text.isEmpty()) {
 		p.setPen(st::historyTextInFg);
-		_text.draw(p, {
+		shownText().draw(p, {
 			.position = text.topLeft(),
 			.outerWidth = width(),
 			.availableWidth = text.width(),
 			.palette = &st::inTextPalette,
 			.spoiler = Ui::Text::DefaultSpoilerCache(),
 			.now = crl::now(),
-			.elisionHeight = layout.textCut ? text.height() : 0,
 		});
+		paintMore(p, layout);
 	}
+	paintLink(p, layout);
 	paintStatus(p, layout);
 	paintBar(p, layout);
 	paintButtons(p, layout);
@@ -844,39 +1207,30 @@ void PostCard::paintHeader(Painter &p, const Layout &layout) {
 }
 
 void PostCard::paintPictures(Painter &p, const Layout &layout) {
-	const auto count = int(_pictures.size());
+	const auto count = int(layout.pictures.size());
 	if (!count) {
 		return;
 	}
-	const auto bubble = layout.bubble;
-	const auto top = bubble.y()
-		+ st::telenokCardHeaderTop
-		+ st::telenokCardAvatar
-		+ st::telenokCardMediaTop;
-	const auto height = mediaHeight(bubble.width());
-	if (count == 1) {
-		_pictures[0].rect = QRect(bubble.x(), top, bubble.width(), height);
-		PaintRoundImage(p, _pictures[0].rect, pictureImage(0));
-		return;
-	}
-	const auto skip = st::telenokCardMediaSkip;
-	const auto cell = (bubble.width() - skip) / 2;
-	const auto rowHeight = bubble.width() / 2;
-	const auto shown = std::min(count, kMaxGrid);
+	const auto stripped = strip();
+	auto shown = 0;
+	auto row = QRect();
 	for (auto i = 0; i != count; ++i) {
-		if (i >= shown) {
-			_pictures[i].rect = QRect();
-			continue;
+		const auto &rect = layout.pictures[i];
+		if (!rect.isEmpty()) {
+			shown = i + 1;
+			row = row.united(rect);
 		}
-		const auto row = i / 2;
-		const auto column = i % 2;
-		const auto alone = (i == shown - 1) && (shown % 2);
-		const auto rect = QRect(
-			bubble.x() + column * (cell + skip),
-			top + row * (rowHeight + skip),
-			alone ? bubble.width() : cell,
-			rowHeight);
-		_pictures[i].rect = rect;
+	}
+	if (stripped) {
+		// The row's outer corners rounded (iOS innerRadius).
+		auto path = QPainterPath();
+		const auto radius = st::telenokCardStripRadius;
+		path.addRoundedRect(QRectF(row), radius, radius);
+		p.save();
+		p.setClipPath(path);
+	}
+	for (auto i = 0; i != shown; ++i) {
+		const auto &rect = layout.pictures[i];
 		PaintRoundImage(p, rect, pictureImage(i));
 		if (i == shown - 1 && count > shown) {
 			p.fillRect(rect, QColor(0, 0, 0, 96));
@@ -888,6 +1242,163 @@ void PostCard::paintPictures(Painter &p, const Layout &layout) {
 				u"+"_q + QString::number(count - shown));
 		}
 	}
+	if (stripped) {
+		p.restore();
+	}
+}
+
+void PostCard::paintMore(Painter &p, const Layout &layout) {
+	if (!layout.textCut) {
+		return;
+	}
+	const auto text = textRect(layout);
+	const auto &font = st::messageTextStyle.font;
+	const auto line = lineHeight();
+	p.setFont(font);
+	p.setPen(st::historyLinkInFg);
+	p.drawText(
+		text.x() + _cut.more.x(),
+		text.y() + _cut.more.y() + (line - font->height) / 2 + font->ascent,
+		tr::lng_telenok_feed_read_more(tr::now));
+}
+
+void PostCard::paintLink(Painter &p, const Layout &layout) {
+	if (!_data.link || layout.link.isEmpty()) {
+		return;
+	}
+	const auto &link = *_data.link;
+	const auto &block = layout.link;
+	const auto &color = NameColor(_data.colorIndex);
+	auto cache = Ui::Text::QuotePaintCache();
+	cache.bg = color->c;
+	cache.bg.setAlphaF(0.12);
+	cache.outlines[0] = color->c;
+	cache.outlines[0].setAlphaF(0.9);
+	cache.outlines[1] = cache.outlines[2] = QColor(0, 0, 0, 0);
+	cache.header = cache.icon = cache.bg;
+	Ui::Text::ValidateQuotePaintCache(cache, st::messageQuoteStyle);
+	Ui::Text::FillQuotePaint(p, block, cache, st::messageQuoteStyle);
+
+	const auto &padding = st::telenokCardLinkPadding;
+	const auto left = block.x() + padding.left();
+	const auto available = layout.linkTextWidth;
+	p.setFont(st::webPageTitleFont);
+	p.setPen(color);
+	p.drawText(
+		left,
+		block.y() + padding.top() + st::webPageTitleFont->ascent,
+		st::webPageTitleFont->elided(link.site, available));
+	p.setPen(st::historyTextInFg);
+	if (!link.title.isEmpty()) {
+		_linkTitle.draw(p, {
+			.position = QPoint(left, layout.linkTitleTop),
+			.outerWidth = width(),
+			.availableWidth = available,
+			.palette = &st::inTextPalette,
+			.elisionLines = st::telenokCardLinkTitleLines,
+		});
+	}
+	if (!link.text.isEmpty()) {
+		_linkText.draw(p, {
+			.position = QPoint(left, layout.linkTextTop),
+			.outerWidth = width(),
+			.availableWidth = available,
+			.palette = &st::inTextPalette,
+			.elisionLines = st::telenokCardLinkTextLines,
+		});
+	}
+	if (!layout.linkPicture.isEmpty()) {
+		PaintRoundedImage(
+			p,
+			layout.linkPicture,
+			pictureImage(int(_data.pictures.size())),
+			st::telenokCardLinkPictureRadius);
+	}
+}
+
+int PostCard::swipeShift() const {
+	if (!_swipe.translation) {
+		return 0;
+	}
+	// As a chat's message follows the swipe to answer.
+	const auto shift = _swipe.inverted
+		? _swipe.translation
+		: -_swipe.translation;
+	const auto max = style::ConvertScale(kSwipeMax);
+	return std::clamp(shift, -max, max);
+}
+
+void PostCard::paintSwipe(Painter &p, const Layout &layout) {
+	// iOS ChatMessageSwipeToReplyNode(action: .share), as tdesktop draws
+	// the chat's swipe to answer: a round share icon in the room the card
+	// leaves, its ring filling up to the threshold.
+	constexpr auto kBouncePart = 0.25;
+	const auto shift = swipeShift();
+	const auto ratio = std::min(_swipe.ratio, 1.);
+	const auto reach = _swipe.reachRatio;
+	const auto size = st::historyFastShareSize;
+	const auto bubble = layout.bubble;
+	const auto skip = st::telenokCardSide;
+	const auto x = (shift < 0)
+		? (bubble.x() + bubble.width() + shift + skip)
+		: (bubble.x() + shift - skip - size);
+	const auto rect = QRect(
+		x,
+		bubble.y() + (bubble.height() - size) / 2,
+		size,
+		size);
+	const auto center = QRectF(rect).center();
+	const auto reachScale = std::clamp(
+		(reach > kBouncePart) ? (kBouncePart * 2 - reach) : reach,
+		0.,
+		1.);
+	const auto stroke = style::ConvertFloatScale(2.);
+	p.save();
+	p.setOpacity(ratio);
+	p.translate(center);
+	p.scale(1. + reachScale, 1. + reachScale);
+	p.translate(-center);
+	p.setPen(Qt::NoPen);
+	p.setBrush(st::msgServiceBg);
+	p.drawEllipse(rect);
+	st::historyFastShareIcon.paintInCenter(p, rect);
+	auto pen = QPen(st::msgServiceFg->c);
+	pen.setWidthF(stroke);
+	p.setPen(pen);
+	p.setBrush(Qt::NoBrush);
+	p.drawArc(
+		QRectF(rect).marginsRemoved({ stroke, stroke, stroke, stroke }),
+		90 * 16,
+		-int(ratio * 360 * 16));
+	p.restore();
+}
+
+void PostCard::setupSwipe() {
+	Ui::Controls::SetupSwipeHandler({
+		.widget = this,
+		.scroll = v::null,
+		.update = [=](Ui::Controls::SwipeContextData data) {
+			_swipe = data;
+			update();
+		},
+		.init = [=](Ui::Controls::SwipeHandlerInitData data) {
+			auto result = Ui::Controls::SwipeHandlerFinishData();
+			// The other way is the chat's swipe back: not the card's.
+			if (data.direction == Qt::RightToLeft
+				|| !_callbacks.share
+				|| !_layout.bubble.contains(data.cursorPosition)) {
+				return result;
+			}
+			result.msgBareId = 1;
+			result.speedRatio = kSwipeThreshold / kSwipeDefaultThreshold;
+			result.callback = [=] {
+				if (_callbacks.share) {
+					_callbacks.share();
+				}
+			};
+			return result;
+		},
+	});
 }
 
 void PostCard::paintDate(Painter &p, QRect rect) {
@@ -1110,13 +1621,14 @@ void PostCard::mouseMoveEvent(QMouseEvent *e) {
 	for (const auto &chip : _chips) {
 		over = over || chip.rect.contains(pos);
 	}
-	for (const auto &picture : _pictures) {
-		over = over || picture.rect.contains(pos);
+	for (const auto &rect : _layout.pictures) {
+		over = over || rect.contains(pos);
 	}
+	over = over || _layout.link.contains(pos);
 	if (const auto text = textRect(_layout); text.contains(pos)) {
 		over = over
 			|| _layout.textCut
-			|| (_text.getState(pos - text.topLeft(), text.width()).link
+			|| (shownText().getState(pos - text.topLeft(), text.width()).link
 				!= nullptr);
 	}
 	setCursor(over ? style::cur_pointer : style::cur_default);
@@ -1158,11 +1670,15 @@ void PostCard::mouseReleaseEvent(QMouseEvent *e) {
 			return;
 		}
 	}
-	for (auto i = 0; i != int(_pictures.size()); ++i) {
-		if (_pictures[i].rect.contains(pos)) {
+	for (auto i = 0; i != int(_layout.pictures.size()); ++i) {
+		if (_layout.pictures[i].contains(pos)) {
 			call(_callbacks.openPicture, i);
 			return;
 		}
+	}
+	if (_data.link && _layout.link.contains(pos)) {
+		UrlClickHandler::Open(_data.link->url);
+		return;
 	}
 	if (_layout.open.contains(pos)) {
 		call(_callbacks.open);
@@ -1172,7 +1688,9 @@ void PostCard::mouseReleaseEvent(QMouseEvent *e) {
 		return;
 	}
 	if (const auto text = textRect(_layout); text.contains(pos)) {
-		const auto state = _text.getState(pos - text.topLeft(), text.width());
+		const auto state = shownText().getState(
+			pos - text.topLeft(),
+			text.width());
 		if (state.link) {
 			ActivateClickHandler(this, state.link, ClickContext{
 				.button = Qt::LeftButton,
@@ -1180,6 +1698,7 @@ void PostCard::mouseReleaseEvent(QMouseEvent *e) {
 			return;
 		} else if (_layout.textCut) {
 			_expanded = true;
+			_cut = Cut();
 			resizeToWidth(width());
 			update();
 			return;

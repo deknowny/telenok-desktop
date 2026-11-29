@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_guest.h"
 
+#include "lang/lang_cloud_manager.h"
 #include "lang/lang_keys.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/feed/telenok_feed_card.h"
@@ -158,6 +159,15 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 			Window::Theme::ToggleNightMode();
 			// No «Keep this theme?» over the screenshots.
 			Window::Theme::KeepApplied();
+		});
+	}
+	// TELENOK_LANG (the CI screenshots): the language Telegram's pack is
+	// downloaded for without logging in, kept in the work dir for the next
+	// start, as the intro's «Продолжить на русском» does.
+	if (const auto lang = qEnvironmentVariable("TELENOK_LANG")
+		; !lang.isEmpty() && Lang::LanguageIdOrDefault(Lang::Id()) != lang) {
+		crl::on_main(this, [=] {
+			Lang::CurrentCloudManager().switchToLanguage(lang);
 		});
 	}
 	setupLeft();

@@ -21,6 +21,9 @@ namespace Telenok::Feed::Demo {
 [[nodiscard]] int StartTab();
 // TELENOK_FEED_DEMO_THREAD: the first post's thread opens at start.
 [[nodiscard]] bool StartThread();
+// TELENOK_FEED_DEMO_EXTRA: «Новое» starts with posts the debug account has
+// none of (an album, a link preview, a long text).
+[[nodiscard]] bool Extra();
 
 // «Новое»: people's posts first (as iOS places them), then the channels'.
 [[nodiscard]] std::vector<PersonPost> New();

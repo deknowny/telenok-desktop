@@ -94,7 +94,7 @@ constexpr Entry kEntries[] = {
 	{ "lng_telenok_feed_open_new", "Перейти в «Новое»" },
 	{ "lng_telenok_feed_all_topics", "Все" },
 	{ "lng_telenok_feed_add_reaction", "Добавить реакцию" },
-	{ "lng_telenok_feed_read_more", "Читать далее" },
+	{ "lng_telenok_feed_read_more", "Подробнее" },
 	{ "lng_telenok_feed_subscribe", "Подписаться" },
 	{ "lng_telenok_guest_title", "Войдите, чтобы видеть свои чаты" },
 	{ "lng_telenok_guest_about", "Ваши чаты, группы и каналы из Telegram будут здесь" },

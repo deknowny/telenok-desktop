@@ -309,6 +309,64 @@ struct ChannelPost {
 	};
 }
 
+// What the debug account has none of, for this card's own parts
+// (TELENOK_FEED_DEMO_EXTRA): an album, a long text, a link preview.
+const auto kLinkPostId = u"c9500002-97"_q;
+
+[[nodiscard]] QJsonArray Extras() {
+	auto album = Channel({
+		.channelId = 9500004,
+		.title = u"Морская станция"_q,
+		.color = kGreen,
+		.index = 2,
+		.minutesAgo = 20,
+		.text = u"Пять кадров с одной прогулки: холмы на закате, "
+			"волны у берега и туман в лесу."_q,
+		.views = 6100,
+	});
+	auto images = QJsonArray();
+	for (const auto index : { 2, 1, 0, 3, 2 }) {
+		images.push_back(QJsonObject{
+			{ u"url"_q, kPicturePrefix + QString::number(index) },
+			{ u"width"_q, 1280 },
+			{ u"height"_q, (index == 3) ? 1280 : 860 },
+		});
+	}
+	album.insert(u"media"_q, QJsonObject{
+		{ u"album"_q, QJsonObject{ { u"_0"_q, images } } },
+	});
+	const auto paragraph = u"Небо голубое, потому что воздух рассеивает "
+		"синий свет сильнее красного: короткие волны отскакивают от молекул "
+		"чаще длинных. Днём солнце высоко, и до нас доходит рассеянный "
+		"синий со всех сторон. "_q;
+	const auto sunset = u"Вечером свет идёт к нам через толщу воздуха в "
+		"десятки раз больше. Синий по дороге рассеивается в стороны, и "
+		"остаются жёлтый, оранжевый и красный. Поэтому закат тёплый, а в "
+		"горах, где воздух чище, небо темнее и глубже. "_q;
+	auto science = Channel({
+		.channelId = 9500006,
+		.title = u"Наука просто"_q,
+		.color = kBlue,
+		.index = 2,
+		.minutesAgo = 35,
+		.text = paragraph + paragraph + u"\n\n"_q
+			+ sunset + sunset + u"\n\n"_q
+			+ paragraph + sunset,
+		.views = 27000,
+	});
+	auto code = Channel({
+		.channelId = 9500002,
+		.title = u"Код по утрам"_q,
+		.color = kRed,
+		.index = 3,
+		.minutesAgo = 50,
+		.text = u"Новый выпуск: почему простые вещи работают дольше "
+			"сложных. telenok.me"_q,
+		.views = 3100,
+	});
+	return QJsonArray{ album, code, science };
+}
+
 [[nodiscard]] std::vector<PersonPost> Parse(const QJsonArray &items) {
 	const auto json = QJsonDocument(
 		QJsonObject{ { u"items"_q, items } }).toJson(QJsonDocument::Compact);
@@ -335,8 +393,15 @@ bool StartThread() {
 	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_THREAD");
 }
 
+bool Extra() {
+	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_EXTRA");
+}
+
 std::vector<PersonPost> New() {
-	auto all = People();
+	auto all = Extra() ? Extras() : QJsonArray();
+	for (const auto &post : People()) {
+		all.push_back(post);
+	}
 	for (const auto &post : Channels()) {
 		all.push_back(post);
 	}
@@ -402,6 +467,16 @@ std::optional<CommentsPage> Thread(const QString &postId) {
 
 CardData Card(const PersonPost &post) {
 	auto result = CardFromServer(post);
+	if (post.id == kLinkPostId) {
+		result.link = CardLink{
+			.site = u"Телёнок"_q,
+			.title = u"Простые вещи работают дольше"_q,
+			.text = u"Пять привычек, которые экономят час в день, и одна, "
+				"которая его отнимает."_q,
+			.url = u"https://telenok.me"_q,
+			.picture = { .image = Picture(3), .width = 1280, .height = 1280 },
+		};
+	}
 	for (auto &picture : result.pictures) {
 		if (picture.url.startsWith(kPicturePrefix)) {
 			picture.image = Picture(

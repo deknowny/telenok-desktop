@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "telenok/feed/telenok_feed_link.h"
+#include "ui/controls/send_button.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
 #include "ui/toast/toast.h"
@@ -21,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/vertical_layout.h"
 #include "ui/ui_utility.h"
 #include "styles/style_chat.h"
+#include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
 #include "styles/style_telenok_feed.h"
 #include "styles/style_widgets.h"
@@ -360,6 +362,8 @@ private:
 	QPointer<PostCard> _card;
 	QPointer<CommentsList> _list;
 	object_ptr<Ui::InputField> _field = { nullptr };
+	// iOS's send button: beside the field while there is text.
+	object_ptr<Ui::SendButton> _send = { nullptr };
 	object_ptr<Ui::FlatLabel> _guest = { nullptr };
 	base::unique_qptr<Ui::PopupMenu> _menu;
 
@@ -438,9 +442,19 @@ void ThreadScreen::applyPage(CommentsPage page) {
 		) | rpl::on_next([=] {
 			updateGeometries();
 		}, _field->lifetime());
+		_field->changes(
+		) | rpl::on_next([=] {
+			updateGeometries();
+		}, _field->lifetime());
 		_field->show();
+		_send.create(this, st::historySend);
+		_send->setClickedCallback([=] {
+			send();
+		});
+		_send->hide();
 	} else if (!canWrite && !_guest) {
 		_field.destroy();
+		_send.destroy();
 		_guest.create(
 			this,
 			tr::lng_telenok_thread_guest(),
@@ -601,9 +615,19 @@ void ThreadScreen::updateGeometries() {
 		(top - _title->height()) / 2);
 	auto bottom = 0;
 	if (_field) {
+		const auto hasText = !_field->getLastText().trimmed().isEmpty();
+		const auto sendWidth = (_send && hasText) ? _send->width() : 0;
+		_field->resizeToWidth(width() - sendWidth);
 		bottom = _field->height();
-		_field->resizeToWidth(width());
 		_field->moveToLeft(0, height() - _field->height());
+		if (_send) {
+			_send->setVisible(hasText);
+			_send->moveToLeft(
+				width() - _send->width(),
+				height()
+					- _send->height()
+					- (st::telenokThreadFieldHeight - _send->height()) / 2);
+		}
 	} else if (_guest) {
 		const auto &padding = st::telenokFeedWeekPadding;
 		_guest->resizeToWidth(width() - padding.left() - padding.right());

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_bot.h"
 #include "apiwrap.h"
+#include "boxes/share_box.h"
 #include "core/click_handler_types.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
@@ -339,6 +340,13 @@ void FeedList::addCallbacks(not_null<PostCard*> card, int index) {
 					main->history()->peer,
 					Window::SectionShow::Way::Forward,
 					main->id);
+			}
+		},
+		// iOS's swipe to share: Telegram's share box for the post.
+		.share = [=] {
+			if (const auto main = item()) {
+				Link::For(_session)->signal(SignalKind::Share, post);
+				FastShareMessage(_controller, main);
 			}
 		},
 	});

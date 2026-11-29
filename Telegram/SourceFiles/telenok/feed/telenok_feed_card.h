@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rp_widget.h"
 #include "ui/text/text.h"
 #include "ui/userpic_view.h"
+#include "ui/controls/swipe_handler_data.h"
 
 class QNetworkAccessManager;
 class PeerData;
@@ -40,6 +41,15 @@ struct CardPicture {
 	int height = 0;
 };
 
+// Telegram's link preview under the text (iOS TelenokFeedPost.Link).
+struct CardLink {
+	QString site;
+	QString title;
+	QString text;
+	QString url;
+	CardPicture picture; // Empty: no picture.
+};
+
 struct CardReaction {
 	QString emoji;
 	int count = 0;
@@ -67,6 +77,7 @@ struct CardData {
 	bool offerJoin = false;
 	TextWithEntities text;
 	std::vector<CardPicture> pictures;
+	std::optional<CardLink> link; // Only when there are no pictures.
 	std::vector<CardReaction> reactions;
 	int views = 0;
 	TimeId date = 0;
@@ -98,6 +109,8 @@ struct CardCallbacks {
 	Fn<void(int row, int column)> button;
 	Fn<void(QPoint global)> menu;
 	Fn<void()> open; // «Открыть в Telegram».
+	// A swipe to the left (a touchpad's): Telegram's share box.
+	Fn<void()> share;
 };
 
 class PostCard final : public Ui::RpWidget {
@@ -129,7 +142,6 @@ private:
 	struct Picture {
 		QImage image;
 		std::shared_ptr<Data::PhotoMedia> media;
-		QRect rect;
 	};
 	struct Face {
 		std::unique_ptr<Ui::EmptyUserpic> letters;
@@ -148,6 +160,20 @@ private:
 		QRect open;
 		QRect bar;
 		int buttonsTop = 0;
+		std::vector<QRect> pictures; // The post's, in _data.pictures order.
+		QRect link; // The link preview's block.
+		QRect linkPicture;
+		int linkTitleTop = 0;
+		int linkTextTop = 0;
+		int linkTextWidth = 0;
+	};
+	// A cut text (iOS telenokFeedCutAtSentence): the shown part and where
+	// «Подробнее» goes after it.
+	struct Cut {
+		int width = -1;
+		bool cut = false;
+		int lines = 0;
+		QPoint more;
 	};
 
 	int resizeGetHeight(int newWidth) override;
@@ -168,9 +194,25 @@ private:
 	[[nodiscard]] QString dateText() const;
 	[[nodiscard]] int dateWidth() const;
 	[[nodiscard]] int mediaHeight(int width) const;
+	[[nodiscard]] bool strip() const;
+	[[nodiscard]] int lineHeight() const;
+	void countCut(int width);
+	[[nodiscard]] const Ui::Text::String &shownText() const;
+	[[nodiscard]] int layoutPictures(
+		Layout &layout,
+		int left,
+		int top,
+		int width) const;
+	[[nodiscard]] int layoutLink(Layout &layout, int left, int top, int width)
+		const;
+	void paintLink(Painter &p, const Layout &layout);
+	void paintSwipe(Painter &p, const Layout &layout);
+	void setupSwipe();
+	[[nodiscard]] int swipeShift() const;
 	void layoutChips(int left, int top, int width, int &bottom) const;
 	void paintHeader(Painter &p, const Layout &layout);
 	void paintPictures(Painter &p, const Layout &layout);
+	void paintMore(Painter &p, const Layout &layout);
 	void paintStatus(Painter &p, const Layout &layout);
 	void paintDate(Painter &p, QRect rect);
 	void paintBar(Painter &p, const Layout &layout);
@@ -189,6 +231,11 @@ private:
 	bool _expanded = false;
 	Ui::Text::String _name = { 1 };
 	Ui::Text::String _text = { 1 };
+	Ui::Text::String _cutText = { 1 };
+	Cut _cut;
+	Ui::Text::String _linkTitle = { 1 };
+	Ui::Text::String _linkText = { 1 };
+	Ui::Controls::SwipeContextData _swipe;
 	std::unique_ptr<Ui::EmptyUserpic> _letters;
 	Ui::PeerUserpicView _userpic;
 	std::vector<Picture> _pictures;

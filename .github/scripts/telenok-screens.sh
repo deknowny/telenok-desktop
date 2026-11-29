@@ -13,7 +13,7 @@
 #   06-phone-back      after Escape
 #   07-guest-popover   a second start: «Войдите, чтобы подписаться» at the
 #                      first channel post (TELENOK_SCREENS_GUEST_POPOVER)
-#   10..14-demo-*      the feed's demo in the dark theme (see below)
+#   10..16-demo-*      the feed's demo in the dark theme, in Russian (see below)
 set -u
 BIN=$1
 OUT=$2
@@ -92,15 +92,33 @@ kill "$PID" 2>/dev/null
 sleep 2
 kill -9 "$PID" 2>/dev/null
 
+# The interface in Russian, as the owner sees it: one start with
+# TELENOK_LANG=ru downloads Telegram's Russian pack without logging in (as
+# the intro's «Продолжить на русском») and keeps it in the work dir; every
+# demo starts from a copy of that work dir.
+rm -rf "$WORKDIR"
+LANGDIR=$(mktemp -d)
+TELENOK_LANG=ru "$BIN" -workdir "$LANGDIR" >"$LOG" 2>&1 &
+PID=$!
+sleep 30
+kill "$PID" 2>/dev/null
+sleep 3
+kill -9 "$PID" 2>/dev/null
+echo "language prep work dir: $(ls "$LANGDIR" | tr '\n' ' ')"
+
 # The feed's demo (TELENOK_FEED_DEMO: iOS's debug account posts, no server,
 # no account), dark theme, the window over the whole screen:
 #   10-demo-new, 11-demo-new-scrolled, 12-demo-following, 13-demo-mine,
-#   14-demo-thread
-demo() {   # name tab thread scrolls
+#   14-demo-thread; 15-demo-extra (an album, a link preview, a long text
+#   with «Подробнее»: TELENOK_FEED_DEMO_EXTRA), 16-demo-extra-thread (the
+#   album on top of its thread)
+demo() {   # name tab thread scrolls [extra]
     rm -rf "$WORKDIR"
     WORKDIR=$(mktemp -d)
+    cp -a "$LANGDIR/." "$WORKDIR/"
     env TELENOK_FEED_DEMO=1 TELENOK_THEME=dark TELENOK_FEED_DEMO_TAB="$2" \
         ${3:+TELENOK_FEED_DEMO_THREAD=1} \
+        ${5:+TELENOK_FEED_DEMO_EXTRA=1} \
         "$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
     PID=$!
     WIN=
@@ -133,7 +151,9 @@ demo 11-demo-new-scrolled 0 "" 6
 demo 12-demo-following 1 "" 0
 demo 13-demo-mine 2 "" 0
 demo 14-demo-thread 0 1 0
+demo 15-demo-extra 0 "" 0 1
+demo 16-demo-extra-thread 0 1 0 1
 
-# The workdir and the app's output are not uploaded.
-rm -rf "$WORKDIR" "$LOG"
+# The workdirs and the app's output are not uploaded.
+rm -rf "$WORKDIR" "$LANGDIR" "$LOG"
 exit 0
