@@ -11,6 +11,7 @@
 #   04-next            Enter on the intro: QR login screen
 #   05-phone           click on "Log in using phone number" (under the QR code)
 #   06-phone-back      after Escape
+#   08-window-icon     the window's _NET_WM_ICON (largest size), name and class in the log
 #   07-guest-popover   a second start: «Войдите, чтобы подписаться» at the
 #                      first channel post (TELENOK_SCREENS_GUEST_POPOVER)
 #   10..16-demo-*      the feed's demo in the dark theme, in Russian (see below)
@@ -49,6 +50,10 @@ if [ -z "$WIN" ]; then
     exit 1
 fi
 echo "window $WIN: $(xdotool getwindowname "$WIN" 2>/dev/null)"
+# The window's class and icon as the window manager sees them (08-window-icon).
+xprop -id "$WIN" WM_CLASS 2>/dev/null
+xprop -id "$WIN" -notype 32c _NET_WM_ICON 2>/dev/null \
+    | python3 "$(dirname "$0")/telenok-wm-icon.py" "$OUT/08-window-icon.png"
 sleep 20   # the guest feed loads from the feed server
 eval "$(xdotool getwindowgeometry --shell "$WIN")"   # WIDTH HEIGHT X Y
 echo "geometry ${WIDTH}x${HEIGHT}+${X}+${Y}"

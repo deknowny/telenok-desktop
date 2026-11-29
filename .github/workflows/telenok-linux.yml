@@ -208,7 +208,7 @@ jobs:
         continue-on-error: true
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick xdotool fonts-dejavu-core
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick xdotool x11-utils fonts-dejavu-core
           # Desktop libraries the binary loads at run time; names differ between Ubuntu releases.
           for p in libgtk-3-0t64 libgtk-3-0 libglib2.0-0t64 libglib2.0-0 libxkbcommon-x11-0 \
                    libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
