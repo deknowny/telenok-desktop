@@ -178,6 +178,7 @@ telenokCardChipFont: font(12px semibold);
 telenokCardDateFont: font(12px);
 telenokCardDateSkip: 6px;
 telenokCardEye: 14px;
+telenokCardEyeSkip: 3px;
 telenokCardBarHeight: 42px;
 telenokCardBarFont: font(14px);
 telenokCardFace: 30px;

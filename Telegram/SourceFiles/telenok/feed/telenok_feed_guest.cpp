@@ -12,6 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_demo.h"
 #include "telenok/feed/telenok_feed_thread.h"
 #include "window/themes/window_theme.h"
+#include "core/application.h"
+#include "core/core_settings.h"
 #include "ui/painter.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -150,6 +152,8 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 	if (_demo
 		&& qEnvironmentVariable("TELENOK_THEME") == u"dark"_q
 		&& !Window::Theme::IsNightMode()) {
+		// The system's light mode would turn it back: off for the demo.
+		Core::App().settings().setSystemDarkModeEnabled(false);
 		crl::on_main(this, [] {
 			Window::Theme::ToggleNightMode();
 		});

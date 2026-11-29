@@ -182,7 +182,7 @@ CardData CardFromServer(const PersonPost &post) {
 		.name = post.name,
 		.colorIndex = post.colorIndex(),
 		.verified = post.extras.verified || post.editorial,
-		.person = true,
+		.person = !post.channel,
 		.text = ServerText(post.text, post.extras.entities),
 		.views = post.stats.views,
 		.date = post.publishedAt ? TimeId(*post.publishedAt / 1000) : 0,
@@ -402,10 +402,14 @@ void PostCard::setFirst(bool first) {
 void PostCard::prepare() {
 	_downloads.destroy();
 	_name.setText(st::telenokCardNameStyle, _data.name);
+	// A spoiler animates: its text needs a repaint callback.
 	_text.setMarkedText(
 		st::messageTextStyle,
 		Drawable(_data.text),
-		Ui::ItemTextDefaultOptions());
+		Ui::ItemTextDefaultOptions(),
+		Ui::Text::MarkedContext{
+			.repaint = crl::guard(this, [=] { update(); }),
+		});
 	_letters = std::make_unique<Ui::EmptyUserpic>(
 		Ui::EmptyUserpic::UserpicColor(uint8(_data.colorIndex % 7)),
 		_data.person ? _data.name : FirstWord(_data.name));
@@ -553,7 +557,7 @@ int PostCard::dateWidth() const {
 	const auto &font = st::telenokCardDateFont;
 	auto result = font->width(dateText());
 	if (_data.views > 0) {
-		result += st::telenokCardEye
+		result += st::historyViewsInIcon.width() + st::telenokCardEyeSkip
 			+ font->width(CountText(_data.views))
 			+ st::telenokCardDateSkip;
 	}
@@ -900,7 +904,7 @@ void PostCard::paintDate(Painter &p, QRect rect) {
 			x,
 			rect.y() + (rect.height() - eye.height()) / 2,
 			width());
-		x += st::telenokCardEye;
+		x += eye.width() + st::telenokCardEyeSkip;
 		const auto views = CountText(_data.views);
 		p.drawText(x, baseline, views);
 		x += font->width(views) + st::telenokCardDateSkip;
