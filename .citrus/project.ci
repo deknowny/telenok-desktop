@@ -5,6 +5,8 @@
 // follows them and brings the artifacts back. Language: https://github.com/deknowny/citrus/blob/main/docs/design/language.md
 
 #![main("origin/telenok-main")]
+// Tracked work lives on the garvis monorepo board: `citrus queue add --task t-…` here moves that task.
+#![work_board(origin = "git@github.com:deknowny/garvis.git")]
 #![cache(false)]
 #![private("telenok/secrets/**")]
 
