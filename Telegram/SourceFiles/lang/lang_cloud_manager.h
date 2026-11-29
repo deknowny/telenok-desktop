@@ -22,6 +22,10 @@ struct Language;
 
 Language ParseLanguage(const MTPLangPackLanguage &data);
 
+// Telenok: the interface is Russian or English only (as iOS cfc8b49cb0).
+// Internal ids ("#custom", "#TEST_X") stay for the hidden debug paths.
+[[nodiscard]] bool TelenokAllowedLanguage(const QString &id);
+
 class CloudManager : public base::has_weak_ptr {
 public:
 	explicit CloudManager(Instance &langpack);

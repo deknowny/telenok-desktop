@@ -173,6 +173,14 @@ CloudManager::CloudManager(Instance &langpack)
 	}, _lifetime);
 }
 
+bool TelenokAllowedLanguage(const QString &id) {
+	const auto lower = id.toLower();
+	return lower.isEmpty()
+		|| lower.startsWith(QChar('#'))
+		|| (lower == u"en"_q)
+		|| (lower == u"ru"_q);
+}
+
 Pack CloudManager::packTypeFromId(const QString &id) const {
 	if (id == LanguageIdOrDefault(_langpack.id())) {
 		return Pack::Current;
@@ -251,7 +259,9 @@ void CloudManager::requestLangPackDifference(Pack pack) {
 }
 
 void CloudManager::setSuggestedLanguage(const QString &langCode) {
-	if (Lang::LanguageIdOrDefault(langCode) != Lang::DefaultLanguageId()) {
+	// Telenok: only Russian is ever suggested (no «Continue in …» to others).
+	if (Lang::LanguageIdOrDefault(langCode) != Lang::DefaultLanguageId()
+		&& TelenokAllowedLanguage(langCode)) {
 		_suggestedLanguage = langCode;
 	} else {
 		_suggestedLanguage = QString();
@@ -315,7 +325,10 @@ void CloudManager::requestLanguageList() {
 	)).done([=](const MTPVector<MTPLangPackLanguage> &result) {
 		auto languages = Languages();
 		for (const auto &language : result.v) {
-			languages.push_back(ParseLanguage(language));
+			auto parsed = ParseLanguage(language);
+			if (TelenokAllowedLanguage(parsed.id)) { // Telenok: ru and en.
+				languages.push_back(std::move(parsed));
+			}
 		}
 		if (_languages != languages) {
 			_languages = languages;
@@ -419,7 +432,10 @@ void CloudManager::requestLanguageAndSwitch(
 		bool warning) {
 	Expects(!id.isEmpty());
 
-	if (LanguageIdOrDefault(_langpack.id()) == id) {
+	if (!TelenokAllowedLanguage(id)) {
+		// Telenok: t.me/setlanguage to another language does nothing.
+		return;
+	} else if (LanguageIdOrDefault(_langpack.id()) == id) {
 		Ui::show(Ui::MakeInformBox(tr::lng_language_already()));
 		return;
 	} else if (id == u"#custom"_q) {
@@ -444,6 +460,9 @@ void CloudManager::sendSwitchingToLanguageRequest() {
 	)).done([=](const MTPLangPackLanguage &result) {
 		_switchingToLanguageRequest = 0;
 		const auto language = Lang::ParseLanguage(result);
+		if (!TelenokAllowedLanguage(language.id)) {
+			return; // Telenok: the server resolved to another language.
+		}
 		const auto finalize = [=] {
 			if (canApplyWithoutRestart(language.id)) {
 				performSwitchAndAddToRecent(language);
@@ -471,7 +490,9 @@ void CloudManager::sendSwitchingToLanguageRequest() {
 }
 
 void CloudManager::switchToLanguage(const Language &data) {
-	if (_langpack.id() == data.id && data.id != u"#custom"_q) {
+	if (!TelenokAllowedLanguage(data.id)) {
+		return; // Telenok: ru and en only.
+	} else if (_langpack.id() == data.id && data.id != u"#custom"_q) {
 		return;
 	} else if (!_api) {
 		return;

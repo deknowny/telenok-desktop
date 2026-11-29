@@ -1,9 +1,16 @@
-#define MyAppShortName "Telegram"
-#define MyAppName "Telegram Desktop"
-#define MyAppPublisher "Telegram FZ-LLC"
-#define MyAppURL "https://desktop.telegram.org"
-#define MyAppExeName "Telegram.exe"
-#define MyAppId "53F49750-6209-4FBF-9CA8-7A333C87D1ED"
+; Telenok: the installer of Telenok, not of Telegram Desktop. MyAppId is
+; AppId of core/version.h (its own GUID, so the two never replace each other);
+; MyAppName is AppName there, so the default folder %APPDATA%\Telenok is the
+; app's own data folder, as upstream does for «Telegram Desktop».
+; Build: iscc /DMyAppVersion=0.1.0 /DMyAppVersionFull=0.1.0
+;   /DReleasePath=<out\Release> /DMyBuildTarget=win64 [/DMySignTool=<name>]
+#define MyAppShortName "Telenok"
+#define MyAppName "Telenok"
+#define MyAppPublisher "Telenok"
+#define MyAppURL "https://telenok.me"
+#define MyAppSupportURL "https://telenok.me/ru/support"
+#define MyAppExeName "Telenok.exe"
+#define MyAppId "AE7958A1-F883-4B41-8C34-35B08DEF37FE"
 #define CurrentYear GetDateTimeString('yyyy','','')
 
 [Setup]
@@ -13,10 +20,10 @@
 AppId={{{#MyAppId}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppCopyright={#MyAppPublisher} 2014-{#CurrentYear}
+AppCopyright={#MyAppPublisher} 2026-{#CurrentYear}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}
+AppSupportURL={#MyAppSupportURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={userappdata}\{#MyAppName}
 DefaultGroupName={#MyAppName}
@@ -24,7 +31,7 @@ AllowNoIcons=yes
 OutputDir={#ReleasePath}
 SetupIconFile={#SourcePath}..\Resources\art\icon256.ico
 UninstallDisplayName={#MyAppName}
-UninstallDisplayIcon={app}\Telegram.exe
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
 DisableStartupPrompt=yes
@@ -34,15 +41,17 @@ CloseApplications=force
 DisableDirPage=no
 DisableProgramGroupPage=no
 WizardStyle=modern
-SignTool=sha256
+#ifdef MySignTool
+SignTool={#MySignTool}
+#endif
 
 #ifndef MyOutputBaseFilename
   #if MyBuildTarget == "winarm"
-    #define MyOutputBaseFilename "tsetup-arm64." + MyAppVersionFull
+    #define MyOutputBaseFilename "telenok-setup-arm64." + MyAppVersionFull
   #elif MyBuildTarget == "win64"
-    #define MyOutputBaseFilename "tsetup-x64." + MyAppVersionFull
+    #define MyOutputBaseFilename "telenok-setup-x64." + MyAppVersionFull
   #else
-    #define MyOutputBaseFilename "tsetup." + MyAppVersionFull
+    #define MyOutputBaseFilename "telenok-setup." + MyAppVersionFull
   #endif
 #endif
 OutputBaseFilename={#MyOutputBaseFilename}
@@ -64,26 +73,18 @@ OutputBaseFilename={#MyOutputBaseFilename}
 #define ModulesFolder "modules\" + ArchModulesFolder
 
 [Languages]
+; Telenok: Russian and English only, as the app.
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "it";      MessagesFile: "compiler:Languages\Italian.isl"
-Name: "es";      MessagesFile: "compiler:Languages\Spanish.isl"
-Name: "de";      MessagesFile: "compiler:Languages\German.isl"
-Name: "nl";      MessagesFile: "compiler:Languages\Dutch.isl"
-Name: "pt_BR";   MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "ru";      MessagesFile: "compiler:Languages\Russian.isl"
-Name: "fr";      MessagesFile: "compiler:Languages\French.isl"
-Name: "ua";      MessagesFile: "compiler:Languages\Ukrainian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "{#ReleasePath}\Telegram.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ReleasePath}\Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ReleasePath}\{#ModulesFolder}\TelegramWidgetHelper.exe"; DestDir: "{app}\{#ModulesFolder}"; Flags: ignoreversion
-#if MyBuildTarget != "winarm"
-Source: "{#ReleasePath}\{#ModulesFolder}\d3d\d3dcompiler_47.dll"; DestDir: "{app}\{#ModulesFolder}\d3d"; Flags: ignoreversion
-#endif
+; Telenok: no Updater.exe (autoupdate is off: Telegram's updater would put
+; the official app in Telenok's place).
+Source: "{#ReleasePath}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#ReleasePath}\{#ModulesFolder}\*"; DestDir: "{app}\{#ModulesFolder}"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]

@@ -761,9 +761,14 @@ base::weak_qptr<Ui::RpWidget> Credits::createPinnedToTop(
 				.clickContextOther = clickContextOther,
 				.logo = isCurrency ? u"diamond"_q : QString(),
 				.title = title(),
+				// Telenok (brand review Q-373, iOS de3c1f225c): «Telegram
+				// Stars» over «Stars can't be bought in Telenok», not «Buy
+				// Stars…» on a screen that has nothing to buy.
 				.about = (isCurrency
 					? tr::lng_credits_currency_summary_about
-					: tr::lng_credits_summary_about)(
+					: controller()->session().premiumCanBuy()
+					? tr::lng_credits_summary_about
+					: tr::lng_telenok_stars_unavailable)(
 						TextWithEntities::Simple),
 				.light = true,
 				.use3dStar = !isCurrency,

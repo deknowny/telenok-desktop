@@ -271,6 +271,10 @@ std::pair<Languages, Languages> PrepareLists() {
 	const auto current = Lang::LanguageIdOrDefault(Lang::Id());
 	auto official = Lang::CurrentCloudManager().languageList();
 	auto recent = Local::readRecentLanguages();
+	// Telenok: stored recent languages other than ru and en are not listed.
+	recent.erase(ranges::remove_if(recent, [](const Language &language) {
+		return !Lang::TelenokAllowedLanguage(language.id);
+	}), end(recent));
 	ranges::stable_partition(recent, [&](const Language &language) {
 		return (language.id == current);
 	});

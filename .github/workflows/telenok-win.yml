@@ -242,6 +242,28 @@ jobs:
           cat SHA256SUMS COMMIT
           ls -la
 
+      # Telegram/build/setup.iss with Telenok's names (unsigned). Inno Setup
+      # is taken from the runner image or installed with choco.
+      - name: Installer.
+        id: installer
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) { $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress | Out-Host
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          $out = "$env:TBUILD\$env:REPO_NAME\out\Release"
+          $version = (Select-String -Path "$env:TBUILD\$env:REPO_NAME\Telegram\SourceFiles\core\version.h" -Pattern 'TelenokVersionStr = "([^"]+)"').Matches[0].Groups[1].Value
+          & $iscc "/DMyAppVersion=$version" "/DMyAppVersionFull=$version" "/DReleasePath=$out" "/DMyBuildTarget=win64" "$env:TBUILD\$env:REPO_NAME\Telegram\build\setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC exit $LASTEXITCODE" }
+          $setup = Get-ChildItem $out -Filter 'telenok-setup-x64.*.exe' | Select-Object -First 1
+          Copy-Item $setup.FullName "$env:GITHUB_WORKSPACE\artifact\"
+          Get-FileHash "$env:GITHUB_WORKSPACE\artifact\$($setup.Name)" -Algorithm SHA256 | Format-List | Out-Host
+
       - uses: actions/upload-artifact@v7
         name: Upload artifact.
         with:

@@ -36,8 +36,11 @@ public:
 		std::unique_ptr<Account> account;
 	};
 
-	static constexpr auto kMaxAccounts = 3;
-	static constexpr auto kPremiumMaxAccounts = 6;
+	// Telenok: up to 100 accounts for everyone, as the iOS client
+	// (stock tdesktop: 3, or 6 with Premium). Equal limits mean the
+	// «more accounts with Premium» box is never shown.
+	static constexpr auto kMaxAccounts = 100;
+	static constexpr auto kPremiumMaxAccounts = 100;
 
 	explicit Domain(const QString &dataName);
 	~Domain();
