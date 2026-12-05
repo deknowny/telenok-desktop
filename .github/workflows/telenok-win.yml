@@ -189,7 +189,7 @@ jobs:
       # memory for the compiler (C1060 «out of heap space», C3859 «failed to
       # create virtual memory for PCH», run 46152763217): a larger page file.
       - name: Bigger page file.
-        uses: al-cheb/configure-pagefile-action@v1.4
+        uses: al-cheb/configure-pagefile-action@v1.5
         with:
           minimum-size: 16GB
           maximum-size: 40GB
