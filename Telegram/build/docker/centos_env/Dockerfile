@@ -1007,7 +1007,7 @@ RUN <<EOF
 export RUSTUP_HOME=/opt/rust/rustup
 export CARGO_HOME=/opt/rust/cargo
 wget -O rustup-init.sh https://sh.rustup.rs
-sh rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.96.1
+sh rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain 1.100.1
 rm rustup-init.sh
 EOF
 

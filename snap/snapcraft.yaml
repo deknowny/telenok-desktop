@@ -502,7 +502,7 @@ parts:
       - CARGO_PROFILE_RELEASE_OPT_LEVEL: 3
       - CARGO_PROFILE_RELEASE_LTO: 'off'
       - CARGO_PROFILE_RELEASE_PANIC: unwind
-    rust-channel: 1.96.1
+    rust-channel: 1.100.1
     override-build: |
       cargo init --lib --vcs none --name tdesktop_rust
       printf 'pub use ::tlottie;\npub use ::wallet_engine;\n' > src/lib.rs
