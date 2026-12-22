@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/send_button.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "ui/text/text_entity.h"
 #include "ui/toast/toast.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/input_field.h"
@@ -51,11 +52,15 @@ using Comment = CommentsPage::Comment;
 	return QString();
 }
 
-// The thread as a tree: a comment, then its answers (each in date order),
-// deeper ones indented up to a limit.
+// Every comment in the order it was written, as in Telegram's own discussion:
+// an answer quotes the comment it answers (OD-340, iOS TelenokFlatComments).
 struct Row {
 	Comment comment;
-	int depth = 0;
+	int64_t quotes = 0; // The comment it answers, when it is here.
+	int quoteColor = 0;
+	Ui::Text::String quoteName = { 1 };
+	Ui::Text::String quoteText = { 1 };
+	QRect quote;
 	Ui::Text::String name = { 1 };
 	Ui::Text::String text = { 1 };
 	std::unique_ptr<Ui::EmptyUserpic> letters;
@@ -68,6 +73,7 @@ class CommentsList final : public Ui::RpWidget {
 public:
 	struct Callbacks {
 		Fn<void(const Comment &, QPoint global)> menu;
+		Fn<void(QRect)> show; // A quoted comment.
 	};
 
 	CommentsList(
@@ -82,7 +88,9 @@ private:
 	int resizeGetHeight(int newWidth) override;
 	void paintEvent(QPaintEvent *e) override;
 	void contextMenuEvent(QContextMenuEvent *e) override;
+	void mousePressEvent(QMouseEvent *e) override;
 
+	void paintQuote(Painter &p, const Row &row) const;
 	[[nodiscard]] QString dateText(const Comment &comment) const;
 	[[nodiscard]] int metaWidth(const Comment &comment) const;
 	[[nodiscard]] const Row *rowAt(QPoint point) const;
@@ -114,72 +122,76 @@ const std::vector<Comment> &CommentsList::comments() const {
 void CommentsList::setComments(std::vector<Comment> comments) {
 	_comments = std::move(comments);
 	_rows.clear();
-	auto byParent = std::map<int64_t, std::vector<const Comment*>>();
-	auto ids = base::flat_set<int64_t>();
+	std::stable_sort(_comments.begin(), _comments.end(), [](
+			const Comment &a,
+			const Comment &b) {
+		const auto left = a.date.value_or(0);
+		const auto right = b.date.value_or(0);
+		return (left != right)
+			? (left < right)
+			: (a.messageId < b.messageId);
+	});
+	auto byId = base::flat_map<int64_t, const Comment*>();
 	for (const auto &comment : _comments) {
-		ids.emplace(comment.messageId);
+		byId.emplace(comment.messageId, &comment);
 	}
 	for (const auto &comment : _comments) {
-		const auto parent = (comment.replyTo && ids.contains(*comment.replyTo))
-			? *comment.replyTo
-			: int64_t(0);
-		byParent[parent].push_back(&comment);
-	}
-	for (auto &[parent, list] : byParent) {
-		std::stable_sort(list.begin(), list.end(), [](
-				const Comment *a,
-				const Comment *b) {
-			return a->date.value_or(0) < b->date.value_or(0);
-		});
-	}
-	const auto add = [&](const auto &self, int64_t parent, int depth) -> void {
-		const auto i = byParent.find(parent);
-		if (i == end(byParent)) {
-			return;
+		auto row = Row{ .comment = comment };
+		const auto answered = (comment.replyTo
+			&& *comment.replyTo != comment.messageId)
+			? byId.find(*comment.replyTo)
+			: byId.end();
+		if (answered != byId.end()) {
+			const auto &quoted = *answered->second;
+			const auto quotedAuthor = quoted.author.value_or(
+				CommentAuthor());
+			row.quotes = quoted.messageId;
+			row.quoteColor = quotedAuthor.colorIndex();
+			row.quoteName.setText(
+				st::semiboldTextStyle,
+				quotedAuthor.name);
+			row.quoteText.setText(
+				st::defaultTextStyle,
+				TextUtilities::SingleLine(quoted.text));
 		}
-		for (const auto comment : i->second) {
-			auto row = Row{ .comment = *comment, .depth = depth };
-			const auto author = comment->author.value_or(CommentAuthor());
-			const auto name = author.name;
-			row.name.setText(st::semiboldTextStyle, name);
-			row.text.setText(st::messageTextStyle, comment->text);
-			row.text.updateSkipBlock(
-				metaWidth(*comment) + st::telenokCardDateSkip,
-				st::telenokThreadDateFont->height);
-			row.letters = std::make_unique<Ui::EmptyUserpic>(
-				Ui::EmptyUserpic::UserpicColor(
-					uint8(author.colorIndex() % 7)),
-				name);
-			if (!author.avatarUrl.isEmpty()) {
-				const auto id = comment->messageId;
-				const auto server = ServerUrl();
-				const auto url = QUrl(author.avatarUrl);
-				if (server || !url.scheme().isEmpty()) {
-					auto request = QNetworkRequest(url.scheme().isEmpty()
-						? server->resolved(url)
-						: url);
-					request.setTransferTimeout(kImageTimeoutMs);
-					const auto reply = _network->get(request);
-					QObject::connect(reply, &QNetworkReply::finished, this, [=] {
-						reply->deleteLater();
-						auto image = QImage();
-						if (!image.loadFromData(reply->readAll())) {
-							return;
+		const auto author = comment.author.value_or(CommentAuthor());
+		const auto name = author.name;
+		row.name.setText(st::semiboldTextStyle, name);
+		row.text.setText(st::messageTextStyle, comment.text);
+		row.text.updateSkipBlock(
+			metaWidth(comment) + st::telenokCardDateSkip,
+			st::telenokThreadDateFont->height);
+		row.letters = std::make_unique<Ui::EmptyUserpic>(
+			Ui::EmptyUserpic::UserpicColor(
+				uint8(author.colorIndex() % 7)),
+			name);
+		if (!author.avatarUrl.isEmpty()) {
+			const auto id = comment.messageId;
+			const auto server = ServerUrl();
+			const auto url = QUrl(author.avatarUrl);
+			if (server || !url.scheme().isEmpty()) {
+				auto request = QNetworkRequest(url.scheme().isEmpty()
+					? server->resolved(url)
+					: url);
+				request.setTransferTimeout(kImageTimeoutMs);
+				const auto reply = _network->get(request);
+				QObject::connect(reply, &QNetworkReply::finished, this, [=] {
+					reply->deleteLater();
+					auto image = QImage();
+					if (!image.loadFromData(reply->readAll())) {
+						return;
+					}
+					for (auto &row : _rows) {
+						if (row.comment.messageId == id) {
+							row.photo = image;
 						}
-						for (auto &row : _rows) {
-							if (row.comment.messageId == id) {
-								row.photo = image;
-							}
-						}
-						update();
-					});
-				}
+					}
+					update();
+				});
 			}
-			_rows.push_back(std::move(row));
-			self(self, comment->messageId, depth + 1);
 		}
-	};
-	add(add, 0, 0);
+		_rows.push_back(std::move(row));
+	}
 	resizeToWidth(width());
 	update();
 }
@@ -215,18 +227,36 @@ int CommentsList::resizeGetHeight(int newWidth) {
 	const auto side = outer + st::telenokCardInset;
 	auto y = st::telenokThreadSkip * 2;
 	for (auto &row : _rows) {
-		const auto depth = std::min(row.depth, int(st::telenokThreadMaxDepth));
-		const auto left = side + depth * st::telenokThreadIndent;
+		const auto left = side;
 		const auto bubbleLeft = left + st::telenokThreadBubbleLeft;
 		const auto available = std::max(
 			newWidth - bubbleLeft - side - padding.left() - padding.right(),
 			1);
+		const auto quoteInset = st::telenokThreadQuotePadding.left()
+			+ st::telenokThreadQuotePadding.right();
+		const auto quoteWidth = row.quotes
+			? (std::max(row.quoteName.maxWidth(), row.quoteText.maxWidth())
+				+ quoteInset)
+			: 0;
+		const auto quoteHeight = row.quotes
+			? (st::telenokThreadQuotePadding.top()
+				+ st::semiboldFont->height
+				+ st::normalFont->height
+				+ st::telenokThreadQuotePadding.bottom())
+			: 0;
+		const auto quoteSkip = row.quotes ? st::telenokThreadQuoteSkip : 0;
 		const auto textWidth = std::min(
-			std::max(row.text.maxWidth(), row.name.maxWidth()),
+			std::max({
+				row.text.maxWidth(),
+				row.name.maxWidth(),
+				quoteWidth,
+			}),
 			available);
 		const auto textHeight = row.text.countHeight(textWidth);
 		const auto height = padding.top()
 			+ st::semiboldFont->height
+			+ quoteHeight
+			+ 2 * quoteSkip
 			+ textHeight
 			+ padding.bottom();
 		row.bubble = QRect(
@@ -234,6 +264,16 @@ int CommentsList::resizeGetHeight(int newWidth) {
 			y,
 			textWidth + padding.left() + padding.right(),
 			height);
+		row.quote = row.quotes
+			? QRect(
+				bubbleLeft + padding.left(),
+				(y
+					+ padding.top()
+					+ st::semiboldFont->height
+					+ quoteSkip),
+				textWidth,
+				quoteHeight)
+			: QRect();
 		row.avatar = QRect(
 			left,
 			y + height - st::telenokThreadAvatar,
@@ -291,9 +331,15 @@ void CommentsList::paintEvent(QPaintEvent *e) {
 			? st::msgOutServiceFg
 			: NameColor(author.colorIndex()));
 		row.name.drawElided(p, inner.x(), inner.y(), inner.width());
+		if (row.quotes) {
+			paintQuote(p, row);
+		}
+		const auto textTop = row.quotes
+			? (row.quote.y() + row.quote.height() + st::telenokThreadQuoteSkip)
+			: (inner.y() + st::semiboldFont->height);
 		p.setPen(comment.own ? st::historyTextOutFg : st::historyTextInFg);
 		row.text.draw(p, {
-			.position = QPoint(inner.x(), inner.y() + st::semiboldFont->height),
+			.position = QPoint(inner.x(), textTop),
 			.outerWidth = width(),
 			.availableWidth = inner.width(),
 			.palette = comment.own ? &st::outTextPalette : &st::inTextPalette,
@@ -311,6 +357,60 @@ void CommentsList::paintEvent(QPaintEvent *e) {
 			inner.x() + inner.width() - dateFont->width(meta),
 			inner.y() + inner.height() - dateFont->descent,
 			meta);
+	}
+}
+
+// As the chat's reply: a bar and a tint of the author's colour, the name and
+// a line of the text.
+void CommentsList::paintQuote(Painter &p, const Row &row) const {
+	const auto own = row.comment.own;
+	const auto &quote = row.quote;
+	const auto &padding = st::telenokThreadQuotePadding;
+	const auto color = own
+		? st::msgOutReplyBarColor->c
+		: NameColor(row.quoteColor)->c;
+	const auto radius = st::telenokThreadQuoteRadius;
+	auto path = QPainterPath();
+	path.addRoundedRect(QRectF(quote), radius, radius);
+	p.save();
+	p.setClipPath(path, Qt::IntersectClip);
+	auto tint = color;
+	tint.setAlphaF(0.1);
+	p.fillRect(quote, tint);
+	p.fillRect(
+		quote.x(),
+		quote.y(),
+		st::telenokThreadQuoteBar,
+		quote.height(),
+		color);
+	p.restore();
+	const auto left = quote.x() + padding.left();
+	const auto width = quote.width() - padding.left() - padding.right();
+	p.setPen(own ? st::msgOutServiceFg : NameColor(row.quoteColor));
+	row.quoteName.drawElided(p, left, quote.y() + padding.top(), width);
+	p.setPen(own ? st::historyTextOutFg : st::historyTextInFg);
+	row.quoteText.drawElided(
+		p,
+		left,
+		quote.y() + padding.top() + st::semiboldFont->height,
+		width);
+}
+
+void CommentsList::mousePressEvent(QMouseEvent *e) {
+	const auto row = rowAt(e->pos());
+	if (e->button() != Qt::LeftButton
+		|| !row
+		|| !row->quotes
+		|| !row->quote.contains(e->pos())) {
+		return;
+	}
+	for (const auto &other : _rows) {
+		if (other.comment.messageId == row->quotes) {
+			if (_callbacks.show) {
+				_callbacks.show(other.bubble);
+			}
+			return;
+		}
 	}
 }
 
@@ -398,6 +498,10 @@ ThreadScreen::ThreadScreen(
 		CommentsList::Callbacks{
 			.menu = [=](const Comment &comment, QPoint global) {
 				showMenu(comment, global);
+			},
+			.show = [=](QRect bubble) {
+				const auto top = _list->y() + bubble.y();
+				_scroll->scrollToY(top, top + bubble.height());
 			},
 		}));
 	if (_descriptor.page) {

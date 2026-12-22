@@ -224,8 +224,10 @@ telenokFeedRefresh: IconButton(defaultIconButton) {
 telenokHeaderFont: font(13px semibold);
 
 // Telenok's own thread (app_thread): the post, the tree, the field.
-telenokThreadIndent: 20px;
-telenokThreadMaxDepth: 4;
+telenokThreadQuotePadding: margins(10px, 3px, 8px, 3px);
+telenokThreadQuoteRadius: 5px;
+telenokThreadQuoteBar: 3px;
+telenokThreadQuoteSkip: 3px;
 telenokThreadAvatar: 30px;
 telenokThreadBubbleLeft: 40px;
 telenokThreadBubblePadding: margins(10px, 6px, 10px, 6px);
