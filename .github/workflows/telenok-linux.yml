@@ -159,6 +159,7 @@ jobs:
           -v $PWD:/usr/src/tdesktop \
           -v $CCACHE_DIR:/var/cache/ccache \
           -e CONFIG=Release \
+          -e KEEP_GOING=1 \
           -e CCACHE_SLOPPINESS=pch_defines,time_macros \
           -e CCACHE_MAXSIZE=2G \
           -e TELENOK_API_ID -e TELENOK_API_HASH \
