@@ -1975,7 +1975,7 @@ win_mac:
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
 win:
-    powershell -Command "(Get-Content Cargo.toml) -replace '^(serde = . version = .=1\\.0\\.)229', '${1}230' | Set-Content Cargo.toml"
+    %THIRDPARTY_DIR%\\msys64\\usr\\bin\\sed -i "s/=1.0.229/=1.0.230/" Cargo.toml
 mac:
     sed -i '' 's/^serde = { version = "=1.0.229/serde = { version = "=1.0.230/' Cargo.toml
 """)
