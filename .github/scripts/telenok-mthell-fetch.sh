@@ -10,6 +10,8 @@
 set -euo pipefail
 name="$1"
 dir="$2"
+# Git Bash's tar does not take D:\...
+if command -v cygpath >/dev/null; then dir="$(cygpath -u "$dir")"; fi
 pin=.github/telenok-mthell.json
 if [ ! -f "$pin" ]; then
     echo "TELENOK_PUBLIC=1" >> "$GITHUB_ENV"
