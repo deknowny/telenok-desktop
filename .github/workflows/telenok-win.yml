@@ -213,14 +213,6 @@ jobs:
           cd "$TBUILD/$REPO_NAME"
           git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$(pwd -W)/.github/patches/tgcalls-public-port.patch"
 
-      - name: mthell's engine.
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TELENOK_MTHELL_KEY: ${{ secrets.TELENOK_MTHELL_KEY }}
-        run: |
-          "$TBUILD/$REPO_NAME/.github/scripts/telenok-mthell-fetch.sh" windows "$GITHUB_WORKSPACE/mthell"
-
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}

@@ -136,12 +136,6 @@ jobs:
       - name: Patch tgcalls.
         run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
 
-      - name: mthell's engine.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TELENOK_MTHELL_KEY: ${{ secrets.TELENOK_MTHELL_KEY }}
-        run: .github/scripts/telenok-mthell-fetch.sh linux "$PWD/out-mthell"
-
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
