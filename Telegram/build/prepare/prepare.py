@@ -1961,6 +1961,7 @@ version: 3
     git checkout """ + tlottieRevision + """
 """)
 
+# serde 1.0.229 is yanked from crates.io, cargo no longer resolves it.
 stage('wallet-engine', """
 version: 3
 depends:patches/wallet-engine.patch
@@ -1973,6 +1974,10 @@ win_mac:
     cd wallet-engine
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
+win:
+    powershell -Command "(Get-Content Cargo.toml) -replace '^(serde = . version = .=1\\.0\\.)229', '${1}230' | Set-Content Cargo.toml"
+mac:
+    sed -i '' 's/^serde = { version = "=1.0.229/serde = { version = "=1.0.230/' Cargo.toml
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
@@ -1991,7 +1996,7 @@ win_mac:
 # flushes a cache whose generated source the CI prune had already deleted.
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
 stage('tdesktop_rust', """
-version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
+version: 4.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"
