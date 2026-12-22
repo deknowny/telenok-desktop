@@ -177,8 +177,8 @@ struct ChannelPost {
 
 // The owner's «привет!!» and Telenok's welcome post (telenokDebugStandPeople).
 [[nodiscard]] QJsonArray People() {
-	const auto welcome = u"Что такое Телёнок\nЛента постов из каналов: "
-		"ваших и новых для вас. Листайте, реагируйте, обсуждайте."_q;
+	const auto welcome = u"Что такое Телёнок\nПосты всех ваших каналов "
+		"в одной ленте, новые сверху. Листайте, реагируйте, обсуждайте."_q;
 	return QJsonArray{
 		QJsonObject{
 			{ u"id"_q, u"1"_q },
