@@ -382,7 +382,6 @@ void GuestScreen::showPopover(QRect global, QString text) {
 void GuestScreen::updateGeometries() {
 	const auto wide = (width() >= st::telenokGuestColumnMin);
 	const auto left = wide ? st::telenokGuestColumnWidth : width();
-	const auto top = st::telenokGuestTopHeight;
 	_menu->moveToLeft(0, 0);
 
 	const auto &margin = st::telenokGuestCardMargin;

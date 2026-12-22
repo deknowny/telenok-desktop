@@ -100,7 +100,8 @@ void SetupFeedButton(
 		if (state->shown) {
 			return;
 		}
-		const auto seen = session->local().readPref<quint64>(kSeenPref, 0);
+		const auto seen = session->local().readPref<QByteArray>(
+			kSeenPref).toULongLong();
 		const auto fresh = quint64(NewestPostDate(session)) > seen;
 		if (state->fresh != fresh) {
 			state->fresh = fresh;
@@ -108,9 +109,9 @@ void SetupFeedButton(
 		}
 	};
 	const auto markSeen = [=] {
-		session->local().writePref<quint64>(
+		session->local().writePref<QByteArray>(
 			kSeenPref,
-			quint64(NewestPostDate(session)));
+			QByteArray::number(quint64(NewestPostDate(session))));
 	};
 	state->timer.setCallback(check);
 	state->timer.callOnce(kCheckDelay);
