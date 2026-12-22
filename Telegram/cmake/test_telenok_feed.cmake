@@ -3,7 +3,8 @@
 # For license and copyright information please follow this link:
 # https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
-# The feed protocol (telenok/feed/, without the session parts) and its checks,
+# The feed protocol (telenok/feed/, without the session parts), the rules of
+# the calls relay (telenok/calls/) and their checks,
 # built apart from the app: cmake --build out --target test_telenok_feed.
 
 add_executable(test_telenok_feed)
@@ -12,6 +13,8 @@ init_non_host_target(test_telenok_feed "(tests)")
 target_precompile_headers(test_telenok_feed PRIVATE ${src_loc}/tests/test_telenok_feed_pch.h)
 nice_target_sources(test_telenok_feed ${src_loc}
 PRIVATE
+    telenok/calls/telenok_call_relay_rules.cpp
+    telenok/calls/telenok_call_relay_rules.h
     telenok/feed/telenok_feed_api.cpp
     telenok/feed/telenok_feed_api.h
     telenok/feed/telenok_feed_config.cpp

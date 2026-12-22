@@ -1,0 +1,145 @@
+diff --git a/tgcalls/Instance.h b/tgcalls/Instance.h
+index 1ade11d..6aac057 100644
+--- a/tgcalls/Instance.h
++++ b/tgcalls/Instance.h
+@@ -52,6 +52,9 @@ struct RtcServer {
+ 	std::string password;
+ 	bool isTurn = false;
+     bool isTcp = false;
++    // Telenok (calls relay, stage B): for a reflector reached through a local stand-in
++    // (host:port = 127.0.0.1:<local port>), the reflector's own port, which candidates carry. 0: none.
++    uint16_t publicPort = 0;
+ };
+ 
+ enum class EndpointType {
+diff --git a/tgcalls/v2/ReflectorPort.cpp b/tgcalls/v2/ReflectorPort.cpp
+index 90c921a..512dc07 100644
+--- a/tgcalls/v2/ReflectorPort.cpp
++++ b/tgcalls/v2/ReflectorPort.cpp
+@@ -314,6 +314,10 @@ void ReflectorPort::PrepareAddress() {
+     }
+ }
+ 
++int ReflectorPort::CandidatePort() const {
++    return public_port_ != 0 ? public_port_ : server_address_.address.port();
++}
++
+ void ReflectorPort::SendReflectorHello() {
+     if (!(state_ == STATE_CONNECTED || state_ == STATE_READY)) {
+         return;
+@@ -494,7 +498,7 @@ void ReflectorPort::OnSocketConnect(rtc::AsyncPacketSocket* socket) {
+         << ": REFLECTOR " << server_address_.address.ToString() << " is now ready";
+         
+         const auto ipFormat = "reflector-" + std::to_string((uint32_t)serverId_) + "-" + std::to_string(randomTag_) + ".reflector";
+-        rtc::SocketAddress candidateAddress(ipFormat, server_address_.address.port());
++        rtc::SocketAddress candidateAddress(ipFormat, CandidatePort());
+         if (standaloneReflectorMode_) {
+             candidateAddress.SetResolvedIP(server_address_.address.ipaddr());
+         }
+@@ -537,7 +541,7 @@ cricket::Connection* ReflectorPort::CreateConnection(const cricket::Candidate& r
+     if (!absl::StartsWith(remoteHostname, ipFormat) || !absl::EndsWith(remoteHostname, ".reflector")) {
+         return nullptr;
+     }
+-    if (remote_candidate.address().port() != server_address_.address.port()) {
++    if (remote_candidate.address().port() != CandidatePort()) {
+         return nullptr;
+     }
+ 
+@@ -735,7 +739,7 @@ bool ReflectorPort::HandleIncomingPacket(rtc::AsyncPacketSocket* socket, rtc::Re
+         << ": REFLECTOR " << server_address_.address.ToString() << " is now ready";
+         
+         const auto ipFormat = "reflector-" + std::to_string((uint32_t)serverId_) + "-" + std::to_string(randomTag_) + ".reflector";
+-        rtc::SocketAddress candidateAddress(ipFormat, server_address_.address.port());
++        rtc::SocketAddress candidateAddress(ipFormat, CandidatePort());
+         if (standaloneReflectorMode_) {
+             candidateAddress.SetResolvedIP(server_address_.address.ipaddr());
+         }
+@@ -779,7 +783,7 @@ bool ReflectorPort::HandleIncomingPacket(rtc::AsyncPacketSocket* socket, rtc::Re
+                 << ": Received data packet with invalid size tag";
+             } else {
+                 const auto ipFormat = "reflector-" + std::to_string((uint32_t)serverId_) + "-" + std::to_string(senderTag) + ".reflector";
+-                rtc::SocketAddress candidateAddress(ipFormat, server_address_.address.port());
++                rtc::SocketAddress candidateAddress(ipFormat, CandidatePort());
+                 candidateAddress.SetResolvedIP(server_address_.address.ipaddr());
+                 
+                 int64_t packet_timestamp = -1;
+diff --git a/tgcalls/v2/ReflectorPort.h b/tgcalls/v2/ReflectorPort.h
+index 281f964..e2c4393 100644
+--- a/tgcalls/v2/ReflectorPort.h
++++ b/tgcalls/v2/ReflectorPort.h
+@@ -99,6 +99,11 @@ public:
+     ~ReflectorPort() override;
+     
+     const cricket::ProtocolAddress& server_address() const { return server_address_; }
++
++    // Telenok (calls relay, stage B): the reflector's own port when `server_address_` is a local
++    // stand-in for it (127.0.0.1:<local port> of the relay endpoint). Candidates carry this port, as
++    // the peer's do: both sides name the reflector by id and its port, never by our stand-in. 0: none.
++    void SetPublicPort(uint16_t port) { public_port_ = port; }
+     // Returns an empty address if the local address has not been assigned.
+     rtc::SocketAddress GetLocalAddress() const;
+     
+@@ -215,6 +220,9 @@ private:
+     std::string ReconstructedServerUrl(bool use_hostname);
+     
+     void SendReflectorHello();
++
++    // The port candidates carry: `public_port_`, else the server's.
++    int CandidatePort() const;
+     
+     rtc::CopyOnWriteBuffer peer_tag_;
+     uint32_t randomTag_ = 0;
+@@ -241,6 +249,7 @@ private:
+     bool standaloneReflectorMode_ = false;
+     uint32_t standaloneReflectorRoleId_ = 0;
+     bool resolve_remote_candidate_ip_ = false;
++    uint16_t public_port_ = 0;
+     
+     // Optional TurnCustomizer that can modify outgoing messages. Once set, this
+     // must outlive the ReflectorPort's lifetime.
+diff --git a/tgcalls/v2/ReflectorRelayPortFactory.cpp b/tgcalls/v2/ReflectorRelayPortFactory.cpp
+index 7c3224c..7261001 100644
+--- a/tgcalls/v2/ReflectorRelayPortFactory.cpp
++++ b/tgcalls/v2/ReflectorRelayPortFactory.cpp
+@@ -20,10 +20,12 @@ ReflectorRelayPortFactory::~ReflectorRelayPortFactory() {
+ std::unique_ptr<cricket::Port> ReflectorRelayPortFactory::Create(const cricket::CreateRelayPortArgs& args, rtc::AsyncPacketSocket* udp_socket) {
+     if (args.config->credentials.username == "reflector") {
+         uint8_t id = 0;
++        uint16_t publicPort = 0;
+         for (const auto &server : _servers) {
+             rtc::SocketAddress serverAddress(server.host, server.port);
+             if (args.server_address->address == serverAddress) {
+                 id = server.id;
++                publicPort = server.publicPort;
+                 break;
+             }
+         }
+@@ -36,6 +38,7 @@ std::unique_ptr<cricket::Port> ReflectorRelayPortFactory::Create(const cricket::
+         if (!port) {
+             return nullptr;
+         }
++        port->SetPublicPort(publicPort);
+         return port;
+     } else {
+         auto port = cricket::TurnPort::Create(args, udp_socket);
+@@ -51,10 +54,12 @@ std::unique_ptr<cricket::Port> ReflectorRelayPortFactory::Create(const cricket::
+ std::unique_ptr<cricket::Port> ReflectorRelayPortFactory::Create(const cricket::CreateRelayPortArgs& args, int min_port, int max_port) {
+     if (args.config->credentials.username == "reflector") {
+         uint8_t id = 0;
++        uint16_t publicPort = 0;
+         for (const auto &server : _servers) {
+             rtc::SocketAddress serverAddress(server.host, server.port);
+             if (args.server_address->address == serverAddress) {
+                 id = server.id;
++                publicPort = server.publicPort;
+                 break;
+             }
+         }
+@@ -67,6 +72,7 @@ std::unique_ptr<cricket::Port> ReflectorRelayPortFactory::Create(const cricket::
+         if (!port) {
+             return nullptr;
+         }
++        port->SetPublicPort(publicPort);
+         return port;
+     } else {
+         auto port = cricket::TurnPort::Create(args, min_port, max_port);

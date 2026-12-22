@@ -206,6 +206,13 @@ jobs:
           if errorlevel 1 exit /b 1
           powershell -NoProfile -Command "Get-PSDrive C,D | ForEach-Object { '{0}: free {1:N1} GB' -f $_.Name, ($_.Free / 1GB) }"
 
+      # Calls through the relay: a reflector's local stand-in names its own port.
+      - name: Patch tgcalls.
+        shell: bash
+        run: |
+          cd "$TBUILD/$REPO_NAME"
+          git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$(pwd -W)/.github/patches/tgcalls-public-port.patch"
+
       - name: mthell's engine.
         shell: bash
         env:

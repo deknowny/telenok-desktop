@@ -92,6 +92,11 @@ void WebSocketClient::sendUpgradeRequest() {
 	if (!_subprotocol.isEmpty()) {
 		request += u"Sec-WebSocket-Protocol: "_q + _subprotocol + u"\r\n"_q;
 	}
+	if (!_authorization.isEmpty()) {
+		request += u"Authorization: "_q
+			+ QString::fromLatin1(_authorization)
+			+ u"\r\n"_q;
+	}
 	request += u"\r\n"_q;
 	_socket.write(request.toLatin1());
 }
@@ -106,6 +111,7 @@ bool WebSocketClient::readUpgradeResponse() {
 	const auto status = lines.isEmpty()
 		? QByteArray()
 		: lines.front().trimmed();
+	_httpStatus = status.split(' ').value(1).toInt();
 	if (!status.contains(" 101")) {
 		return false;
 	}
@@ -286,6 +292,18 @@ void WebSocketClient::sendBinary(const QByteArray &message) {
 		return;
 	}
 	writeFrame(message, kOpcodeBinary);
+}
+
+void WebSocketClient::setAuthorization(const QByteArray &value) {
+	_authorization = value;
+}
+
+int WebSocketClient::httpStatus() const {
+	return _httpStatus;
+}
+
+qint64 WebSocketClient::bytesToWrite() const {
+	return _socket.bytesToWrite() + _socket.encryptedBytesToWrite();
 }
 
 void WebSocketClient::close() {

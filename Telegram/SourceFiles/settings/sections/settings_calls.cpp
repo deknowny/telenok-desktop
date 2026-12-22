@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
+#include "telenok/calls/telenok_call_relay.h"
 #include "tgcalls/VideoCaptureInterface.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -424,6 +425,59 @@ void BuildOtherSection(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
+// Telenok: the calls relay, as on iOS and Android.
+void BuildRelaySection(SectionBuilder &builder) {
+	using Telenok::Calls::RelayMode;
+	static constexpr auto kModes = std::array{
+		RelayMode::Auto,
+		RelayMode::Always,
+		RelayMode::Never,
+	};
+	const auto controller = builder.controller();
+	const auto text = [](RelayMode mode) {
+		return (mode == RelayMode::Always)
+			? tr::lng_telenok_calls_relay_always(tr::now)
+			: (mode == RelayMode::Never)
+			? tr::lng_telenok_calls_relay_never(tr::now)
+			: tr::lng_telenok_calls_relay_auto(tr::now);
+	};
+	const auto label = std::make_shared<rpl::variable<QString>>(
+		text(Telenok::Calls::CurrentRelayMode()));
+
+	builder.addDivider();
+	builder.addSkip();
+	builder.addButton({
+		.id = u"calls/relay"_q,
+		.title = tr::lng_telenok_calls_relay(),
+		.st = &st::settingsButtonNoIcon,
+		.label = label->value(),
+		.onClick = [=] {
+			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+				auto options = std::vector<QString>();
+				for (const auto mode : kModes) {
+					options.push_back(text(mode));
+				}
+				const auto current = ranges::find(
+					kModes,
+					Telenok::Calls::CurrentRelayMode());
+				SingleChoiceBox(box, {
+					.title = tr::lng_telenok_calls_relay(),
+					.options = options,
+					.initialSelection = int(current - begin(kModes)),
+					.callback = [=](int index) {
+						Telenok::Calls::SetRelayMode(kModes[index]);
+						*label = text(kModes[index]);
+					},
+				});
+			}));
+		},
+		.keywords = { u"relay"_q, u"calls"_q, u"proxy"_q },
+		.highlight = { .rippleShape = true },
+	});
+	builder.addSkip();
+	builder.addDividerText(tr::lng_telenok_calls_relay_about());
+}
+
 void BuildCallsSectionContent(
 		SectionBuilder &builder,
 		rpl::variable<bool> *testingMicrophone = nullptr) {
@@ -432,6 +486,7 @@ void BuildCallsSectionContent(
 	BuildCallDevicesSection(builder);
 	BuildCameraSection(builder);
 	BuildOtherSection(builder);
+	BuildRelaySection(builder);
 }
 
 void ChooseMediaDeviceBox(

@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio_track.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dh_utils.h"
+#include "telenok/calls/telenok_call_relay.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/rate_call_box.h"
 #include "webrtc/webrtc_create_adm.h"
@@ -183,6 +184,17 @@ void AppendServer(
 			pushTurn(hostv6);
 		}
 	});
+}
+
+[[nodiscard]] std::vector<tgcalls::RtcServer> CollectServers(
+		const MTPDphoneCall &call) {
+	const auto &connections = call.vconnections().v;
+	const auto ids = CollectEndpointIds(connections);
+	auto result = std::vector<tgcalls::RtcServer>();
+	for (const auto &connection : connections) {
+		AppendServer(result, connection, ids);
+	}
+	return result;
 }
 
 constexpr auto kFingerprintDataSize = 256;
@@ -362,6 +374,10 @@ void Call::startOutgoing() {
 	Expects(_gaHash.size() == kSha256Size);
 	Expects(!conferenceInvite());
 
+	if (!_relayGrantReady) { // Telenok.
+		requireRelayGrant([=] { startOutgoing(); });
+		return;
+	}
 	const auto flags = _videoCapture
 		? MTPphone_RequestCall::Flag::f_video
 		: MTPphone_RequestCall::Flag(0);
@@ -415,6 +431,9 @@ void Call::startIncoming() {
 	Expects(_type == Type::Incoming);
 	Expects(_state.current() == State::Starting);
 	Expects(!conferenceInvite());
+
+	// Telenok: the token is ready by the time the call is answered.
+	Telenok::Calls::WarmRelayGrant(&_user->session());
 
 	_api.request(MTPphone_ReceivedCall(
 		MTP_inputPhoneCall(MTP_long(_id), MTP_long(_accessHash))
@@ -501,6 +520,14 @@ void Call::actuallyAnswer() {
 	} else {
 		_answerAfterDhConfigReceived = false;
 	}
+	if (!_relayGrantReady) { // Telenok.
+		requireRelayGrant([=] { acceptIncoming(); });
+	} else {
+		acceptIncoming();
+	}
+}
+
+void Call::acceptIncoming() {
 	_api.request(MTPphone_AcceptCall(
 		MTP_inputPhoneCall(MTP_long(_id), MTP_long(_accessHash)),
 		MTP_bytes(_gb),
@@ -740,6 +767,7 @@ void Call::redial() {
 	}
 	Assert(_instance == nullptr);
 	_type = Type::Outgoing;
+	_relayGrantReady = false;
 	setState(State::Requesting);
 	_answerAfterDhConfigReceived = false;
 	startWaitingTrack();
@@ -872,8 +900,9 @@ bool Call::handleUpdate(const MTPPhoneCall &call) {
 		}
 		if (_type == Type::Incoming
 			&& _state.current() == State::ExchangingKeys
+			&& !_relayPreparing
 			&& !_instance) {
-			startConfirmedCall(data);
+			startConfirmedCall(call);
 		}
 	} return true;
 
@@ -1002,7 +1031,8 @@ void Call::updateRemoteMediaState(
 
 bool Call::handleSignalingData(
 		const MTPDupdatePhoneCallSignalingData &data) {
-	if (data.vphone_call_id().v != _id || !_instance) {
+	if (data.vphone_call_id().v != _id
+		|| (!_instance && !_relayPreparing)) {
 		return false;
 	}
 	auto prepared = ranges::views::all(
@@ -1010,6 +1040,10 @@ bool Call::handleSignalingData(
 	) | ranges::views::transform([](char byte) {
 		return static_cast<uint8_t>(byte);
 	}) | ranges::to_vector;
+	if (!_instance) {
+		_relaySignaling.push_back(std::move(prepared));
+		return true;
+	}
 	_instance->receiveSignalingData(std::move(prepared));
 	return true;
 }
@@ -1061,13 +1095,14 @@ void Call::confirmAcceptedCall(const MTPDphoneCallAccepted &call) {
 			return;
 		}
 
-		createAndStartController(call.vphone_call().c_phoneCall());
+		prepareRelay(call.vphone_call());
 	}).fail([=](const MTP::Error &error) {
 		handleRequestError(error.type());
 	}).send();
 }
 
-void Call::startConfirmedCall(const MTPDphoneCall &call) {
+void Call::startConfirmedCall(const MTPPhoneCall &wrapped) {
+	const auto &call = wrapped.c_phoneCall();
 	Expects(_type == Type::Incoming);
 	Expects(!conferenceInvite());
 
@@ -1092,7 +1127,81 @@ void Call::startConfirmedCall(const MTPDphoneCall &call) {
 	MTP::AuthKey::FillData(_authKey, computedAuthKey);
 	_keyFingerprint = ComputeFingerprint(_authKey);
 
-	createAndStartController(call);
+	prepareRelay(wrapped);
+}
+
+void Call::requireRelayGrant(Fn<void()> ready) {
+	const auto session = &_user->session();
+	const auto required = Telenok::Calls::RelayAllowed()
+		&& (Telenok::Calls::CurrentRelayMode()
+			== Telenok::Calls::RelayMode::Always);
+	if (!required) {
+		_relayGrantReady = true;
+		Telenok::Calls::WarmRelayGrant(session);
+		ready();
+		return;
+	}
+	// Without the relay such a call should not ring on the other side.
+	const auto state = _state.current();
+	Telenok::Calls::CheckRelayGrant(session, crl::guard(this, [=](bool has) {
+		if (_state.current() != state) {
+			return;
+		} else if (_finishAfterRequestingCall != FinishType::None) {
+			// Hung up meanwhile, there is no call on the server.
+			setState((_finishAfterRequestingCall == FinishType::Failed)
+				? State::Failed
+				: State::Ended);
+		} else if (has) {
+			_relayGrantReady = true;
+			ready();
+		} else {
+			relayUnavailable();
+		}
+	}));
+}
+
+void Call::relayUnavailable() {
+	const auto text = tr::lng_telenok_calls_relay_unavailable(tr::now);
+	if (const auto window = Core::App().windowFor(
+			::Window::SeparateId(_user))) {
+		window->show(Ui::MakeInformBox(text));
+	} else {
+		Ui::show(Ui::MakeInformBox(text));
+	}
+	if (_state.current() == State::Requesting) {
+		setState(State::Failed); // Nothing was requested yet.
+	} else {
+		finish(FinishType::Failed);
+	}
+}
+
+void Call::prepareRelay(const MTPPhoneCall &call) {
+	Expects(call.type() == mtpc_phoneCall);
+
+	_relayPreparing = true;
+	Telenok::Calls::PrepareRelay(
+		&_user->session(),
+		CollectServers(call.c_phoneCall()),
+		crl::guard(this, [=](Telenok::Calls::RelayPlan plan) {
+			if (_state.current() != State::ExchangingKeys) {
+				_relayPreparing = false;
+				return;
+			} else if (plan.outcome
+				== Telenok::Calls::RelayOutcome::Blocked) {
+				_relayPreparing = false;
+				relayUnavailable();
+				return;
+			}
+			_relay = std::move(plan.tunnel);
+			createAndStartController(call.c_phoneCall());
+			_relayPreparing = false;
+			const auto waiting = base::take(_relaySignaling);
+			if (_instance) {
+				for (const auto &data : waiting) {
+					_instance->receiveSignalingData(data);
+				}
+			}
+		}));
 }
 
 void Call::createAndStartController(const MTPDphoneCall &call) {
@@ -1160,7 +1269,7 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 				= serverConfig.callConnectTimeoutMs / 1000.,
 			.receiveTimeout = serverConfig.callPacketTimeoutMs / 1000.,
 			.dataSaving = tgcalls::DataSaving::Never,
-			.enableP2P = call.is_p2p_allowed(),
+			.enableP2P = call.is_p2p_allowed() && !_relay,
 			.enableAEC = false,
 			.enableNS = true,
 			.enableAGC = true,
@@ -1230,12 +1339,15 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 		QDir().mkpath(callLogFolder);
 	}
 
-	const auto ids = CollectEndpointIds(call.vconnections().v);
-	for (const auto &connection : call.vconnections().v) {
-		AppendEndpoint(descriptor.endpoints, connection);
-	}
-	for (const auto &connection : call.vconnections().v) {
-		AppendServer(descriptor.rtcServers, connection, ids);
+	descriptor.rtcServers = CollectServers(call);
+	if (_relay) { // Telenok.
+		descriptor.rtcServers = Telenok::Calls::RelayedServers(
+			descriptor.rtcServers,
+			*_relay);
+	} else {
+		for (const auto &connection : call.vconnections().v) {
+			AppendEndpoint(descriptor.endpoints, connection);
+		}
 	}
 
 	{
@@ -1713,6 +1825,8 @@ void Call::destroyController() {
 		_instance.reset();
 		DEBUG_LOG(("Call Info: Call controller destroyed."));
 	}
+	_relay = nullptr;
+	_relaySignaling.clear();
 	setSignalBarCount(kSignalBarFinished);
 }
 

@@ -4,6 +4,7 @@ This file is part of Telenok, a fork of Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
+#include "telenok/calls/telenok_call_relay_rules.h"
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
@@ -512,6 +513,50 @@ void CheckPostExtras() {
 	Expect(report && report->url.path() == u"/v1/posts/1/comments/7/report"_q && report->body.contains("install"), "report comment");
 }
 
+void CheckCallRelay() {
+	using namespace Telenok::Calls;
+
+	for (const auto mode : { RelayMode::Auto, RelayMode::Always, RelayMode::Never }) {
+		Expect(RelayModeFromKey(RelayModeKey(mode)) == mode, "mode key");
+	}
+	Expect(RelayModeFromKey(QByteArray()) == RelayMode::Auto, "auto by default");
+	Expect(ChooseRelayOutcome(RelayMode::Auto, true) == RelayOutcome::Relay, "auto, relay");
+	Expect(ChooseRelayOutcome(RelayMode::Auto, false) == RelayOutcome::Direct, "auto, no relay");
+	Expect(ChooseRelayOutcome(RelayMode::Always, false) == RelayOutcome::Blocked, "always, no relay");
+	Expect(ChooseRelayOutcome(RelayMode::Never, true) == RelayOutcome::Direct, "never");
+
+	const auto grant = RelayGrant::Parse(R"({"url":"wss://edge.telenok.me/v1/calls/ws","token":"t1.a.b","exp":1000})");
+	Expect(grant && grant->expiresAt == 1'000'000, "grant");
+	Expect(grant && grant->opens(900'000) && !grant->opens(990'000), "grant time");
+	Expect(!RelayGrant::Parse(R"({"url":"ws://edge.telenok.me/","token":"t"})"), "TLS only");
+	Expect(!RelayGrant::Parse(R"({"url":"wss://edge.telenok.me/","token":"t\r\nX: y"})"), "token goes to a header");
+	Expect(!RelayGrant::Parse("{}"), "no grant");
+
+	const auto server = RelayServer::From("91.108.13.2", 1400);
+	Expect(server && server->ip == 0x5B6C0D02, "IPv4 server");
+	Expect(!RelayServer::From("2001:67c::1", 1400), "no IPv6");
+	Expect(!RelayServer::From("91.108.13", 1400), "a whole address");
+	Expect(!RelayServer::From("91.108.13.2", 0), "a port");
+	if (server) {
+		Expect(RelayOpenFrame(0x0102, *server).toHex() == "010102045b6c0d020578", "open frame");
+	}
+	const auto data = ParseRelayFrame(RelayDataFrame(7, "abc"));
+	Expect(data && data->op == RelayOp::Data && data->channel == 7 && data->body == "abc", "data frame");
+	Expect(!ParseRelayFrame(QByteArray("\x03\x00", 2)), "a short frame");
+	Expect(!ParseRelayFrame(QByteArray("\x09\x00\x01", 3)), "an unknown frame");
+
+	auto channels = RelayChannels();
+	const auto source = RelayChannels::Source{ .index = 1, .ip = 2, .port = 3 };
+	const auto first = channels.get(source);
+	const auto again = channels.get(source);
+	Expect(first && first->second && first->first == 1, "a new channel");
+	Expect(again && !again->second && again->first == 1, "the same channel");
+	Expect(channels.source(1) == source, "back to the source");
+	channels.close(1);
+	const auto next = channels.get(source);
+	Expect(!channels.source(1) && next && next->first == 2, "a number is not used twice");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -522,6 +567,7 @@ void CheckPostExtras() {
 		{ "api.post-extras", CheckPostExtras },
 		{ "api.comments", CheckComments },
 		{ "api.reports", CheckReports },
+		{ "calls.relay", CheckCallRelay },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },

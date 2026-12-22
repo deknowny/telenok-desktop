@@ -18,6 +18,12 @@ struct Entry {
 // Placeholders ({version}, {link}, ...) must match the English ones,
 // otherwise the language parser rejects the value.
 constexpr Entry kEntries[] = {
+	{ "lng_telenok_calls_relay", "Звонки через ретранслятор" },
+	{ "lng_telenok_calls_relay_auto", "Авто" },
+	{ "lng_telenok_calls_relay_always", "Всегда" },
+	{ "lng_telenok_calls_relay_never", "Никогда" },
+	{ "lng_telenok_calls_relay_about", "«Авто»: звонок идёт через ретранслятор Телёнка, а если он недоступен — напрямую. «Всегда»: только через ретранслятор. Звонок зашифрован от устройства до устройства." },
+	{ "lng_telenok_calls_relay_unavailable", "Не удалось подключиться через ретранслятор." },
 	{ "lng_open_from_tray", "Открыть Телёнок" },
 	{ "lng_quit_from_tray", "Закрыть Телёнок" },
 	{ "lng_tray_icon_text", "Телёнок продолжает работать здесь,\nэто можно изменить в Настройках.\nЕсли значок пропадёт из трея,\nего можно вернуть из скрытых значков." },

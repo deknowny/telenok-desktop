@@ -132,6 +132,10 @@ jobs:
           key: telenok-linux-ccache-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: telenok-linux-ccache-
 
+      # Calls through the relay: a reflector's local stand-in names its own port.
+      - name: Patch tgcalls.
+        run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+
       - name: mthell's engine.
         env:
           GH_TOKEN: ${{ github.token }}
@@ -167,6 +171,16 @@ jobs:
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
           echo "APP_BUILD_SECONDS=$(( $(date +%s) - start ))" >> $GITHUB_ENV
           ccache --print-stats | grep -E '^(cache_miss|direct_cache_hit|preprocessed_cache_hit)' || true
+
+      - name: Telenok checks.
+        run: |
+          docker run --rm -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          $IMAGE_TAG \
+          env -u CCACHE_DISABLE bash -c 'cd /usr/src/tdesktop &&
+            cmake --build out --config Release --target test_telenok_feed &&
+            "$(find out -type f -name test_telenok_feed -perm -u+x | head -1)"'
 
       - name: Save Telenok cache.
         if: always() && steps.cache-tdesktop.outcome == 'success'

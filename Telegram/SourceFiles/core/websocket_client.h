@@ -25,9 +25,14 @@ public:
 		int port,
 		const QString &requestTarget,
 		const QString &subprotocol);
+	void setAuthorization(const QByteArray &value); // Telenok: a header.
 	void sendText(const QByteArray &message);
 	void sendBinary(const QByteArray &message);
 	void close();
+
+	// Telenok: of the answer to the upgrade, zero when there was none.
+	[[nodiscard]] int httpStatus() const;
+	[[nodiscard]] qint64 bytesToWrite() const;
 
 	std::function<void()> onConnected;
 	std::function<void(QByteArray)> onText;
@@ -56,10 +61,12 @@ private:
 	QString _host;
 	QString _target;
 	QString _subprotocol;
+	QByteArray _authorization;
 	QByteArray _key;
 	QByteArray _incoming;
 	State _state = State::Idle;
 	int _port = 0;
+	int _httpStatus = 0;
 	bool _failed = false;
 
 };

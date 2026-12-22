@@ -39,6 +39,10 @@ class VideoTrack;
 struct DeviceResolvedId;
 } // namespace Webrtc
 
+namespace Telenok::Calls {
+class RelayTunnel;
+} // namespace Telenok::Calls
+
 namespace Calls {
 
 struct StartConferenceInfo;
@@ -312,15 +316,21 @@ private:
 	void handleControllerBarCountChange(int count);
 	void createAndStartController(const MTPDphoneCall &call);
 
+	// Telenok: the calls relay, chosen before the engine starts.
+	void prepareRelay(const MTPPhoneCall &call);
+	void requireRelayGrant(Fn<void()> ready);
+	void relayUnavailable();
+
 	template <typename T>
 	bool checkCallCommonFields(const T &call);
 	bool checkCallFields(const MTPDphoneCall &call);
 	bool checkCallFields(const MTPDphoneCallAccepted &call);
 
 	void actuallyAnswer();
+	void acceptIncoming(); // Telenok: after the relay's token.
 	void acceptConferenceInvite();
 	void confirmAcceptedCall(const MTPDphoneCallAccepted &call);
-	void startConfirmedCall(const MTPDphoneCall &call);
+	void startConfirmedCall(const MTPPhoneCall &wrapped);
 	void setState(State state);
 	void setSignalBarCount(int count);
 	void destroyController();
@@ -381,6 +391,11 @@ private:
 	CallId _conferenceId = 0;
 	MsgId _conferenceInviteMsgId = 0;
 	std::vector<not_null<PeerData*>> _conferenceParticipants;
+
+	std::unique_ptr<Telenok::Calls::RelayTunnel> _relay; // Telenok.
+	std::vector<std::vector<uint8_t>> _relaySignaling; // Before _instance.
+	bool _relayPreparing = false;
+	bool _relayGrantReady = false;
 
 	std::unique_ptr<tgcalls::Instance> _instance;
 	std::shared_ptr<tgcalls::VideoCaptureInterface> _videoCapture;

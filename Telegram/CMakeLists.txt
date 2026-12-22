@@ -2201,6 +2201,12 @@ PRIVATE
     telenok/feed/telenok_feed_section.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
+    telenok/calls/telenok_call_relay.cpp
+    telenok/calls/telenok_call_relay.h
+    telenok/calls/telenok_call_relay_rules.cpp
+    telenok/calls/telenok_call_relay_rules.h
+    telenok/calls/telenok_call_relay_tunnel.cpp
+    telenok/calls/telenok_call_relay_tunnel.h
     telenok/net/telenok_local_router.cpp
     telenok/net/telenok_local_router.h
     telenok/telenok_brand_strings.cpp
