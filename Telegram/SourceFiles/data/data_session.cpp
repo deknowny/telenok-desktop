@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_session.h"
 
+#include "telenok/telenok_bubble_tails.h"
+
 #include "api/api_bot.h"
 #include "api/api_premium.h"
 #include "api/api_text_entities.h"
@@ -393,6 +395,22 @@ Session::Session(not_null<Main::Session*> session)
 				} else {
 					notifyViewLayoutChange(view);
 				}
+			}
+		}
+	}, _lifetime);
+
+	// A tail changes the corners cached in a message's media, too.
+	Telenok::BubbleTailsChanges(
+	) | rpl::on_next([=] {
+		auto affected = std::vector<base::weak_ptr<ViewElement>>();
+		for (const auto &[item, views] : _views) {
+			for (const auto &view : views) {
+				affected.push_back(base::make_weak(view.get()));
+			}
+		}
+		for (const auto &weak : affected) {
+			if (const auto view = weak.get()) {
+				requestViewResize(view);
 			}
 		}
 	}, _lifetime);

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/themes/window_theme_preview.h"
 
+#include "telenok/telenok_bubble_tails.h"
+
 #include "dialogs/dialogs_three_state_icon.h"
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
@@ -873,13 +875,14 @@ void Generator::paintBubble(const Bubble &bubble) {
 		Corner::Large,
 		Corner::Large,
 	};
+	const auto tail = bubble.tail && Telenok::BubbleTails();
 	if (bubble.outbg) {
 		if (bubble.attachToTop) {
 			rounding.topRight = Corner::Small;
 		}
 		if (bubble.attachToBottom) {
 			rounding.bottomRight = Corner::Small;
-		} else if (bubble.tail) {
+		} else if (tail) {
 			rounding.bottomRight = Corner::Tail;
 		}
 	} else {
@@ -888,7 +891,7 @@ void Generator::paintBubble(const Bubble &bubble) {
 		}
 		if (bubble.attachToBottom) {
 			rounding.bottomLeft = Corner::Small;
-		} else if (bubble.tail) {
+		} else if (tail) {
 			rounding.bottomLeft = Corner::Tail;
 		}
 	}

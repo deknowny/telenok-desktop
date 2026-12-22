@@ -45,12 +45,14 @@ public:
 
 private:
 	void resizeEvent(QResizeEvent *e) override;
+	void keyPressEvent(QKeyEvent *e) override;
 
 	void setupTopBar();
 	void updateControlsGeometry();
 
 	object_ptr<FeedHeader> _topBar;
 	object_ptr<Ui::IconButton> _back = { nullptr };
+	object_ptr<Ui::IconButton> _refresh = { nullptr };
 	object_ptr<Ui::PlainShadow> _shadow;
 	const std::unique_ptr<FeedData> _data;
 	object_ptr<FeedList> _list;

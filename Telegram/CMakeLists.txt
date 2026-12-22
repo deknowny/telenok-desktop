@@ -2211,6 +2211,8 @@ PRIVATE
     telenok/net/telenok_local_router.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
+    telenok/telenok_bubble_tails.cpp
+    telenok/telenok_bubble_tails.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
     test/test_activation.cpp

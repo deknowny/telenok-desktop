@@ -209,6 +209,18 @@ telenokCardEyeIcon: icon {{ "history_views", msgInDateFg }};
 
 // The header: «Новое / Подписки / Мои» as iOS's capsule, the compose button.
 telenokHeaderHeight: 54px;
+telenokFeedRefresh: IconButton(defaultIconButton) {
+	width: 52px;
+	height: 54px;
+	icon: icon {{ "menu/restore", menuIconFg }};
+	iconOver: icon {{ "menu/restore", menuIconFgOver }};
+	iconPosition: point(14px, 15px);
+	rippleAreaPosition: point(5px, 6px);
+	rippleAreaSize: 42px;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: windowBgOver;
+	}
+}
 telenokHeaderFont: font(13px semibold);
 
 // Telenok's own thread (app_thread): the post, the tree, the field.

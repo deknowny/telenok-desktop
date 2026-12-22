@@ -39,11 +39,14 @@ public:
 	[[nodiscard]] rpl::producer<FeedState> state() const;
 	void ensureStarted();
 	void loadMore();
+	// Reads the channels again; the shown posts stay until it is done.
+	void refresh();
 
 private:
 	void push();
 
 	bool _started = false;
+	bool _refreshing = false;
 
 	const not_null<Main::Session*> _session;
 	MTP::Sender _api;
@@ -63,6 +66,7 @@ public:
 	[[nodiscard]] rpl::producer<FeedState> state() const;
 	[[nodiscard]] const FeedState &current() const;
 	void loadMore();
+	void refresh();
 	// «Не показывать такое»: out of the feed for good, on this device.
 	void hide(const Post &post);
 

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
 
+#include "telenok/telenok_bubble_tails.h"
+
 #include "base/platform/base_platform_info.h"
 #include "base/timer_rpl.h"
 #include "boxes/peers/edit_peer_color_box.h"
@@ -780,6 +782,17 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 			.title = tr::lng_settings_auto_night_mode(tr::now),
 			.keywords = { u"night"_q, u"dark"_q, u"auto"_q, u"system"_q },
 			.icon = { &st::menuIconNightMode },
+		};
+	});
+
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"chat/bubble-tails"_q,
+			.title = tr::lng_telenok_bubble_tails(tr::now),
+			.keywords = { u"bubble"_q, u"tail"_q, u"message"_q },
+			.checkIcon = Telenok::BubbleTails()
+				? SearchEntryCheckIcon::Checked
+				: SearchEntryCheckIcon::Unchecked,
 		};
 	});
 
@@ -2566,6 +2579,26 @@ void SetupThemeSettings(
 			u"chat/font"_q,
 			{ fontButton.get(), { .rippleShape = true } },
 		});
+	}
+
+	Ui::AddSkip(container, st::settingsCheckboxesSkip);
+	const auto tails = container->add(
+		object_ptr<Ui::Checkbox>(
+			container,
+			tr::lng_telenok_bubble_tails(tr::now),
+			Telenok::BubbleTails(),
+			st::settingsCheckbox),
+		st::settingsCheckboxPadding);
+	tails->checkedChanges(
+	) | rpl::on_next([](bool checked) {
+		Telenok::SetBubbleTails(checked);
+		Core::App().saveSettingsDelayed();
+	}, tails->lifetime());
+	if (highlights) {
+		highlights->push_back({ u"chat/bubble-tails"_q, {
+			tails,
+			{ .radius = st::boxRadius }
+		} });
 	}
 
 	Ui::AddSkip(container, st::settingsCheckboxesSkip);

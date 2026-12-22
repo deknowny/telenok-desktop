@@ -97,6 +97,20 @@ void Subscriptions::ensureStarted() {
 	}
 }
 
+void Subscriptions::refresh() {
+	if (_refreshing) {
+		return;
+	}
+	_started = true;
+	_refreshing = true;
+	_api.requestCancellingDiscard();
+	_channels.clear();
+	_next = 0;
+	_pending = 0;
+	_posts.clear();
+	loadMore();
+}
+
 void Subscriptions::loadMore() {
 	if (_pending) {
 		return;
@@ -162,6 +176,15 @@ void Subscriptions::loadMore() {
 }
 
 void Subscriptions::push() {
+	if (_refreshing) {
+		if (_pending > 0) {
+			auto state = _state.current();
+			state.loading = true;
+			_state = std::move(state);
+			return;
+		}
+		_refreshing = false;
+	}
 	const auto dateOf = [&](const Post &post) {
 		const auto item = _session->data().message(post.front());
 		return item ? item->date() : TimeId();
@@ -200,6 +223,10 @@ const FeedState &FeedData::current() const {
 
 void FeedData::loadMore() {
 	_local->loadMore();
+}
+
+void FeedData::refresh() {
+	_local->refresh();
 }
 
 void FeedData::combine() {

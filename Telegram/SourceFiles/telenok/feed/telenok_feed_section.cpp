@@ -55,6 +55,15 @@ void Section::setupTopBar() {
 	_back->setClickedCallback([=] {
 		controller()->showBackFromStack();
 	});
+	_refresh.create(_topBar.data(), st::telenokFeedRefresh);
+	_refresh->setAccessibleName(tr::lng_telenok_feed_refresh(tr::now));
+	_refresh->setClickedCallback([=] {
+		_list->refresh();
+	});
+	_data->state(
+	) | rpl::on_next([=](const FeedState &state) {
+		_refresh->setDisabled(state.loading);
+	}, _refresh->lifetime());
 	controller()->adaptive().oneColumnValue(
 	) | rpl::on_next([=](bool one) {
 		_back->setVisible(one);
@@ -68,9 +77,23 @@ void Section::updateControlsGeometry() {
 	if (_back) {
 		_back->moveToLeft(0, (_topBar->height() - _back->height()) / 2);
 	}
+	if (_refresh) {
+		_refresh->moveToRight(
+			0,
+			(_topBar->height() - _refresh->height()) / 2,
+			width());
+	}
 	const auto top = _topBar->height();
 	_shadow->setGeometry(0, top, width(), st::lineWidth);
 	_list->setGeometry(0, top, width(), std::max(height() - top, 0));
+}
+
+void Section::keyPressEvent(QKeyEvent *e) {
+	if (e->matches(QKeySequence::Refresh)) {
+		_list->refresh();
+	} else {
+		SectionWidget::keyPressEvent(e);
+	}
 }
 
 void Section::resizeEvent(QResizeEvent *e) {

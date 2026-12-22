@@ -38,6 +38,8 @@ public:
 		not_null<Window::SessionController*> controller,
 		not_null<FeedData*> data);
 
+	void refresh();
+
 private:
 	struct Entry {
 		Post post;

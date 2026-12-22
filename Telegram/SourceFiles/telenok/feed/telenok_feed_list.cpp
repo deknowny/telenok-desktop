@@ -110,6 +110,11 @@ CardData FeedList::cardFor(const Entry &entry) const {
 	return items.empty() ? CardData() : CardFromItems(items);
 }
 
+void FeedList::refresh() {
+	_scroll->scrollToY(0);
+	_data->refresh();
+}
+
 void FeedList::refreshEntries() {
 	const auto &state = _data->current();
 	auto old = base::flat_map<FullMsgId, QPointer<PostCard>>();
