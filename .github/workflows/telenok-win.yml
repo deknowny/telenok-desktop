@@ -213,6 +213,15 @@ jobs:
           cd "$TBUILD/$REPO_NAME"
           git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$(pwd -W)/.github/patches/tgcalls-public-port.patch"
 
+      # The engine is closed: it comes from a private repository, and a build
+      # with it goes there too, never to this repository's public artifacts.
+      - name: Take mthell's engine.
+        shell: bash
+        working-directory: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: .github/scripts/telenok-mthell-fetch.sh windows "$GITHUB_WORKSPACE/mthell"
+
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
@@ -253,8 +262,17 @@ jobs:
           cat SHA256SUMS COMMIT
           ls -la
 
+      - name: Store the build privately.
+        if: env.TELENOK_PUBLIC != '1'
+        shell: bash
+        working-directory: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: .github/scripts/telenok-build-store.sh windows "$GITHUB_WORKSPACE/artifact"
+
       - uses: actions/upload-artifact@v7
         name: Upload artifact.
+        if: env.TELENOK_PUBLIC == '1'
         with:
           name: Telenok-win-x64
           path: artifact\
