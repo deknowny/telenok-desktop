@@ -206,6 +206,14 @@ jobs:
           if errorlevel 1 exit /b 1
           powershell -NoProfile -Command "Get-PSDrive C,D | ForEach-Object { '{0}: free {1:N1} GB' -f $_.Name, ($_.Free / 1GB) }"
 
+      - name: mthell's engine.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELENOK_MTHELL_KEY: ${{ secrets.TELENOK_MTHELL_KEY }}
+        run: |
+          "$TBUILD/$REPO_NAME/.github/scripts/telenok-mthell-fetch.sh" windows "$GITHUB_WORKSPACE/mthell"
+
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
@@ -215,10 +223,14 @@ jobs:
           if "%TELENOK_API_HASH%"=="" (echo TELENOK_API_HASH secret is not set & exit /b 1)
           cd %TBUILD%\%REPO_NAME%\Telegram
 
+          set MTHELL=
+          if exist "%GITHUB_WORKSPACE%\mthell\lib" set MTHELL=%GITHUB_WORKSPACE:\=/%/mthell
+
           call configure.bat ^
           x64 ^
           -D TDESKTOP_API_ID=%TELENOK_API_ID% ^
           -D TDESKTOP_API_HASH=%TELENOK_API_HASH% ^
+          -D TELENOK_MTHELL_DIR=%MTHELL% ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF

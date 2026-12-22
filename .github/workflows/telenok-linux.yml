@@ -132,6 +132,12 @@ jobs:
           key: telenok-linux-ccache-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: telenok-linux-ccache-
 
+      - name: mthell's engine.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELENOK_MTHELL_KEY: ${{ secrets.TELENOK_MTHELL_KEY }}
+        run: .github/scripts/telenok-mthell-fetch.sh linux "$PWD/out-mthell"
+
       - name: Telenok build.
         env:
           TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
@@ -139,6 +145,8 @@ jobs:
         run: |
           [ -n "$TELENOK_API_ID" ] || { echo "TELENOK_API_ID secret is not set"; exit 1; }
           [ -n "$TELENOK_API_HASH" ] || { echo "TELENOK_API_HASH secret is not set"; exit 1; }
+          MTHELL=
+          if [ -d out-mthell ]; then MTHELL=/usr/src/tdesktop/out-mthell; fi
           mkdir -p "$CCACHE_DIR"
           ccache -z
           start=$(date +%s)
@@ -150,10 +158,12 @@ jobs:
           -e CCACHE_SLOPPINESS=pch_defines,time_macros \
           -e CCACHE_MAXSIZE=2G \
           -e TELENOK_API_ID -e TELENOK_API_HASH \
+          -e TELENOK_MTHELL_DIR="$MTHELL" \
           $IMAGE_TAG \
           env -u CCACHE_DISABLE bash -c '/usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
             -D TDESKTOP_API_ID="$TELENOK_API_ID" \
             -D TDESKTOP_API_HASH="$TELENOK_API_HASH" \
+            -D TELENOK_MTHELL_DIR="$TELENOK_MTHELL_DIR" \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
           echo "APP_BUILD_SECONDS=$(( $(date +%s) - start ))" >> $GITHUB_ENV
           ccache --print-stats | grep -E '^(cache_miss|direct_cache_hit|preprocessed_cache_hit)' || true
