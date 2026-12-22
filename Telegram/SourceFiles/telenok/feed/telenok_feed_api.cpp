@@ -276,23 +276,6 @@ namespace {
 	};
 }
 
-[[nodiscard]] PostActivity ParseActivity(const QJsonValue &value) {
-	const auto object = value.toObject();
-	const auto get = [&](const char16_t *key) {
-		return object.value(QString::fromUtf16(key)).toInt(0);
-	};
-	return {
-		.impressions = get(u"impressions"),
-		.readers = get(u"readers"),
-		.readThrough = get(u"read_through"),
-		.likes = get(u"likes"),
-		.comments = get(u"comments"),
-		.channelOpens = get(u"channel_opens"),
-		.shares = get(u"shares"),
-		.showLess = get(u"show_less"),
-	};
-}
-
 [[nodiscard]] HttpRequest MakeRequest(
 		QUrl url,
 		QByteArray method,
@@ -327,17 +310,6 @@ namespace {
 	}
 	url.setQuery(query.query(QUrl::FullyEncoded), QUrl::StrictMode);
 	return MakeRequest(std::move(url), "GET", token);
-}
-
-[[nodiscard]] QStringList Words(const QString &text) {
-	static const auto split = QRegularExpression(u"[^\\p{L}]+"_q);
-	auto result = QStringList();
-	for (const auto &word : text.toLower().split(split, Qt::SkipEmptyParts)) {
-		if (word.size() >= 3) {
-			result.push_back(word);
-		}
-	}
-	return result;
 }
 
 } // namespace
@@ -390,14 +362,6 @@ std::optional<HttpRequest> FeedRequest(
 	return result;
 }
 
-std::optional<HttpRequest> MineRequest(
-		const QUrl &server,
-		const std::optional<QString> &cursor,
-		int limit,
-		const QString &token) {
-	return PageRequest(server, u"v1/feed/mine"_q, cursor, limit, token);
-}
-
 std::optional<HttpRequest> CommentsRequest(
 		const QUrl &server,
 		const QString &postId,
@@ -417,49 +381,6 @@ HttpRequest AuthRequest(const QUrl &server, const QString &initData) {
 		"POST",
 		QString(),
 		Compact(QJsonObject{ { u"init_data"_q, initData } }));
-}
-
-HttpRequest EventsRequest(
-		const QUrl &server,
-		const QByteArray &body,
-		const QString &token) {
-	return MakeRequest(Path(server, u"v1/events"_q), "POST", token, body);
-}
-
-HttpRequest VisualityRequest(
-		const QUrl &server,
-		double visuality,
-		const QString &token) {
-	const auto rounded = std::round(std::clamp(visuality, 0., 1.) * 100.)
-		/ 100.;
-	return MakeRequest(
-		Path(server, u"v1/profile"_q),
-		"POST",
-		token,
-		Compact(QJsonObject{ { u"visuality"_q, rounded } }));
-}
-
-HttpRequest TopicsProfileRequest(
-		const QUrl &server,
-		const std::map<int, double> &topics,
-		int version,
-		const QString &token) {
-	auto weights = QJsonObject();
-	for (const auto &[id, weight] : topics) {
-		weights.insert(QString::number(id), weight);
-	}
-	return MakeRequest(
-		Path(server, u"v1/profile"_q),
-		"POST",
-		token,
-		Compact(QJsonObject{
-			{ u"topics"_q, weights },
-			{ u"version"_q, version },
-		}));
-}
-
-HttpRequest TopicsRequest(const QUrl &server, const QString &token) {
-	return MakeRequest(Path(server, u"v1/topics"_q), "GET", token);
 }
 
 QString ReportReasonKey(ReportReason reason) {
@@ -758,120 +679,6 @@ std::optional<FeedPage> ParseFeedPage(const QByteArray &json) {
 		}
 	}
 	result.nextCursor = OptionalString(object->value(u"next_cursor"_q));
-	return result;
-}
-
-int PostActivity::readThroughPercent() const {
-	return (readers > 0)
-		? int(std::round(double(readThrough) / readers * 100.))
-		: 0;
-}
-
-std::optional<MinePage> ParseMinePage(const QByteArray &json) {
-	const auto object = ParseObject(json);
-	if (!object || !object->value(u"items"_q).isArray()) {
-		return std::nullopt;
-	}
-	auto result = MinePage();
-	for (const auto &value : object->value(u"items"_q).toArray()) {
-		const auto item = value.toObject();
-		if (auto post = ParsePost(item)) {
-			result.items.push_back({
-				.post = std::move(*post),
-				.activity = ParseActivity(item.value(u"activity"_q)),
-			});
-		}
-	}
-	result.nextCursor = OptionalString(object->value(u"next_cursor"_q));
-	const auto week = object->value(u"week"_q);
-	if (week.isObject()) {
-		const auto data = week.toObject();
-		result.week = MinePage::Week{
-			.days = data.value(u"days"_q).toInt(),
-			.posts = data.value(u"posts"_q).toInt(),
-			.activity = ParseActivity(data.value(u"activity"_q)),
-		};
-	}
-	const auto empty = object->value(u"empty"_q);
-	if (empty.isObject()) {
-		const auto data = empty.toObject();
-		result.empty = MinePage::Empty{
-			.kind = data.value(u"kind"_q).toString(),
-			.text = data.value(u"text"_q).toString(),
-		};
-	}
-	return result;
-}
-
-QStringList TopicOrder::order(const QStringList &chips) const {
-	const auto rank = [&](const QString &chip) -> std::optional<int> {
-		const auto chipWords = Words(chip);
-		if (chipWords.isEmpty()) {
-			return std::nullopt;
-		}
-		for (auto index = 0; index != int(topics.size()); ++index) {
-			auto names = Words(topics[index].label);
-			for (const auto &term : topics[index].terms) {
-				names += Words(term);
-			}
-			for (const auto &name : names) {
-				for (const auto &word : chipWords) {
-					if (word == name
-						|| (name.size() >= 4 && word.startsWith(name))
-						|| (word.size() >= 4 && name.startsWith(word))) {
-						return index;
-					}
-				}
-			}
-		}
-		return std::nullopt;
-	};
-	struct Ranked {
-		int offset = 0;
-		std::optional<int> rank;
-	};
-	auto ranked = std::vector<Ranked>();
-	for (auto i = 0; i != chips.size(); ++i) {
-		ranked.push_back({ i, rank(chips[i]) });
-	}
-	std::stable_sort(ranked.begin(), ranked.end(), [](
-			const Ranked &a,
-			const Ranked &b) {
-		if (a.rank && b.rank) {
-			return *a.rank < *b.rank;
-		}
-		return a.rank.has_value() && !b.rank.has_value();
-	});
-	auto result = QStringList();
-	for (const auto &item : ranked) {
-		result.push_back(chips[item.offset]);
-	}
-	return result;
-}
-
-std::optional<TopicOrder> ParseTopicOrder(const QByteArray &json) {
-	const auto object = ParseObject(json);
-	if (!object) {
-		return std::nullopt;
-	}
-	auto result = TopicOrder();
-	for (const auto &value : object->value(u"topics"_q).toArray()) {
-		const auto topic = value.toObject();
-		const auto id = Integer(topic.value(u"id"_q));
-		if (!id) {
-			return std::nullopt;
-		}
-		auto terms = QStringList();
-		for (const auto &keyword : topic.value(u"keywords"_q).toArray()) {
-			terms.push_back(keyword.toObject().value(u"term"_q).toString());
-		}
-		result.topics.push_back({
-			.id = int(*id),
-			.label = topic.value(u"label"_q).toString(),
-			.mine = topic.value(u"mine"_q).toBool(false),
-			.terms = std::move(terms),
-		});
-	}
 	return result;
 }
 

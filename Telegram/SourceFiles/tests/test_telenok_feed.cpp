@@ -6,9 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
-#include "telenok/feed/telenok_feed_events.h"
 #include "telenok/feed/telenok_feed_inline.h"
-#include "telenok/feed/telenok_feed_interests.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
 #include <QtCore/QJsonArray>
@@ -78,7 +76,6 @@ void CheckRequests() {
 	ExpectEq(Url(guest), u"http://127.0.0.1:8088/v1/feed?limit=12"_q, "guest url");
 	ExpectEq(Url(FeedRequest(server, std::nullopt, 12, QString(), 7)), u"https://api.telenok.me/v1/feed?limit=12&topic_id=7"_q, "topic chip");
 	Expect(guest->token.isEmpty(), "guest has no token");
-	ExpectEq(Url(MineRequest(server, u"c"_q, 99, u"t"_q)), u"https://api.telenok.me/v1/feed/mine?limit=50&cursor=c"_q, "mine url");
 	ExpectEq(Url(CommentsRequest(server, u"101"_q, QString())), u"https://api.telenok.me/v1/posts/101/comments"_q, "comments url");
 	Expect(!CommentsRequest(server, QString(), QString()), "empty post id");
 
@@ -88,20 +85,6 @@ void CheckRequests() {
 	ExpectEq(Object(auth.body).value(u"init_data"_q).toString(), u"a=1&hash=2"_q, "auth body");
 	Expect(auth.token.isEmpty(), "auth has no token");
 
-	const auto events = EventsRequest(server, Outbox::Body({ "{}" }), u"tf1.t"_q);
-	ExpectEq(events.url.toString(), u"https://api.telenok.me/v1/events"_q, "events url");
-	ExpectEq(events.body, QByteArray("{\"events\":[{}]}"), "events body");
-
-	const auto visuality = VisualityRequest(server, 0.333, u"tf1.t"_q);
-	ExpectEq(visuality.url.toString(), u"https://api.telenok.me/v1/profile"_q, "profile url");
-	ExpectEq(Object(visuality.body).value(u"visuality"_q).toDouble(), 0.33, "visuality rounded");
-
-	const auto topics = TopicsProfileRequest(server, { { 12, 1. }, { 3, 0.25 } }, 4, u"tf1.t"_q);
-	const auto body = Object(topics.body);
-	ExpectEq(body.keys(), QStringList({ u"topics"_q, u"version"_q }), "profile keys");
-	ExpectEq(body.value(u"version"_q).toInt(), 4, "profile version");
-	ExpectEq(body.value(u"topics"_q).toObject().value(u"3"_q).toDouble(), 0.25, "profile weight");
-	ExpectEq(TopicsRequest(server).url.toString(), u"https://api.telenok.me/v1/topics"_q, "topics url");
 	Expect(LegacyServers().contains(u"https://feed.garvis.sh/"_q), "legacy server");
 	Expect(LegacyServers().contains(u"https://feed.telenok.me/"_q), "earlier default follows the default");
 	Expect(!LegacyServers().contains(DefaultServer().toString()), "default is not legacy");
@@ -163,34 +146,6 @@ void CheckFeedPage() {
 	Expect(empty && empty->items.empty() && !empty->nextCursor, "empty page");
 }
 
-void CheckMine() {
-	const auto json = QByteArray(R"({"items":[{"id":"12","author":{"id":"3","tg_id":1000000001,"handle":"zerno_coffee","name":"Зерно"},
-		"channel_message_id":101,"score":0,"text":"Раф","published_at":"2026-11-26T10:00:00Z",
-		"activity":{"impressions":40,"readers":30,"read_through":12,"likes":5,"comments":2,"channel_opens":3,"shares":1,"show_less":0}},
-		{"id":"bad"}],"next_cursor":null,
-		"week":{"days":7,"since":"2026-11-19T10:00:00Z","posts":4,"activity":{"impressions":90,"readers":60,"read_through":20,"likes":9,"comments":4,"channel_opens":6,"shares":2,"show_less":1}}})");
-	const auto page = ParseMinePage(json);
-	Expect(page && page->items.size() == 1, "mine items");
-	if (!page || page->items.empty()) {
-		return;
-	}
-	ExpectEq(page->items[0].activity.readThrough, 12, "read through");
-	ExpectEq(page->items[0].activity.readThroughPercent(), 40, "percent");
-	ExpectEq(page->week ? page->week->activity.readers : -1, 60, "week");
-	Expect(!page->empty, "not empty");
-	const auto guest = ParseMinePage(R"({"items":[],"next_cursor":null,"empty":{"kind":"guest","text":"Войдите"}})");
-	ExpectEq(guest && guest->empty ? guest->empty->kind : QString(), u"guest"_q, "guest");
-
-	const auto order = ParseTopicOrder(R"({"version":3,"topics":[
-		{"id":7,"label":"#путешествия","mine":true,"keywords":[{"term":"путешеств","weight":1}]},
-		{"id":2,"label":"кофейня · обжарка","mine":false,"keywords":[{"term":"кофе","weight":1}]}]})");
-	Expect(order.has_value(), "order parsed");
-	if (order) {
-		ExpectEq(order->order({ u"Кофе"_q, u"Кино"_q, u"Путешествия"_q }), QStringList({ u"Путешествия"_q, u"Кофе"_q, u"Кино"_q }), "chips order");
-	}
-	ExpectEq(TopicOrder().order({ u"Б"_q, u"А"_q }), QStringList({ u"Б"_q, u"А"_q }), "no order");
-}
-
 void CheckComments() {
 	const auto page = ParseCommentsPage(R"({"post_id":"101","count":4,"comments":[
 		{"message_id":11,"reply_to":null,"score":0.2,"folded":false},
@@ -202,119 +157,8 @@ void CheckComments() {
 	}
 	const auto scores = page->scores();
 	ExpectEq(scores.at(12), (CommentScore{ 0.9, false }), "score");
-	Expect(FoldedByServer(13, scores), "folded");
-	Expect(!FoldedByServer(14, scores), "unknown not folded");
-	const auto ids = std::vector<int32_t>{ 10, 11, 12, 13, 14 };
-	ExpectEq(OrderByServer(ids, [](int32_t id) { return id; }, scores), (std::vector<int32_t>{ 12, 13, 11, 10, 14 }), "server order");
-
-	using S = CommentInterest::Signals;
-	Expect(!CommentInterest::Interesting(S{ .textChars = 2000 }, false), "long alone");
-	Expect(CommentInterest::Score(S{ .textChars = 2000 }) <= 0.2001, "long score");
-	Expect(!CommentInterest::Interesting(S{ .reactions = 1, .textChars = 60 }, false), "one reaction");
-	Expect(!CommentInterest::Interesting(S{ .repliesFromOthers = 1, .textChars = 60 }, false), "one reply");
-	Expect(CommentInterest::Interesting(S{ .repliesFromOthers = 2, .textChars = 60 }, false), "two replies");
-	Expect(CommentInterest::Interesting(S{ .repliesFromOthers = 1, .reactions = 1, .textChars = 60 }, false), "reply and reaction");
-	Expect(CommentInterest::Interesting(S{ .reactions = 10, .textChars = 60 }, false), "ten reactions");
-	Expect(!CommentInterest::Interesting(S{ .reactions = 8, .textChars = 60 }, false), "eight reactions");
-	Expect(!CommentInterest::Interesting(S{ .textChars = 60, .fromChannel = true }, false), "channel alone");
-	Expect(CommentInterest::Interesting(S{ .reactions = 1, .textChars = 60, .fromChannel = true }, false), "channel with reaction");
-	Expect(!CommentInterest::Interesting(S{ .repliesFromOthers = 4, .reactions = 20, .textChars = 60 }, true), "folded");
-	Expect(!CommentInterest::Interesting(S{ .repliesFromOthers = 4, .reactions = 20 }, false), "no words");
-}
-
-void CheckMixing() {
-	using Item = std::vector<int>;
-	const auto keys = [](const Item &item) { return item; };
-	const auto local = std::vector<Item>{ { 1 }, { 2 }, { 3 } };
-	ExpectEq(Interleave(std::vector<Item>(), local, keys), local, "local alone");
-	ExpectEq(Interleave(local, std::vector<Item>(), keys), local, "server alone");
-	const auto server = std::vector<Item>{ { 10 }, { 2 }, { 11, 12 }, { 13 } };
-	const auto mixed = std::vector<Item>{ { 10 }, { 1 }, { 2 }, { 11, 12 }, { 3 }, { 13 } };
-	ExpectEq(Interleave(server, std::vector<Item>{ { 1 }, { 2 }, { 3 }, { 12 } }, keys), mixed, "mixed");
-}
-
-void CheckEvents() {
-	ExpectEq(SignalLine(SignalKind::NotInterested, u"101"_q, u"7"_q, Date("2026-11-20T10:00:00Z")), QByteArray(R"({"event":{"at":"2026-11-20T10:00:00Z","author_id":"7","kind":"not_interested","post_id":"101"},"type":"signal"})"), "signal line");
-	auto keys = QStringList();
-	for (const auto kind : SignalKinds()) {
-		keys.push_back(SignalKindKey(kind));
-	}
-	ExpectEq(keys.join(','), u"like,unlike,not_interested,undo_not_interested,hide_author,unhide_author,report,share,open_channel,open_post,subscribe,unsubscribe,vote,expand,open_media,expand_comments"_q, "kinds");
-
-	auto tracker = DwellTracker();
-	const auto post = ImpressionPost{ u"101"_q, u"7"_q, 0.42 };
-	const auto t0 = Date("2026-11-20T10:00:00Z");
-	Expect(tracker.update({ { post, 3, 0.2 } }, t0).empty(), "glimpse");
-	Expect(tracker.update({ { post, 3, 0.8 } }, t0 + 1000).empty(), "half");
-	Expect(tracker.update({ { post, 3, 0.93 } }, t0 + 2000).empty(), "more");
-	const auto events = tracker.update({}, t0 + 3400);
-	ExpectEq(events, (std::vector<DwellEvent>{ { u"101"_q, u"7"_q, 3, u"feed"_q, t0, 2400, 0.93, 0.42 } }), "dwell");
-	if (!events.empty()) {
-		const auto event = Object(DwellLine(events[0])).value(u"event"_q).toObject();
-		ExpectEq(event.value(u"visible_ms"_q).toInt(), 2400, "visible ms");
-		ExpectEq(event.value(u"started_at"_q).toString(), u"2026-11-20T10:00:00Z"_q, "started at");
-		ExpectEq(event.value(u"max_fraction"_q).toDouble(), 0.93, "fraction");
-	}
-	ExpectEq(tracker.openCount(), 0, "closed");
-
-	auto flick = DwellTracker();
-	const auto quick = ImpressionPost{ u"7"_q, u"2"_q, 0.3 };
-	const auto t1 = int64_t(1'763'600'000'000);
-	const auto frames = std::vector<std::pair<int, double>>{ { 0, 0.1 }, { 50, 0.35 }, { 100, 0.62 }, { 200, 0.97 }, { 300, 0.71 }, { 400, 0.44 }, { 450, 0.12 } };
-	for (const auto &[time, fraction] : frames) {
-		Expect(flick.update({ { quick, 5, fraction } }, t1 + time).empty(), "flick frame");
-	}
-	ExpectEq(flick.update({}, t1 + 500), (std::vector<DwellEvent>{ { u"7"_q, u"2"_q, 5, u"feed"_q, t1, 300, 0.97, 0.3 } }), "flick sent");
-	const auto below = Object(DwellLine({ u"7"_q, u"2"_q, 5, u"feed"_q, t1, 300, 0.49999, 0.3 })).value(u"event"_q).toObject();
-	ExpectEq(below.value(u"max_fraction"_q).toDouble(), 0.499, "rounded down");
-	const auto exact = Object(DwellLine({ u"7"_q, u"2"_q, 5, u"feed"_q, t1, 300, 0.29, 0.3 })).value(u"event"_q).toObject();
-	ExpectEq(exact.value(u"max_fraction"_q).toDouble(), 0.29, "exact kept");
-
-	auto ends = DwellTracker();
-	const auto glance = ImpressionPost{ u"1"_q, u"a"_q, 0. };
-	const auto long_ = ImpressionPost{ u"2"_q, u"b"_q, 1. };
-	Expect(ends.update({ { glance, 0, 0.3 }, { long_, 1, 1. } }, t1).empty(), "both open");
-	ExpectEq(ends.update({ { long_, 1, 1. } }, t1 + 1000), (std::vector<DwellEvent>{ { u"1"_q, u"a"_q, 0, u"feed"_q, t1, 1000, 0.3, 0. } }), "quarter");
-	const auto edge = ImpressionPost{ u"3"_q, u"c"_q, 0. };
-	Expect(ends.update({ { edge, 2, 0.2 }, { long_, 1, 1. } }, t1 + 2000).empty(), "edge open");
-	Expect(ends.update({ { long_, 1, 1. } }, t1 + 3000).empty(), "never a quarter");
-	const auto all = ends.endAll(t1 + 600'000);
-	Expect(all.size() == 1 && all[0].postId == u"2"_q && all[0].visibleMs == DwellTracker::kMaxVisibleMs, "capped");
-	ExpectEq(ends.openCount(), 0, "all ended");
-}
-
-void CheckOutbox() {
-	const auto lines = [](const char *key, int from, int till) {
-		auto result = std::vector<QByteArray>();
-		for (auto i = from; i != till; ++i) {
-			result.push_back(QByteArray("{\"") + key + "\":" + QByteArray::number(i) + '}');
-		}
-		return result;
-	};
-	auto outbox = Outbox();
-	outbox.push(lines("n", 0, 39));
-	Expect(!outbox.shouldFlushNow(), "not yet");
-	outbox.push(lines("n", 39, 40));
-	Expect(outbox.shouldFlushNow(), "flush at 40");
-	outbox.push(lines("n", 40, 700));
-	const auto batch = outbox.takeBatch();
-	ExpectEq(int(batch.size()), Outbox::kMaxBatch, "batch size");
-	ExpectEq(int(outbox.lines().size()), 200, "left");
-	outbox.push(lines("n", 700, 701));
-	outbox.putBack(batch);
-	ExpectEq(outbox.lines().front(), QByteArray("{\"n\":0}"), "back in front");
-	ExpectEq(outbox.lines().back(), QByteArray("{\"n\":700}"), "new at the end");
-	outbox.push(lines("m", 0, 3000));
-	ExpectEq(int(outbox.lines().size()), Outbox::kMaxQueue, "capped");
-	ExpectEq(outbox.lines().back(), QByteArray("{\"m\":2999}"), "newest kept");
-	ExpectEq(Outbox::Deserialize(Outbox::Serialize(batch)), batch, "stored");
-	ExpectEq(Object(Outbox::Body({ "{\"a\":1}", "{\"b\":2}" })).value(u"events"_q).toArray().size(), 2, "body");
-	Expect(Outbox::OutcomeFor(200) == Outbox::Outcome::Done, "200");
-	Expect(Outbox::OutcomeFor(400) == Outbox::Outcome::Done, "400");
-	Expect(Outbox::OutcomeFor(401) == Outbox::Outcome::Unauthorized, "401");
-	Expect(Outbox::OutcomeFor(429) == Outbox::Outcome::Retry, "429");
-	Expect(Outbox::OutcomeFor(503) == Outbox::Outcome::Retry, "503");
-	Expect(Outbox::OutcomeFor(0) == Outbox::Outcome::Retry, "no answer");
+	Expect(scores.at(13).folded, "folded");
+	Expect(!scores.contains(14), "unknown");
 }
 
 void CheckReports() {
@@ -511,48 +355,6 @@ void CheckFixtures() {
 		&& std::get<Inline::EventsResult>(*resultReply).accepted == 3, "result");
 }
 
-void CheckEventsBatch() {
-	auto lines = std::vector<QByteArray>();
-	const auto at = Date("2026-11-26T10:00:00Z");
-	for (auto i = 0; i != 300; ++i) {
-		lines.push_back(DwellLine({
-			QString::number(4000 + i),
-			QString::number(i % 17),
-			i,
-			u"feed"_q,
-			at + i * 1000,
-			700 + i * 37,
-			0.5 + (i % 50) / 100.,
-			i / 300.,
-		}));
-	}
-	const auto batch = Inline::EventsBatch::Make(lines, u"b7Q"_q);
-	Expect(batch.has_value(), "batch");
-	if (!batch) {
-		return;
-	}
-	Expect(!batch->lines.empty(), "lines");
-	Expect(int(batch->queries.size()) <= Inline::EventsBatch::kMaxParts, "parts");
-	auto data = QByteArray();
-	for (auto i = 0; i != int(batch->queries.size()); ++i) {
-		const auto &query = batch->queries[i];
-		Expect(query.toUtf8().size() <= 256, "query size");
-		const auto words = query.split(' ');
-		Expect(words.size() == 5 && words[0] == u"t1"_q && words[1] == u"ev"_q && words[2] == u"b7Q"_q, "query words");
-		ExpectEq(words.value(3), u"%1/%2"_q.arg(i + 1).arg(batch->queries.size()), "query index");
-		data += words.value(4).toLatin1();
-	}
-	ExpectEq(Inline::Decode(data), std::make_optional(Outbox::Body(batch->lines)), "reassembled");
-	const auto one = Inline::EventsBatch::Make({ lines[0], lines[1] }, u"x"_q);
-	Expect(one && one->queries.size() == 1, "one query");
-	Expect(!Inline::EventsBatch::Make({}, u"x"_q), "empty");
-	Expect(!Inline::EventsBatch::Make(lines, u"bad id"_q), "bad id");
-	const auto wide = Inline::EventsBatch::Make(lines, u"w"_q, 200);
-	Expect(wide && wide->queries.size() <= 64, "64 parts at most");
-	const auto id = Inline::EventsBatch::NewId();
-	Expect(id.size() == 12 && Inline::IsBase64Url(id), "new id");
-}
-
 void CheckRoute() {
 	auto route = Inline::Route();
 	using Path = Inline::Route::Path;
@@ -607,61 +409,6 @@ void CheckRoute() {
 	}
 	Expect(std::all_of(waits.begin(), waits.begin() + 20, [](int64_t w) { return w == 0; }), "burst");
 	Expect(waits[30] > 0, "then waits");
-}
-
-constexpr auto kVocabulary = R"({"version":3,"model":"multilingual-e5-small-int8","topics":[{"id":1,"label":"#кофе","size":40,"keywords":[{"term":"#кофе","weight":1.0},{"term":"кофейн","weight":0.8},{"term":"обжарк","weight":0.7}]},{"id":2,"label":"#футбол","size":30,"keywords":[{"term":"#футбол","weight":1.0},{"term":"матч","weight":0.9},{"term":"сборна","weight":0.6}]},{"id":3,"label":"путешествия","size":12,"keywords":[{"term":"путеше","weight":1.0},{"term":"горы","weight":0.5}]}],"terms":{"stem_chars":6,"min_word_chars":3,"stop_words":["все","всё","это","для","вас","https"]}})";
-
-void CheckInterests() {
-	const auto vocabulary = ParseTopicVocabulary(kVocabulary);
-	Expect(vocabulary && vocabulary->version == 3 && vocabulary->usable(), "vocabulary");
-	if (!vocabulary) {
-		return;
-	}
-	const auto vectors = std::vector<std::pair<QString, QStringList>>{
-		{ u"Путешествия по Грузии: Тбилиси и горы #travel"_q, { u"путеше"_q, u"грузии"_q, u"тбилис"_q, u"горы"_q, u"#travel"_q } },
-		{ u"Ёлка, ЁЖИК и всё это — для вас!"_q, { u"елка"_q, u"ежик"_q } },
-		{ u"iPhone 17 Pro: обзор камеры"_q, { u"iphone"_q, u"pro"_q, u"обзор"_q, u"камеры"_q } },
-		{ u"#Кофе_дня свежая обжарка 250г"_q, { u"#кофе_дня"_q, u"свежая"_q, u"обжарк"_q, u"250г"_q } },
-		{ u"https://t.me/coffee_spb кофейня на Рубинштейна"_q, { u"coffee"_q, u"кофейн"_q, u"рубинш"_q } },
-	};
-	for (const auto &[input, expected] : vectors) {
-		ExpectEq(vocabulary->terms.terms(input), expected, u"terms: "_q + input);
-	}
-	const auto channels = std::vector<ChannelText>{
-		{ u"Зерно и кофейня"_q, u"Обжарка каждую неделю"_q, { u"Новая обжарка #кофе"_q, u"Кофейня открыта"_q } },
-		{ u"Обжарщики"_q, QString(), { u"#кофе из Эфиопии"_q } },
-		{ u"Матч ТВ"_q, QString(), { u"Сборная проиграла матч"_q } },
-		{ u"Мемы"_q, QString(), { u"смешно"_q } },
-	};
-	const auto profile = InterestProfile::Compute(channels, *vocabulary);
-	ExpectEq(profile.contains(1) ? profile.at(1) : 0., 1., "top topic");
-	Expect(profile.contains(2) && profile.at(2) > 0.3 && profile.at(2) < 1., "second topic");
-	Expect(!profile.contains(3), "no travel");
-	Expect(InterestProfile::Compute({}, *vocabulary).empty(), "no channels");
-	Expect(InterestProfile::Compute(channels, TopicVocabulary()).empty(), "no vocabulary");
-
-	auto many = TopicVocabulary{ .version = 1 };
-	auto posts = QStringList();
-	for (auto id = 1; id <= 30; ++id) {
-		many.topics.push_back({ id, u"t%1"_q.arg(id), 0, { { u"x%1zz"_q.arg(id), double(id) } } });
-		posts.push_back(u"x%1zz"_q.arg(id));
-	}
-	const auto wide = InterestProfile::Compute({ { u"всё"_q, QString(), posts } }, many);
-	ExpectEq(int(wide.size()), InterestProfile::kMaxTopics, "20 topics");
-	Expect(!wide.contains(10), "weakest go");
-
-	const auto a = InterestProfile::Fingerprint({ 3, 1, 2 });
-	ExpectEq(a, InterestProfile::Fingerprint({ 1, 2, 3 }), "order free");
-	Expect(a != InterestProfile::Fingerprint({ 1, 2 }), "changes");
-	ExpectEq(int(a.size()), 64, "sha256 hex");
-	using Last = InterestProfile::Last;
-	Expect(InterestProfile::Due(std::nullopt, a, 3, 0), "never sent");
-	Expect(!InterestProfile::Due(Last{ a, 3, 1000 }, a, 3, 2000), "fresh");
-	Expect(InterestProfile::Due(Last{ a, 3, 1000 }, u"other"_q, 3, 2000), "subscriptions changed");
-	Expect(InterestProfile::Due(Last{ a, 3, 1000 }, a, 4, 2000), "vocabulary changed");
-	Expect(InterestProfile::Due(Last{ a, 3, 1000 }, a, 3, 1000 + InterestProfile::kRefreshMs), "a day passed");
-	const auto last = InterestProfile::DeserializeLast(InterestProfile::SerializeLast(Last{ a, 3, 1000 }));
-	Expect(last && last->fingerprint == a && last->version == 3 && last->at == 1000, "last stored");
 }
 
 void CheckPersonPosts() {
@@ -773,18 +520,12 @@ void CheckPostExtras() {
 		{ "api.feed-page", CheckFeedPage },
 		{ "api.person-posts", CheckPersonPosts },
 		{ "api.post-extras", CheckPostExtras },
-		{ "api.mine-and-topics", CheckMine },
 		{ "api.comments", CheckComments },
-		{ "api.mixing", CheckMixing },
-		{ "events.lines-and-dwell", CheckEvents },
-		{ "events.outbox", CheckOutbox },
 		{ "api.reports", CheckReports },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },
-		{ "inline.events-batch", CheckEventsBatch },
 		{ "inline.route-and-budget", CheckRoute },
-		{ "interests.profile", CheckInterests },
 	};
 }
 

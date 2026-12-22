@@ -139,15 +139,7 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 , _about(_card.data(), tr::lng_telenok_guest_about(), st::telenokGuestAbout)
 , _phone(_card.data(), tr::lng_telenok_guest_phone(), st::telenokGuestButton)
 , _qr(_card.data(), tr::lng_telenok_guest_qr(), st::telenokGuestButtonLight)
-, _header(this, 0, [=] {
-	if (!_demo) {
-		showPopover(
-			QRect(
-				_header->mapToGlobal(QPoint(_header->width(), 0)),
-				QSize(1, _header->height())),
-			tr::lng_telenok_guest_posts(tr::now));
-	}
-})
+, _header(this)
 , _scroll(this, st::defaultScrollArea)
 , _empty(this, tr::lng_telenok_feed_loading(), st::telenokGuestAbout) {
 	if (_demo
@@ -212,22 +204,6 @@ void GuestScreen::setupLeft() {
 }
 
 void GuestScreen::setupRight() {
-	_header->activated(
-	) | rpl::on_next([=](int index) {
-		if (_demo) {
-			showTab(index);
-			return;
-		} else if (!index) {
-			return;
-		}
-		const auto rect = _header->sectionRect(index);
-		showPopover(
-			QRect(_header->mapToGlobal(rect.topLeft()), rect.size()),
-			(index == 1)
-				? tr::lng_telenok_guest_channels(tr::now)
-				: tr::lng_telenok_guest_posts(tr::now));
-	}, _header->lifetime());
-
 	_posts = _scroll->setOwnedWidget(object_ptr<Ui::VerticalLayout>(this));
 	_scroll->scrollTopValue(
 	) | rpl::on_next([=] {
@@ -236,7 +212,6 @@ void GuestScreen::setupRight() {
 }
 
 void GuestScreen::showTab(int index) {
-	_header->setActive(index);
 	_posts->clear();
 	_scroll->scrollToY(0);
 	addPosts((index == 1)

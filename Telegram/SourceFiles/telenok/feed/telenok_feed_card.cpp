@@ -1723,122 +1723,19 @@ void PostCard::contextMenuEvent(QContextMenuEvent *e) {
 }
 
 
-FeedHeader::FeedHeader(QWidget *parent, int active, Fn<void()> compose)
-: RpWidget(parent)
-, _compose(std::move(compose))
-, _labels({
-	tr::lng_telenok_feed_new(tr::now),
-	tr::lng_telenok_feed_following(tr::now),
-	tr::lng_telenok_feed_mine(tr::now),
-})
-, _active(active) {
-	setMouseTracking(true);
-}
-
-void FeedHeader::setActive(int index) {
-	if (_active != index) {
-		_active = index;
-		update();
-	}
-}
-
-int FeedHeader::active() const {
-	return _active;
-}
-
-rpl::producer<int> FeedHeader::activated() const {
-	return _activated.events();
-}
-
-void FeedHeader::setLeftSkip(int skip) {
-	_leftSkip = skip;
-	update();
+FeedHeader::FeedHeader(QWidget *parent) : RpWidget(parent) {
 }
 
 int FeedHeader::resizeGetHeight(int newWidth) {
 	return st::telenokHeaderHeight;
 }
 
-QRect FeedHeader::composeRect() const {
-	if (!_compose) {
-		return QRect();
-	}
-	const auto size = st::telenokCardComposeSize;
-	return QRect(
-		width() - st::telenokHeaderRight - size,
-		(height() - size) / 2,
-		size,
-		size);
-}
-
-QRect FeedHeader::capsuleRect() const {
-	const auto compose = composeRect();
-	const auto side = std::max(
-		_leftSkip,
-		compose.isEmpty() ? 0 : (width() - compose.x()));
-	const auto available = std::max(width() - 2 * side, 0);
-	const auto w = std::min(int(st::telenokHeaderSwitchWidth), available);
-	const auto h = st::telenokHeaderSwitchHeight;
-	return QRect((width() - w) / 2, (height() - h) / 2, w, h);
-}
-
-QRect FeedHeader::sectionRect(int index) const {
-	const auto capsule = capsuleRect().marginsRemoved({
-		st::telenokHeaderSwitchPadding,
-		st::telenokHeaderSwitchPadding,
-		st::telenokHeaderSwitchPadding,
-		st::telenokHeaderSwitchPadding,
-	});
-	const auto count = int(_labels.size());
-	const auto w = capsule.width() / count;
-	return QRect(capsule.x() + index * w, capsule.y(), w, capsule.height());
-}
-
 void FeedHeader::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
-	PainterHighQualityEnabler hq(p);
 	p.fillRect(rect(), st::topBarBg);
-	const auto capsule = capsuleRect();
-	p.setPen(Qt::NoPen);
-	p.setBrush(st::windowBgOver);
-	p.drawRoundedRect(capsule, capsule.height() / 2., capsule.height() / 2.);
-	auto pill = st::windowFg->c;
-	pill.setAlphaF(0.12);
-	const auto active = sectionRect(_active);
-	p.setBrush(pill);
-	p.drawRoundedRect(active, active.height() / 2., active.height() / 2.);
 	p.setFont(st::telenokHeaderFont);
-	for (auto i = 0; i != int(_labels.size()); ++i) {
-		p.setPen((i == _active) ? st::windowBoldFg : st::windowSubTextFg);
-		p.drawText(sectionRect(i), Qt::AlignCenter, _labels[i]);
-	}
-	if (const auto compose = composeRect(); !compose.isEmpty()) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::activeButtonBg);
-		p.drawEllipse(compose);
-		st::telenokCardCompose.paintInCenter(p, compose);
-	}
-}
-
-void FeedHeader::mouseMoveEvent(QMouseEvent *e) {
-	const auto over = capsuleRect().contains(e->pos())
-		|| composeRect().contains(e->pos());
-	setCursor(over ? style::cur_pointer : style::cur_default);
-}
-
-void FeedHeader::mousePressEvent(QMouseEvent *e) {
-	if (e->button() != Qt::LeftButton) {
-		return;
-	} else if (composeRect().contains(e->pos())) {
-		_compose();
-		return;
-	}
-	for (auto i = 0; i != int(_labels.size()); ++i) {
-		if (sectionRect(i).contains(e->pos())) {
-			_activated.fire_copy(i);
-			return;
-		}
-	}
+	p.setPen(st::windowBoldFg);
+	p.drawText(rect(), Qt::AlignCenter, tr::lng_telenok_feed(tr::now));
 }
 
 } // namespace Telenok::Feed

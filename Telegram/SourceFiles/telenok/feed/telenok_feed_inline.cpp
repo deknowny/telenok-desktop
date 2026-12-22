@@ -6,7 +6,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_inline.h"
 
-#include "telenok/feed/telenok_feed_events.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -65,45 +64,6 @@ namespace {
 		return std::nullopt;
 	}
 	return value.toInteger();
-}
-
-[[nodiscard]] std::optional<std::vector<QString>> Parts(
-		const QByteArray &encoded,
-		const QString &id) {
-	auto width = 2;
-	for (auto pass = 0; pass != 2; ++pass) {
-		const auto prefix = (u"t1 ev "_q + id + ' ').toUtf8().size();
-		const auto room = kMaxQueryBytes - int(prefix) - (2 * width + 1) - 1;
-		if (room <= 0) {
-			return std::nullopt;
-		}
-		const auto count = std::max(
-			1,
-			int((encoded.size() + room - 1) / room));
-		const auto neededWidth = int(QString::number(count).size());
-		if (neededWidth <= width) {
-			auto queries = std::vector<QString>();
-			for (auto index = 0; index != count; ++index) {
-				const auto slice = encoded.mid(index * room, room);
-				const auto query = Query(EventsPart{
-					.batch = id,
-					.index = index + 1,
-					.count = count,
-					.data = QString::fromLatin1(slice),
-				});
-				if (!query) {
-					return std::nullopt;
-				}
-				queries.push_back(*query);
-			}
-			if (int(queries.size()) > kMaxEventParts) {
-				return std::nullopt;
-			}
-			return queries;
-		}
-		width = neededWidth;
-	}
-	return std::nullopt;
 }
 
 } // namespace
@@ -438,45 +398,6 @@ std::optional<EventsReply> ParseEventsReply(const QByteArray &json) {
 		return EventsAck{ int(*part), int(*parts), int(*have) };
 	}
 	return std::nullopt;
-}
-
-std::optional<EventsBatch> EventsBatch::Make(
-		const std::vector<QByteArray> &lines,
-		const QString &id,
-		int maxParts) {
-	if (lines.empty() || id.size() > 16 || !IsBase64Url(id)) {
-		return std::nullopt;
-	}
-	auto count = std::min(int(lines.size()), Outbox::kMaxBatch);
-	while (count >= 1) {
-		const auto taken = std::vector<QByteArray>(
-			lines.begin(),
-			lines.begin() + count);
-		if (const auto encoded = Encode(Outbox::Body(taken))) {
-			const auto queries = Parts(*encoded, id);
-			if (queries
-				&& int(queries->size()) <= std::min(maxParts, kMaxEventParts)) {
-				return EventsBatch{
-					.id = id,
-					.lines = taken,
-					.queries = *queries,
-				};
-			}
-		}
-		if (count == 1) {
-			break;
-		}
-		count /= 2;
-	}
-	return std::nullopt;
-}
-
-QString EventsBatch::NewId() {
-	auto bytes = QByteArray(9, Qt::Uninitialized);
-	for (auto &byte : bytes) {
-		byte = char(QRandomGenerator::system()->bounded(256));
-	}
-	return QString::fromLatin1(ToBase64Url(bytes));
 }
 
 Route::Path Route::path(int64_t nowMs) {

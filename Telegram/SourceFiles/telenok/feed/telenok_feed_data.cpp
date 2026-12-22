@@ -14,7 +14,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_element.h"
 #include "main/main_session.h"
 #include "storage/storage_account.h"
-#include "telenok/feed/telenok_feed_interests.h"
 #include "telenok/feed/telenok_feed_link.h"
 
 #include <QtCore/QJsonArray>
@@ -98,16 +97,6 @@ void Subscriptions::ensureStarted() {
 	}
 }
 
-void Subscriptions::refresh() {
-	_started = true;
-	_api.requestCancellingDiscard();
-	_channels.clear();
-	_next = 0;
-	_pending = 0;
-	_posts.clear();
-	loadMore();
-}
-
 void Subscriptions::loadMore() {
 	if (_pending) {
 		return;
@@ -188,29 +177,17 @@ void Subscriptions::push() {
 	};
 }
 
-FeedData::FeedData(not_null<Main::Session*> session, Tab tab)
+FeedData::FeedData(not_null<Main::Session*> session)
 : _session(session)
-, _tab(tab) {
+, _local(Subscriptions::For(session)) {
+	ForgetServerData(session);
 	loadHidden();
-	if (_tab == Tab::Mine) {
-		requestMine();
-		return;
-	}
-	if (_tab == Tab::New) {
-		requestServerPage(true);
-		return;
-	}
-	_local = Subscriptions::For(session);
 	_local->state(
 	) | rpl::on_next([=](FeedState state) {
 		_localState = std::move(state);
 		combine();
 	}, _lifetime);
 	_local->ensureStarted();
-}
-
-Tab FeedData::tab() const {
-	return _tab;
 }
 
 rpl::producer<FeedState> FeedData::state() const {
@@ -222,175 +199,19 @@ const FeedState &FeedData::current() const {
 }
 
 void FeedData::loadMore() {
-	if (_tab == Tab::Mine) {
-		return;
-	} else if (_tab == Tab::New) {
-		if (!_serverExhausted) {
-			requestServerPage(false);
-		}
-		return;
-	}
 	_local->loadMore();
 }
 
-void FeedData::refresh() {
-	if (_tab == Tab::Mine) {
-		requestMine();
-		return;
-	}
-	if (_tab == Tab::New) {
-		_server.clear();
-		_people.clear();
-		_serverExhausted = false;
-		requestServerPage(true);
-		return;
-	}
-	_local->refresh();
-}
-
-void FeedData::requestServerPage(bool refresh) {
-	if (_serverLoading && !refresh) {
-		return;
-	}
-	const auto generation = refresh ? ++_generation : _generation;
-	if (!ServerUrl()) {
-		_serverExhausted = true;
-		return;
-	}
-	_serverLoading = true;
-	combine();
-	const auto link = Link::For(_session);
-	link->start();
-	link->requestFeedPage(refresh, kPageLimit, crl::guard(this, [=](
-			std::optional<std::vector<PostReference>> references) {
-		if (generation != _generation) {
-			return;
-		} else if (!references) {
-			_serverLoading = false;
-			_serverExhausted = true;
-			combine();
-			return;
-		}
-		Link::For(_session)->resolvePosts(*references, crl::guard(this, [=](
-				std::vector<ResolvedPost> posts) {
-			if (generation != _generation) {
-				return;
-			}
-			_serverLoading = false;
-			_serverExhausted = Link::For(_session)->feedExhausted();
-			for (auto &post : posts) {
-				if (post.person && post.info) {
-					_people.push_back({ *post.person, *post.info });
-				} else if (!post.ids.empty()) {
-					_server.push_back(std::move(post.ids));
-				}
-			}
-			combine();
-		}));
-	}));
-}
-
-void FeedData::requestMine() {
-	_mine.loading = true;
-	combine();
-	const auto link = Link::For(_session);
-	link->start();
-	link->requestMine(crl::guard(this, [=](MineResult result) {
-		if (result.kind != MineResult::Kind::Page) {
-			_mine = FeedState{
-				.loading = false,
-				.exhausted = true,
-				.guest = (result.kind == MineResult::Kind::Guest),
-			};
-			combine();
-			return;
-		}
-		auto references = std::vector<PostReference>();
-		auto activities = std::map<int32_t, PostActivity>();
-		for (const auto &item : result.page.items) {
-			if (const auto person = PersonPost::From(item.post)) {
-				references.push_back({
-					.info = ServerPostInfo{
-						.postId = item.post.id,
-						.authorId = item.post.author.id,
-						.score = item.post.score,
-					},
-					.person = person,
-				});
-				continue;
-			}
-			const auto messageId = item.post.messageId();
-			if (!messageId
-				|| (item.post.author.handle.isEmpty()
-					&& !item.post.author.tgId)) {
-				continue;
-			}
-			references.push_back({
-				.handle = item.post.author.handle,
-				.channelId = item.post.author.tgId.value_or(0),
-				.messageId = *messageId,
-				.info = ServerPostInfo{
-					.postId = item.post.id,
-					.authorId = item.post.author.id,
-					.score = item.post.score,
-				},
-			});
-			activities[*messageId] = item.activity;
-		}
-		const auto week = result.page.week;
-		Link::For(_session)->resolvePosts(references, crl::guard(this, [=](
-				std::vector<ResolvedPost> posts) {
-			auto state = FeedState{
-				.loading = false,
-				.exhausted = true,
-				.week = week,
-			};
-			for (auto &post : posts) {
-				if (post.person && post.info) {
-					state.people.push_back({ *post.person, *post.info });
-					continue;
-				}
-				for (const auto &id : post.ids) {
-					const auto i = activities.find(int32_t(id.msg.bare));
-					if (i != end(activities)) {
-						state.activity[post.ids.front()] = i->second;
-					}
-				}
-				state.posts.push_back(std::move(post.ids));
-			}
-			_mine = std::move(state);
-			combine();
-		}));
-	}));
-}
-
 void FeedData::combine() {
-	auto state = FeedState();
-	if (_tab == Tab::Mine) {
-		state = _mine;
-	} else if (_tab == Tab::Following) {
-		state = _localState;
-	} else {
-		// Owner Q-440: «Новое» is the server's picks alone; a channel the
-		// reader is in belongs to «Подписки».
-		for (const auto &post : _server) {
-			const auto item = _session->data().message(post.front());
-			const auto channel = item ? item->history()->peer->asChannel() : nullptr;
-			if (!channel || !channel->amIn()) {
-				state.posts.push_back(post);
-			}
-		}
-		state.people = _people;
-		state.loading = _serverLoading;
-		state.exhausted = _serverExhausted;
-	}
+	auto state = _localState;
 	state.posts.erase(ranges::remove_if(state.posts, [&](const Post &post) {
-		return hidden(post);
+		// Left since the posts were read: no longer a subscription.
+		const auto item = _session->data().message(post.front());
+		const auto channel = item
+			? item->history()->peer->asChannel()
+			: nullptr;
+		return hidden(post) || (channel && !channel->amIn());
 	}), end(state.posts));
-	state.people.erase(ranges::remove_if(state.people, [&](
-			const PersonEntry &entry) {
-		return _hiddenPeople.contains(entry.post.id);
-	}), end(state.people));
 	_state = std::move(state);
 }
 
@@ -417,32 +238,11 @@ void FeedData::hide(const Post &post) {
 	combine();
 }
 
-void FeedData::setTopic(std::optional<int> topicId) {
-	if (_tab != Tab::New) {
-		return;
-	}
-	Link::For(_session)->setTopic(topicId);
-	_server.clear();
-	_people.clear();
-	_serverExhausted = false;
-	_serverLoading = false;
-	requestServerPage(true);
-}
-
-void FeedData::hidePerson(const QString &postId) {
-	_hiddenPeople.emplace(postId);
-	saveHidden();
-	combine();
-}
-
 void FeedData::loadHidden() {
 	const auto stored = _session->local().readPref<QByteArray>(kHiddenPref);
 	for (const auto &value : QJsonDocument::fromJson(stored).array()) {
 		const auto parts = value.toString().split(':');
-		if (parts.size() != 2) {
-			continue;
-		} else if (parts[0] == u"s"_q) {
-			_hiddenPeople.emplace(parts[1]);
+		if (parts.size() != 2 || !parts[0].toULongLong()) {
 			continue;
 		}
 		const auto id = FullMsgId(
@@ -460,9 +260,6 @@ void FeedData::saveHidden() {
 		list.push_back(QString::number(id.peer.value)
 			+ ':'
 			+ QString::number(id.msg.bare));
-	}
-	for (const auto &id : _hiddenPeople) {
-		list.push_back(u"s:"_q + id);
 	}
 	_session->local().writePref<QByteArray>(
 		kHiddenPref,

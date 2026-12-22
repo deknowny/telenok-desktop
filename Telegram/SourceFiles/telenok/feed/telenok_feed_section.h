@@ -12,12 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 
 namespace Ui {
-class FlatLabel;
 class IconButton;
 class PlainShadow;
-class PopupMenu;
-class RoundButton;
-class SettingsSlider;
 } // namespace Ui
 
 namespace Telenok::Feed {
@@ -25,14 +21,13 @@ namespace Telenok::Feed {
 class FeedList;
 class FeedHeader;
 
-// «Лента» in the main column, opened from the main menu: iOS's header —
-// «Новое | Подписки | Мои» in a capsule and the round «write a post».
+// «Лента» in the main column, opened from the main menu or the round button:
+// the posts of the person's channels (OD-340).
 class Section final : public Window::SectionWidget {
 public:
 	Section(
 		QWidget *parent,
-		not_null<Window::SessionController*> controller,
-		Tab tab);
+		not_null<Window::SessionController*> controller);
 	~Section();
 
 	bool hasTopBarShadow() const override {
@@ -50,42 +45,25 @@ public:
 
 private:
 	void resizeEvent(QResizeEvent *e) override;
-	void showAnimatedHook(
-		const Window::SectionSlideParams &params) override;
-	void showFinishedHook() override;
 
 	void setupTopBar();
-	void showTab(Tab tab);
 	void updateControlsGeometry();
-	void writePost();
 
-	Tab _tab = Tab::New;
 	object_ptr<FeedHeader> _topBar;
 	object_ptr<Ui::IconButton> _back = { nullptr };
 	object_ptr<Ui::PlainShadow> _shadow;
-	std::array<std::unique_ptr<FeedData>, 3> _data;
-	std::array<QPointer<FeedList>, 3> _lists;
-	bool _shown = true;
+	const std::unique_ptr<FeedData> _data;
+	object_ptr<FeedList> _list;
 
 };
 
 class Memento final : public Window::SectionMemento {
 public:
-	explicit Memento(Tab tab = Tab::New);
-
 	object_ptr<Window::SectionWidget> createWidget(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller,
 		Window::Column column,
 		const QRect &geometry) override;
-
-	[[nodiscard]] Tab tab() const {
-		return _tab;
-	}
-
-private:
-	Tab _tab = Tab::New;
-
 };
 
 void ShowFeed(not_null<Window::SessionController*> controller);

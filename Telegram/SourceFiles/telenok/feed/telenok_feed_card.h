@@ -249,33 +249,14 @@ private:
 
 };
 
-// The feed's header as iOS's (TelenokFeedHeaderSwitch): «Новое / Подписки /
-// Мои» in a capsule in the middle, the round «write a post» on the right.
+// The feed's header: its name, nothing to switch and nothing to write (OD-340).
 class FeedHeader final : public Ui::RpWidget {
 public:
-	FeedHeader(QWidget *parent, int active, Fn<void()> compose);
-
-	void setActive(int index);
-	[[nodiscard]] int active() const;
-	[[nodiscard]] rpl::producer<int> activated() const;
-	// Room on the left (a back button).
-	void setLeftSkip(int skip);
-	[[nodiscard]] QRect sectionRect(int index) const;
+	explicit FeedHeader(QWidget *parent);
 
 private:
 	int resizeGetHeight(int newWidth) override;
 	void paintEvent(QPaintEvent *e) override;
-	void mousePressEvent(QMouseEvent *e) override;
-	void mouseMoveEvent(QMouseEvent *e) override;
-
-	[[nodiscard]] QRect capsuleRect() const;
-	[[nodiscard]] QRect composeRect() const;
-
-	const Fn<void()> _compose;
-	std::vector<QString> _labels;
-	int _active = 0;
-	int _leftSkip = 0;
-	rpl::event_stream<int> _activated;
 
 };
 

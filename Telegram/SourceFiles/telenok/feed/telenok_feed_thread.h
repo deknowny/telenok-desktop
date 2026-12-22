@@ -12,20 +12,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 class QNetworkAccessManager;
 
-namespace Main {
-class Session;
-} // namespace Main
-
 namespace Telenok::Feed {
 
-// Telenok's own thread of a server post (app_thread, iOS 100033): the post
+// Telenok's own thread of a server post on the guest's screen and in the
+// demo (with an account comments are Telegram's own, OD-340): the post
 // on top, the comments as a tree with the commenters' photos, the field
 // when the server lets the reader write. A comment's menu: «Ответить»,
 // «Удалить» (one's own), «Скрыть» (the post's author), «Пожаловаться».
 struct ThreadDescriptor {
 	CardData card;
 	QString postId;
-	Main::Session *session = nullptr; // None: a guest or the demo.
 	std::optional<CommentsPage> page; // Known already (the demo).
 	Fn<void()> back;
 };

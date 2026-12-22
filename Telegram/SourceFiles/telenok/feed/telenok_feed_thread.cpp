@@ -8,7 +8,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/unixtime.h"
 #include "lang/lang_keys.h"
-#include "main/main_session.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "ui/controls/send_button.h"
 #include "ui/empty_userpic.h"
@@ -410,16 +409,7 @@ ThreadScreen::ThreadScreen(
 }
 
 void ThreadScreen::load() {
-	if (!_descriptor.session) {
-		applyPage(CommentsPage{ .postId = _descriptor.postId });
-		return;
-	}
-	Link::For(_descriptor.session)->requestThread(
-		_descriptor.postId,
-		crl::guard(this, [=](std::optional<CommentsPage> page) {
-			applyPage(page.value_or(
-				CommentsPage{ .postId = _descriptor.postId }));
-		}));
+	applyPage(CommentsPage{ .postId = _descriptor.postId });
 }
 
 void ThreadScreen::applyPage(CommentsPage page) {
@@ -483,37 +473,19 @@ void ThreadScreen::send() {
 	};
 	_field->clear();
 	_replyTo = std::nullopt;
-	if (!_descriptor.session) {
-		// The demo: the reader's own answer, kept here.
-		auto max = int64_t(0);
-		for (const auto &comment : _list->comments()) {
-			max = std::max(max, comment.messageId);
-		}
-		added(Comment{
-			.messageId = max + 1,
-			.replyTo = replyTo,
-			.text = text,
-			.date = int64_t(base::unixtime::now()) * 1000,
-			.author = CommentAuthor{ .id = 777001, .name = u"Вы"_q },
-			.own = true,
-		});
-		return;
+	// The demo: the reader's own answer, kept here.
+	auto max = int64_t(0);
+	for (const auto &comment : _list->comments()) {
+		max = std::max(max, comment.messageId);
 	}
-	Link::For(_descriptor.session)->sendComment(
-		_descriptor.postId,
-		text,
-		replyTo,
-		crl::guard(this, [=](std::optional<Comment> comment) {
-			if (comment) {
-				comment->own = true;
-				added(std::move(*comment));
-			} else {
-				toast(tr::lng_telenok_thread_failed(tr::now));
-				if (_field && _field->getLastText().isEmpty()) {
-					_field->setText(text);
-				}
-			}
-		}));
+	added(Comment{
+		.messageId = max + 1,
+		.replyTo = replyTo,
+		.text = text,
+		.date = int64_t(base::unixtime::now()) * 1000,
+		.author = CommentAuthor{ .id = 777001, .name = u"Вы"_q },
+		.own = true,
+	});
 }
 
 void ThreadScreen::showMenu(const Comment &comment, QPoint global) {
@@ -555,49 +527,18 @@ void ThreadScreen::showMenu(const Comment &comment, QPoint global) {
 }
 
 void ThreadScreen::remove(const Comment &comment) {
-	const auto id = comment.messageId;
-	const auto drop = [=] {
-		auto comments = _list->comments();
-		comments.erase(
-			ranges::remove(comments, id, &Comment::messageId),
-			end(comments));
-		if (_page) {
-			_page->comments = comments;
-		}
-		_list->setComments(std::move(comments));
-	};
-	if (!_descriptor.session) {
-		drop();
-		return;
+	auto comments = _list->comments();
+	comments.erase(
+		ranges::remove(comments, comment.messageId, &Comment::messageId),
+		end(comments));
+	if (_page) {
+		_page->comments = comments;
 	}
-	Link::For(_descriptor.session)->removeComment(
-		_descriptor.postId,
-		id,
-		crl::guard(this, [=](bool done) {
-			if (done) {
-				drop();
-			} else {
-				toast(tr::lng_telenok_feed_report_failed(tr::now));
-			}
-		}));
+	_list->setComments(std::move(comments));
 }
 
 void ThreadScreen::report(const Comment &comment, ReportReason reason) {
-	if (!_descriptor.session) {
-		toast(tr::lng_telenok_feed_report_sent(tr::now));
-		return;
-	}
-	Link::For(_descriptor.session)->reportComment(
-		_descriptor.postId,
-		comment.messageId,
-		reason,
-		crl::guard(this, [=](ReportOutcome outcome) {
-			toast((outcome == ReportOutcome::Sent)
-				? tr::lng_telenok_feed_report_sent(tr::now)
-				: (outcome == ReportOutcome::TooMany)
-				? tr::lng_telenok_feed_report_too_many(tr::now)
-				: tr::lng_telenok_feed_report_failed(tr::now));
-		}));
+	toast(tr::lng_telenok_feed_report_sent(tr::now));
 }
 
 void ThreadScreen::toast(const QString &text) {

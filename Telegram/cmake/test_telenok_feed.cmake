@@ -16,12 +16,8 @@ PRIVATE
     telenok/feed/telenok_feed_api.h
     telenok/feed/telenok_feed_config.cpp
     telenok/feed/telenok_feed_config.h
-    telenok/feed/telenok_feed_events.cpp
-    telenok/feed/telenok_feed_events.h
     telenok/feed/telenok_feed_inline.cpp
     telenok/feed/telenok_feed_inline.h
-    telenok/feed/telenok_feed_interests.cpp
-    telenok/feed/telenok_feed_interests.h
     tests/test_telenok_feed.cpp
     tests/test_telenok_feed_fixtures.h
     tests/test_telenok_feed_pch.h

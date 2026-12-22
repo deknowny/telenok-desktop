@@ -19,7 +19,7 @@ namespace Telenok::Feed {
 // The round «Лента» button at the bottom left of the chat list (owner
 // Q-442): opens the feed on the right, where a chat's history goes. While
 // the feed is shown it is filled with the accent and leads back; otherwise
-// a dot says the server has posts the reader has not seen.
+// a dot says the person's channels have posts newer than the last visit.
 void SetupFeedButton(
 	not_null<Ui::RpWidget*> dialogs,
 	not_null<Window::SessionController*> controller);

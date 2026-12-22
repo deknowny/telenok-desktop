@@ -17,8 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <vector>
 
 // Telenok's feed server (garvis telenok/server, contract openapi.yaml /v1):
-// it ranks channel posts, the app shows them as Telegram's own messages read
-// with the person's session and tells the server what was read and done.
+// it gives the guest's posts. There is no request here that tells it what a
+// person reads or likes (OD-340).
 // The protocol is the iOS client's TelenokFeedProtocol, by meaning.
 namespace Telenok::Feed {
 
@@ -47,11 +47,6 @@ struct HttpRequest {
 	int limit,
 	const QString &token,
 	std::optional<int> topicId = std::nullopt);
-[[nodiscard]] std::optional<HttpRequest> MineRequest(
-	const QUrl &server,
-	const std::optional<QString> &cursor,
-	int limit,
-	const QString &token);
 [[nodiscard]] std::optional<HttpRequest> CommentsRequest(
 	const QUrl &server,
 	const QString &postId,
@@ -59,23 +54,6 @@ struct HttpRequest {
 [[nodiscard]] HttpRequest AuthRequest(
 	const QUrl &server,
 	const QString &initData);
-// The body is Outbox::Body of the lines.
-[[nodiscard]] HttpRequest EventsRequest(
-	const QUrl &server,
-	const QByteArray &body,
-	const QString &token);
-[[nodiscard]] HttpRequest VisualityRequest(
-	const QUrl &server,
-	double visuality,
-	const QString &token);
-[[nodiscard]] HttpRequest TopicsProfileRequest(
-	const QUrl &server,
-	const std::map<int, double> &topics,
-	int version,
-	const QString &token);
-[[nodiscard]] HttpRequest TopicsRequest(
-	const QUrl &server,
-	const QString &token = QString());
 
 enum class ReportReason {
 	Spam,
@@ -275,59 +253,6 @@ struct FeedPage {
 };
 // A post the app cannot read is left out, not the whole page.
 [[nodiscard]] std::optional<FeedPage> ParseFeedPage(const QByteArray &json);
-
-struct PostActivity {
-	int impressions = 0;
-	int readers = 0;
-	int readThrough = 0;
-	int likes = 0;
-	int comments = 0;
-	int channelOpens = 0;
-	int shares = 0;
-	int showLess = 0;
-
-	[[nodiscard]] int readThroughPercent() const;
-
-	friend inline bool operator==(
-		const PostActivity &,
-		const PostActivity &) = default;
-};
-
-struct MinePage {
-	struct Item {
-		ServerPost post;
-		PostActivity activity;
-	};
-	struct Week {
-		int days = 0;
-		int posts = 0;
-		PostActivity activity;
-	};
-	struct Empty {
-		QString kind; // guest | no_posts
-		QString text;
-	};
-	std::vector<Item> items;
-	std::optional<QString> nextCursor;
-	std::optional<Week> week;
-	std::optional<Empty> empty;
-};
-[[nodiscard]] std::optional<MinePage> ParseMinePage(const QByteArray &json);
-
-struct TopicOrder {
-	struct Topic {
-		int id = 0;
-		QString label;
-		bool mine = false;
-		QStringList terms;
-	};
-	std::vector<Topic> topics;
-
-	// Chips in the reader's order: a chip takes the place of the first
-	// topic whose label or terms name it, the rest keep their order after.
-	[[nodiscard]] QStringList order(const QStringList &chips) const;
-};
-[[nodiscard]] std::optional<TopicOrder> ParseTopicOrder(const QByteArray &json);
 
 struct CommentScore {
 	double score = 0.;

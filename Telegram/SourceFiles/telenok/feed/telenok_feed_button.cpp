@@ -7,8 +7,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_button.h"
 
 #include "base/timer.h"
+#include "data/data_channel.h"
+#include "data/data_session.h"
+#include "history/history.h"
+#include "history/history_item.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "storage/storage_account.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/feed/telenok_feed_section.h"
 #include "ui/painter.h"
@@ -21,12 +26,27 @@ namespace Telenok::Feed {
 namespace {
 
 constexpr auto kCheckDelay = crl::time(15000);
-constexpr auto kCheckInterval = crl::time(15 * 60 * 1000);
+constexpr auto kCheckInterval = crl::time(60 * 1000);
+constexpr auto kCheckChannels = 200;
+constexpr auto kSeenPref = "telenok_feed_seen_date";
 
 [[nodiscard]] auto &Shown() {
 	static auto result = std::map<
 		not_null<Window::SessionController*>,
 		rpl::variable<bool>>();
+	return result;
+}
+
+// The date of the newest post among the person's channels, by the chats
+// list alone: nothing is asked from anywhere.
+[[nodiscard]] TimeId NewestPostDate(not_null<Main::Session*> session) {
+	auto result = TimeId();
+	for (const auto &channel : FollowedChannels(session, kCheckChannels)) {
+		const auto history = session->data().historyLoaded(channel);
+		if (const auto last = history ? history->lastMessage() : nullptr) {
+			result = std::max(result, last->date());
+		}
+	}
 	return result;
 }
 
@@ -80,10 +100,17 @@ void SetupFeedButton(
 		if (state->shown) {
 			return;
 		}
-		Link::For(session)->checkNewPosts(crl::guard(button, [=](bool fresh) {
+		const auto seen = session->local().readPref<quint64>(kSeenPref, 0);
+		const auto fresh = quint64(NewestPostDate(session)) > seen;
+		if (state->fresh != fresh) {
 			state->fresh = fresh;
 			button->update();
-		}));
+		}
+	};
+	const auto markSeen = [=] {
+		session->local().writePref<quint64>(
+			kSeenPref,
+			quint64(NewestPostDate(session)));
 	};
 	state->timer.setCallback(check);
 	state->timer.callOnce(kCheckDelay);
@@ -91,6 +118,9 @@ void SetupFeedButton(
 	FeedShownValue(
 		controller
 	) | rpl::on_next([=](bool shown) {
+		if (shown || state->shown) {
+			markSeen();
+		}
 		state->shown = shown;
 		if (shown) {
 			state->fresh = false;

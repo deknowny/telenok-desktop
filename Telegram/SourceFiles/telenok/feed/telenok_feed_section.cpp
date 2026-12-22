@@ -6,28 +6,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_section.h"
 
-#include "data/data_chat_participant_status.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
-#include "storage/storage_account.h"
+#include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_button.h"
 #include "telenok/feed/telenok_feed_card.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/feed/telenok_feed_list.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/buttons.h"
-#include "ui/widgets/discrete_sliders.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
-#include "ui/widgets/popup_menu.h"
 #include "ui/widgets/shadow.h"
 #include "ui/ui_utility.h"
 #include "window/window_adaptive.h"
 #include "window/window_session_controller.h"
-#include "window/window_session_controller_link_info.h"
 #include "styles/style_info.h"
 #include "styles/style_layers.h"
-#include "styles/style_menu_icons.h"
 #include "styles/style_telenok_feed.h"
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
@@ -37,39 +32,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtNetwork/QNetworkRequest>
 
 namespace Telenok::Feed {
-namespace {
-
-constexpr auto kVisualityPref = "telenok_feed_visuality_choice";
-constexpr auto kTabPref = "telenok_feed_tab";
-
-[[nodiscard]] int TabIndex(Tab tab) {
-	return (tab == Tab::New) ? 0 : (tab == Tab::Following) ? 1 : 2;
-}
-
-[[nodiscard]] Tab TabFromIndex(int index) {
-	return (index == 1) ? Tab::Following : (index == 2) ? Tab::Mine : Tab::New;
-}
-
-[[nodiscard]] double Visuality(not_null<Main::Session*> session) {
-	const auto stored = session->local().readPref<QByteArray>(kVisualityPref);
-	auto ok = false;
-	const auto value = stored.toDouble(&ok);
-	return ok ? value : 0.5;
-}
-
-} // namespace
 
 Section::Section(
 	QWidget *parent,
-	not_null<Window::SessionController*> controller,
-	Tab tab)
+	not_null<Window::SessionController*> controller)
 : Window::SectionWidget(parent, controller)
-, _tab(tab)
-, _topBar(this, TabIndex(tab), [=] { writePost(); })
-, _shadow(this) {
+, _topBar(this)
+, _shadow(this)
+, _data(std::make_unique<FeedData>(&controller->session()))
+, _list(this, controller, _data.get()) {
 	setupTopBar();
-	showTab(tab);
-	Link::For(&controller->session())->start(Visuality(&controller->session()));
+	_shadow->raise();
 	SetFeedShown(controller, true);
 }
 
@@ -85,44 +58,8 @@ void Section::setupTopBar() {
 	controller()->adaptive().oneColumnValue(
 	) | rpl::on_next([=](bool one) {
 		_back->setVisible(one);
-		_topBar->setLeftSkip(one ? _back->width() : 0);
 		updateControlsGeometry();
 	}, lifetime());
-
-	_topBar->activated(
-	) | rpl::on_next([=](int index) {
-		showTab(TabFromIndex(index));
-	}, _topBar->lifetime());
-}
-
-void Section::showTab(Tab tab) {
-	const auto index = TabIndex(tab);
-	const auto session = &controller()->session();
-	if (!_data[index]) {
-		_data[index] = std::make_unique<FeedData>(session, tab);
-	}
-	if (!_lists[index]) {
-		_lists[index] = Ui::CreateChild<FeedList>(
-			this,
-			controller(),
-			_data[index].get(),
-			crl::guard(this, [=](Tab tab) {
-				showTab(tab);
-			}));
-	}
-	_tab = tab;
-	_topBar->setActive(index);
-	session->local().writePref<QByteArray>(
-		kTabPref,
-		QByteArray::number(index));
-	for (auto i = 0; i != int(_lists.size()); ++i) {
-		if (const auto list = _lists[i].data()) {
-			list->setVisible(i == index);
-			list->setActive(_shown && i == index);
-		}
-	}
-	updateControlsGeometry();
-	_shadow->raise();
 }
 
 void Section::updateControlsGeometry() {
@@ -133,29 +70,11 @@ void Section::updateControlsGeometry() {
 	}
 	const auto top = _topBar->height();
 	_shadow->setGeometry(0, top, width(), st::lineWidth);
-	const auto rect = QRect(
-		0,
-		top,
-		width(),
-		std::max(height() - top, 0));
-	for (const auto &list : _lists) {
-		if (list) {
-			list->setGeometry(rect);
-		}
-	}
+	_list->setGeometry(0, top, width(), std::max(height() - top, 0));
 }
 
 void Section::resizeEvent(QResizeEvent *e) {
 	updateControlsGeometry();
-}
-
-void Section::showAnimatedHook(const Window::SectionSlideParams &params) {
-	_shown = false;
-}
-
-void Section::showFinishedHook() {
-	_shown = true;
-	showTab(_tab);
 }
 
 QPixmap Section::grabForShowAnimation(
@@ -173,20 +92,11 @@ QPixmap Section::grabForShowAnimation(
 bool Section::showInternal(
 		not_null<Window::SectionMemento*> memento,
 		const Window::SectionShow &params) {
-	if (const auto feed = dynamic_cast<Memento*>(memento.get())) {
-		showTab(feed->tab());
-		return true;
-	}
-	return false;
+	return (dynamic_cast<Memento*>(memento.get()) != nullptr);
 }
 
 std::shared_ptr<Window::SectionMemento> Section::createMemento() {
-	for (const auto &list : _lists) {
-		if (list) {
-			list->setActive(false);
-		}
-	}
-	return std::make_shared<Memento>(_tab);
+	return std::make_shared<Memento>();
 }
 
 bool Section::floatPlayerHandleWheelEvent(QEvent *e) {
@@ -197,17 +107,6 @@ QRect Section::floatPlayerAvailableRect() {
 	return mapToGlobal(rect());
 }
 
-void Section::writePost() {
-	controller()->showPeerByLink(Window::PeerByLinkInfo{
-		.usernameOrId = BotUsername(),
-		.resolveType = Window::ResolveType::BotStart,
-		.startToken = u"post"_q,
-	});
-}
-
-Memento::Memento(Tab tab) : _tab(tab) {
-}
-
 object_ptr<Window::SectionWidget> Memento::createWidget(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller,
@@ -216,16 +115,13 @@ object_ptr<Window::SectionWidget> Memento::createWidget(
 	if (column == Window::Column::Third) {
 		return nullptr;
 	}
-	auto result = object_ptr<Section>(parent, controller, _tab);
+	auto result = object_ptr<Section>(parent, controller);
 	result->setGeometry(geometry);
 	return result;
 }
 
 void ShowFeed(not_null<Window::SessionController*> controller) {
-	const auto stored = controller->session().local().readPref<QByteArray>(
-		kTabPref);
-	controller->showSection(
-		std::make_shared<Memento>(TabFromIndex(stored.toInt())));
+	controller->showSection(std::make_shared<Memento>());
 }
 
 void ShowServerBox(not_null<Window::SessionController*> controller) {

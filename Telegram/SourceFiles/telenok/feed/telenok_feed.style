@@ -206,16 +206,10 @@ telenokCardLinkTextLines: 4;
 telenokCardCommentsIcon: icon {{ "history_comments", msgInServiceFg }};
 telenokCardArrow: icon {{ "history_comments_open", msgInServiceFg }};
 telenokCardEyeIcon: icon {{ "history_views", msgInDateFg }};
-telenokCardCompose: icon {{ "menu/edit", activeButtonFg }};
-telenokCardComposeSize: 36px;
 
 // The header: «Новое / Подписки / Мои» as iOS's capsule, the compose button.
 telenokHeaderHeight: 54px;
-telenokHeaderSwitchHeight: 32px;
-telenokHeaderSwitchPadding: 2px;
-telenokHeaderSwitchWidth: 270px;
 telenokHeaderFont: font(13px semibold);
-telenokHeaderRight: 12px;
 
 // Telenok's own thread (app_thread): the post, the tree, the field.
 telenokThreadIndent: 20px;

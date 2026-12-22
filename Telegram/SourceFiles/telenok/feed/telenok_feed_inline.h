@@ -145,23 +145,6 @@ using EventsReply = std::variant<EventsAck, EventsResult>;
 [[nodiscard]] std::optional<EventsReply> ParseEventsReply(
 	const QByteArray &json);
 
-// An events batch cut into `t1 ev` queries.
-struct EventsBatch {
-	static constexpr auto kMaxParts = 16;
-
-	QString id;
-	std::vector<QByteArray> lines;
-	std::vector<QString> queries;
-
-	// The first lines of `lines` that fit in maxParts queries (halving
-	// until they do); nullopt when not even one line fits.
-	[[nodiscard]] static std::optional<EventsBatch> Make(
-		const std::vector<QByteArray> &lines,
-		const QString &id,
-		int maxParts = kMaxParts);
-	[[nodiscard]] static QString NewId();
-};
-
 // HTTPS first; when it does not answer at all the feed goes through inline
 // queries until HTTPS is probed again: 30 s after it failed, then twice as
 // long each time, at most 10 minutes. Inline backs off the same way.
