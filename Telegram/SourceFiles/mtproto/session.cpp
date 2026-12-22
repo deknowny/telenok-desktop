@@ -13,6 +13,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "base/unixtime.h"
+#include "mtproto/mtproto_dc_options.h"
+#include "telenok/net/telenok_local_router.h"
 #include "test/test_l10n_seams.h"
 
 namespace MTP {
@@ -252,7 +254,16 @@ void Session::refreshOptions() {
 	const auto &settings = Core::App().settings().proxy();
 	const auto &proxy = settings.selected();
 	const auto isEnabled = settings.isEnabled();
-	const auto proxyType = (isEnabled ? proxy.type : ProxyData::Type::None);
+	// Telenok: without a proxy of the user's, mthell's router. The CDN DCs
+	// are not known to the public proxies: straight to them.
+	const auto cdn = (_instance->dcOptions().dcType(_shiftedDcId)
+		== DcType::Cdn);
+	const auto used = isEnabled
+		? proxy
+		: cdn
+		? ProxyData()
+		: Telenok::Net::LocalRouterProxy();
+	const auto proxyType = used.type;
 	const auto useTcp = (proxyType != ProxyData::Type::Http);
 	const auto useHttp = (proxyType != ProxyData::Type::Mtproto)
 		&& (proxyType != ProxyData::Type::Web);
@@ -262,7 +273,7 @@ void Session::refreshOptions() {
 		_instance->systemLangCode(),
 		_instance->cloudLangCode(),
 		_instance->langPackName(),
-		(isEnabled ? proxy : ProxyData()),
+		used,
 		useIPv4,
 		useIPv6,
 		useHttp,

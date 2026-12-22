@@ -2201,6 +2201,8 @@ PRIVATE
     telenok/feed/telenok_feed_section.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
+    telenok/net/telenok_local_router.cpp
+    telenok/net/telenok_local_router.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_links.cpp
@@ -3083,6 +3085,30 @@ PRIVATE
     TDESKTOP_API_HASH=${TDESKTOP_API_HASH}
     G_LOG_DOMAIN="Telegram"
 )
+
+# Telenok: mthell's engine, a prebuilt static library with its header
+# (include/mthell_engine.h, lib/). Without it the app connects as usual.
+set(TELENOK_MTHELL_DIR "" CACHE PATH "Directory with mthell's prebuilt engine.")
+if (NOT TELENOK_MTHELL_DIR STREQUAL "")
+    if (WIN32)
+        set(telenok_mthell_lib "${TELENOK_MTHELL_DIR}/lib/mthell_engine_ffi.lib")
+    else()
+        set(telenok_mthell_lib "${TELENOK_MTHELL_DIR}/lib/libmthell_engine_ffi.a")
+    endif()
+    if (NOT EXISTS "${telenok_mthell_lib}")
+        message(FATAL_ERROR "No mthell engine at ${telenok_mthell_lib}")
+    endif()
+    target_sources(Telegram PRIVATE
+        ${src_loc}/telenok/net/telenok_stream_host.cpp
+        ${src_loc}/telenok/net/telenok_stream_host.h
+    )
+    target_include_directories(Telegram SYSTEM PRIVATE "${TELENOK_MTHELL_DIR}/include")
+    target_compile_definitions(Telegram PRIVATE TELENOK_MTHELL)
+    target_link_libraries(Telegram PRIVATE "${telenok_mthell_lib}")
+    if (WIN32)
+        target_link_libraries(Telegram PRIVATE ntdll userenv ws2_32 bcrypt)
+    endif()
+endif()
 
 get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if (APPLE

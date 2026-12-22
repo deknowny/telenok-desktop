@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/openssl_help.h"
 #include "base/unixtime.h"
 #include "base/platform/base_platform_info.h"
+#include "telenok/net/telenok_local_router.h"
 
 #include <ksandbox.h>
 #include <zlib.h>
@@ -718,8 +719,9 @@ void SessionPrivate::tryToSend() {
 			: _instance->systemVersion();
 		const auto appVersion = ComputeAppVersion();
 		const auto proxyType = _options->proxy.type;
-		const auto mtprotoProxy = (proxyType == ProxyData::Type::Mtproto)
-			|| (proxyType == ProxyData::Type::Web);
+		const auto mtprotoProxy = ((proxyType == ProxyData::Type::Mtproto)
+			|| (proxyType == ProxyData::Type::Web))
+			&& !Telenok::Net::IsLocalRouter(_options->proxy); // Telenok.
 		const auto clientProxyFields = mtprotoProxy
 			? MTP_inputClientProxy(
 				MTP_string(_options->proxy.host),

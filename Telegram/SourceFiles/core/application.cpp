@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/unixtime.h"
 #include "core/core_screenshot_protection.h"
 #include "core/core_settings.h"
+#include "telenok/net/telenok_local_router.h"
 #include "telenok/telenok_links.h"
 #include "core/update_checker.h"
 #include "core/shortcuts.h"
@@ -291,6 +292,7 @@ Application::~Application() {
 	_private->proxyRotation = nullptr;
 	_domain->finish();
 	MTP::WebProxy::Transport::Shutdown();
+	Telenok::Net::FinishLocalRouter(); // Telenok.
 
 	Local::finish();
 
@@ -2099,6 +2101,15 @@ void Application::refreshGlobalProxy() {
 		MTP::WebProxy::Transport::Deactivate();
 	}
 	Sandbox::Instance().refreshGlobalProxy();
+
+	// Telenok: mthell's local router while the user has no proxy.
+	Telenok::Net::RefreshLocalRouter([=] {
+		if (_domain->started()) {
+			for (const auto &[index, account] : _domain->accounts()) {
+				account->mtp().restart();
+			}
+		}
+	});
 }
 
 void QuitAttempt() {

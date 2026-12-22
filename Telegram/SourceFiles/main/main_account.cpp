@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/serialize_peer.h"
 #include "storage/storage_account.h"
 #include "storage/storage_domain.h" // Storage::StartResult.
+#include "telenok/net/telenok_local_router.h"
 #include "tgw/tgw_storage.h"
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
@@ -445,6 +446,12 @@ void Account::startMtp(std::unique_ptr<MTP::Config> config) {
 			local().writeMtpData();
 			*writingKeys = false;
 		});
+	}, _mtp->lifetime());
+
+	// Telenok: mthell's local router connects to the same addresses.
+	_mtp->dcOptions().changed(
+	) | rpl::on_next([=] {
+		Telenok::Net::SetLocalRouterDcOptions(_mtp->dcOptions());
 	}, _mtp->lifetime());
 
 	const auto writingConfig = _lifetime.make_state<bool>(false);
