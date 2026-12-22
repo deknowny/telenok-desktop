@@ -8,11 +8,9 @@
 #   01-start           first screen: the guest feed (log-in card, the feed)
 #   02-settings        the log-in column's menu button: language, connection/proxy
 #   03-settings-closed after Escape
-#   04-next            Enter on the intro: QR login screen
-#   05-phone           click on "Log in using phone number" (under the QR code)
+#   04-next            Enter: the QR login screen
+#   05-phone           a second start, "Log in by phone number" of the guest screen
 #   06-phone-back      after Escape
-#   07-guest-popover   a second start: «Войдите, чтобы подписаться» at the
-#                      first channel post (TELENOK_SCREENS_GUEST_POPOVER)
 #   10..16-demo-*      the feed's demo in the dark theme, in Russian (see below)
 set -u
 BIN=$1
@@ -60,34 +58,34 @@ click() {   # x y relative to the window
 
 shot 01-start
 
-click 22 27                         # the log-in column's menu button
+click 29 59                         # under the title bar: the log-in column's menu button
 sleep 3
 shot 02-settings
 xdotool key --window "$WIN" Escape
 sleep 2
 shot 03-settings-closed
 
-xdotool key --window "$WIN" Return  # "Start Messaging"
+xdotool key --window "$WIN" Return
 sleep 8
 shot 04-next
 
-click $(( WIDTH / 2 )) $(( HEIGHT - 75 ))   # "Log in using phone number"
+kill "$PID" 2>/dev/null
+sleep 2
+kill -9 "$PID" 2>/dev/null
+rm -rf "$WORKDIR"
+WORKDIR=$(mktemp -d)
+"$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
+PID=$!
+sleep 25
+WIN=$(xdotool search --onlyvisible --pid "$PID" 2>/dev/null | tail -1)
+xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
+click 189 449                       # "Log in by phone number"
 sleep 4
 shot 05-phone
 xdotool key --window "$WIN" Escape
 sleep 2
 shot 06-phone-back
 
-kill "$PID" 2>/dev/null
-sleep 2
-kill -9 "$PID" 2>/dev/null
-
-rm -rf "$WORKDIR"
-WORKDIR=$(mktemp -d)
-TELENOK_SCREENS_GUEST_POPOVER=1 "$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
-PID=$!
-sleep 30
-shot 07-guest-popover
 kill "$PID" 2>/dev/null
 sleep 2
 kill -9 "$PID" 2>/dev/null

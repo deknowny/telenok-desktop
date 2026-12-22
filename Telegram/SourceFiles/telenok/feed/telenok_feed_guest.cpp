@@ -328,21 +328,6 @@ void GuestScreen::addPosts(const std::vector<PersonPost> &posts) {
 		});
 		card->setCallbacks(std::move(callbacks));
 		card->setFirst(first);
-		if (qEnvironmentVariableIsSet("TELENOK_SCREENS_GUEST_POPOVER")
-			&& data.offerJoin
-			&& !_popover) {
-			// The CI screenshot of the log-in ask, without clicking blind.
-			crl::on_main(card, [=] {
-				const auto bubble = card->bubbleRect();
-				showPopover(
-					QRect(
-						card->mapToGlobal(bubble.topLeft()),
-						QSize(
-							st::telenokCardNameLeft,
-							st::telenokCardHeaderTop + st::telenokCardAvatar)),
-					tr::lng_telenok_guest_subscribe(tr::now));
-			});
-		}
 	}
 	_posts->resizeToWidth(_scroll->width());
 }
