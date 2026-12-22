@@ -44,12 +44,15 @@ private:
 	struct Entry {
 		Post post;
 		QPointer<PostCard> card;
+		// «Ещё N от канала» under the card.
+		QPointer<Ui::RpWidget> more;
 	};
 
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 
 	void refreshEntries();
+	void addMore(Entry &entry, FullMsgId first, int count);
 	void layoutContent();
 	void updateGeometry();
 	void checkPreload();
@@ -72,6 +75,8 @@ private:
 	const std::unique_ptr<QNetworkAccessManager> _network;
 	QPointer<Ui::RpWidget> _content;
 	std::vector<Entry> _entries;
+	// The runs of one channel the reader opened, by the first folded post.
+	base::flat_set<FullMsgId> _openedRuns;
 	base::unique_qptr<Ui::PopupMenu> _menu;
 	Ui::Text::String _emptyText = { 1 };
 

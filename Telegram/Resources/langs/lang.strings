@@ -9508,6 +9508,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_telenok_feed_server_status" = "HTTP {status}.";
 "lng_telenok_feed_server_fail" = "No answer: {error}";
 "lng_telenok_feed_server_bad" = "This is not an http(s) address.";
+"lng_telenok_feed_channel_show" = "Show in Feed";
+"lng_telenok_feed_channel_hide" = "Don't Show in Feed";
+"lng_telenok_feed_more_from_channel" = "{amount} more from this channel";
 "lng_telenok_feed_not_interested" = "Show less like this";
 "lng_telenok_feed_report" = "Report";
 "lng_telenok_feed_report_spam" = "Spam";
