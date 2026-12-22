@@ -5,10 +5,10 @@
 # is typed into it and no login happens, so no keys or user data can appear.
 # Screens (best effort, every step is attempted even if the previous one did not
 # change anything; the whole screen is captured):
-#   01-start           intro, first screen
-#   02-settings        intro "Settings" button (top right): language, connection/proxy
+#   01-start           first screen: the guest feed (log-in card, the feed)
+#   02-settings        the log-in column's menu button: language, connection/proxy
 #   03-settings-closed after Escape
-#   04-next            Enter on the intro: QR login screen
+#   04-next            Enter: the QR login screen
 #   05-phone           click on "Log in using phone number" (under the QR code)
 #   06-phone-back      after Escape
 param(
@@ -104,21 +104,20 @@ try {
     Focus-Window $h
     Save-Screen '01-start'
 
-    # Intro "Settings" round button in the top right corner of the window.
-    Click $h 1.0 -70 0.0 35
+    # The log-in column's menu button, under the title bar.
+    Click $h 0.0 20 0.0 51
     Start-Sleep -Seconds 3
     Save-Screen '02-settings'
     Send-Key $h '{ESC}'
     Start-Sleep -Seconds 2
     Save-Screen '03-settings-closed'
 
-    # "Start Messaging" is the default button of the intro.
     Send-Key $h '{ENTER}'
     Start-Sleep -Seconds 8
     Save-Screen '04-next'
 
     # "Log in using phone number" link under the QR code.
-    Click $h 0.5 0 1.0 -75
+    Click $h 0.5 0 0.0 490
     Start-Sleep -Seconds 4
     Save-Screen '05-phone'
     Send-Key $h '{ESC}'
