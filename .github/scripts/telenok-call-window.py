@@ -128,6 +128,13 @@ def blocks(data, frequency):
     return result
 
 
+def processor():
+    """Busy and idle time of all the processors since the start."""
+    times = [int(one) for one in Path("/proc/stat").read_text().splitlines()[0].split()[1:9]]
+    idle = times[3] + times[4]
+    return sum(times) - idle, idle
+
+
 def heard(data, frequency):
     """Milliseconds of the tone in each second of the recording."""
     found = blocks(data, frequency)
@@ -185,9 +192,9 @@ class App:
             log="app-%s.log" % self.name)
         self.left = left
 
-    async def listen(self, seconds):
+    async def listen(self, seconds, sink="ear"):
         process = await asyncio.create_subprocess_exec(
-            "parec", "-s", self.pulse, "--device=ear.monitor", "--rate=%d" % RATE, "--channels=1",
+            "parec", "-s", self.pulse, "--device=%s.monitor" % sink, "--rate=%d" % RATE, "--channels=1",
             "--format=s16le", "--latency-msec=50", stdout=asyncio.subprocess.PIPE)
         data = b""
         end = time.monotonic() + seconds
@@ -423,14 +430,20 @@ async def run(binary, sources, folder, out):
         raise Failed("the server has not seen «%s» in %d s" % (name, seconds))
 
     async def listen(name, seconds):
-        recorded = await asyncio.gather(a.listen(seconds), b.listen(seconds))
-        for app, data in zip((a, b), recorded):
-            with wave.open(str(out / ("%s-%s.wav" % (name.replace(" ", "-"), app.name))), "wb") as file:
+        # The microphones too: a gap that is there already is the stand's own.
+        before = processor()
+        recorded = await asyncio.gather(a.listen(seconds), b.listen(seconds),
+                                        a.listen(seconds, "mic"), b.listen(seconds, "mic"))
+        busy, idle = (now - then for now, then in zip(processor(), before))
+        result["microphones, " + name] = {"A": heard(recorded[2], TONES["A"]), "B": heard(recorded[3], TONES["B"])}
+        result["processor, " + name] = "%d %%" % (100 * busy / max(1, busy + idle))
+        for who, data in zip(("A", "B", "A-mic", "B-mic"), recorded):
+            with wave.open(str(out / ("%s-%s.wav" % (name.replace(" ", "-"), who))), "wb") as file:
                 file.setnchannels(1)
                 file.setsampwidth(2)
                 file.setframerate(RATE)
                 file.writeframes(data)
-        return recorded
+        return recorded[:2]
 
     async def ears(name, seconds, wanted):
         recorded = await listen(name, seconds)
