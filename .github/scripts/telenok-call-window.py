@@ -137,7 +137,9 @@ class App:
         self.spawn("pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
                    "--disable-shm=yes", "-L", "module-native-protocol-unix auth-anonymous=1 socket=" + self.pulse[5:],
                    "-L", "module-null-sink sink_name=ear", "-L", "module-null-sink sink_name=mic",
-                   env={"PULSE_RUNTIME_PATH": str(self.folder / "pulse"), "HOME": str(self.folder)},
+                   # No session bus: there two sound servers would fight for one name.
+                   env={"PULSE_RUNTIME_PATH": str(self.folder / "pulse"), "HOME": str(self.folder),
+                        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent"},
                    log="pulse-%s.log" % self.name)
         for _ in range(50):
             if Path(self.pulse[5:]).exists():
