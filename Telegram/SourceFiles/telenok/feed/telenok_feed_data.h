@@ -66,6 +66,8 @@ private:
 		not_null<ChannelData*> channel;
 		std::vector<StandalonePost> posts; // Newest first.
 		std::map<int64, StandaloneReason> hidden;
+		int read = 0; // Messages, service ones too.
+		int judged = 0; // Posts among the newest kProfileMessages.
 		TimeId oldest = 0; // The date read down to, 0 when not read yet.
 		bool exhausted = false;
 	};

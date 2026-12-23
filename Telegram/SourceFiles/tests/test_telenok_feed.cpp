@@ -634,6 +634,32 @@ void CheckStandalone() {
 	ExpectEq(count, 31, "posts");
 }
 
+// An autoposter's hidden posts came back once older pages, without buttons,
+// were loaded (iOS 1.4.4, 23.12).
+void CheckStandaloneDepth() {
+	auto posts = std::vector<StandalonePost>();
+	for (auto id = 90; id != 0; --id) {
+		posts.push_back({
+			.id = id,
+			.date = 1765000000 + id * 3600,
+			.text = u"Вакансия номер %1: ищем внимательного человека, который умеет писать тексты и держит слово."_q.arg(id),
+			.buttons = (id > 60),
+		});
+	}
+	for (const auto depth : { 30, 40, 60, 90 }) {
+		const auto hidden = StandaloneHidden(std::vector<StandalonePost>(
+			posts.begin(),
+			posts.begin() + depth));
+		for (auto id = 61; id <= 90; ++id) {
+			const auto i = hidden.find(id);
+			Expect(
+				(i != end(hidden))
+					&& (i->second == StandaloneReason::Autoposter),
+				QString::number(id) + " at depth " + QString::number(depth));
+		}
+	}
+}
+
 void CheckRuns() {
 	using Runs = std::vector<FeedRun>;
 	const auto feed = std::vector<uint64>{ 1, 1, 1, 1, 1, 2, 1, 1, 1 };
@@ -656,6 +682,7 @@ void CheckRuns() {
 		{ "api.reports", CheckReports },
 		{ "calls.relay", CheckCallRelay },
 		{ "feed.standalone", CheckStandalone },
+		{ "feed.standalone-depth", CheckStandaloneDepth },
 		{ "feed.runs", CheckRuns },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },

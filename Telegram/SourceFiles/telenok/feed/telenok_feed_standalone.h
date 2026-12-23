@@ -51,9 +51,16 @@ struct StandalonePost {
 	bool viaBot = false;
 };
 
-// One channel's posts to leave out, every message of a hidden album.
+// A channel is judged by this many of its newest messages, however many are
+// loaded (as iOS): judged by all of them, an autoposter turned plain on
+// a deeper page, and its hidden posts came in above those already read.
+inline constexpr auto kProfileMessages = 30;
+
+// One channel's posts to leave out, every message of a hidden album. The
+// channel is judged by its `judged` newest posts.
 [[nodiscard]] std::map<int64, StandaloneReason> StandaloneHidden(
-	std::vector<StandalonePost> posts);
+	std::vector<StandalonePost> posts,
+	int judged = kProfileMessages);
 
 // A stretch of the feed: the posts [from, till) as they are, then `folded`
 // more under one row.

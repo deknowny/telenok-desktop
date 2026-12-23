@@ -28,7 +28,8 @@ namespace {
 
 constexpr auto kDay = TimeId(86400);
 constexpr auto kRequestsAtOnce = 10;
-constexpr auto kPostsPerRequest = 20;
+// The first request brings what a channel is judged by.
+constexpr auto kPostsPerRequest = kProfileMessages;
 constexpr auto kMaxPostsPerRequest = 100;
 constexpr auto kMaxPostsPerChannel = 1400;
 constexpr auto kMaxChannels = 200;
@@ -262,14 +263,16 @@ void Subscriptions::received(
 			continue;
 		}
 		source.oldest = item->date();
+		const auto judged = (source.read++ < kProfileMessages);
 		if (!item->isService()) {
+			source.judged += judged ? 1 : 0;
 			source.posts.push_back(StandaloneFromItem(item));
 		}
 	}
 	source.exhausted = last
 		|| (source.posts.size() == was)
 		|| (int(source.posts.size()) >= kMaxPostsPerChannel);
-	source.hidden = StandaloneHidden(source.posts);
+	source.hidden = StandaloneHidden(source.posts, source.judged);
 	--_pending;
 	if (needsMore(source)) {
 		_queue.push_front(index);

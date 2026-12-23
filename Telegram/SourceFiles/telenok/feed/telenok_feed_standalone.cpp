@@ -156,7 +156,7 @@ struct Card {
 	return result;
 }
 
-// What a channel's loaded posts say about it.
+// What a channel's newest posts say about it.
 struct Profile {
 	std::set<QString> boilerplate;
 	bool wire = false;
@@ -294,9 +294,13 @@ struct Profile {
 } // namespace
 
 std::map<int64, StandaloneReason> StandaloneHidden(
-		std::vector<StandalonePost> posts) {
+		std::vector<StandalonePost> posts,
+		int judged) {
+	ranges::sort(posts, ranges::greater(), &StandalonePost::id);
+	const auto profile = ProfileOf(Cards(std::vector<StandalonePost>(
+		posts.begin(),
+		posts.begin() + std::clamp(judged, 0, int(posts.size())))));
 	auto cards = Cards(std::move(posts));
-	const auto profile = ProfileOf(cards);
 	ranges::stable_sort(cards, ranges::less(), [](const Card &card) {
 		return card.first.date;
 	});
