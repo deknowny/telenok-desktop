@@ -1,0 +1,107 @@
+[
+ {
+  "name": "blocking",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js'></script><script>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "version",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js?59'></script><script>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "in body",
+  "html": "<body><script src='https://telegram.org/js/telegram-web-app.js'></script><script>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "async onload",
+  "html": "<head><script async src='https://telegram.org/js/telegram-web-app.js' onload=\"R='load:'+!!Telegram.WebApp\" onerror=\"R='error'\"></script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "load:true"
+ },
+ {
+  "name": "defer before ready",
+  "html": "<head><script defer src='https://telegram.org/js/telegram-web-app.js'></script><script>document.addEventListener('DOMContentLoaded',()=>{R='dcl:'+!!(window.Telegram&&Telegram.WebApp)})</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "dcl:true"
+ },
+ {
+  "name": "added by code",
+  "html": "<head><script>var s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{R='load:'+!!Telegram.WebApp};s.onerror=()=>{R='error'};document.head.appendChild(s)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "load:true"
+ },
+ {
+  "name": "promise listeners",
+  "html": "<head><script>new Promise((a,b)=>{var s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.addEventListener('load',a);s.addEventListener('error',b);document.head.appendChild(s)}).then(()=>{R='ok:'+Telegram.WebApp.version},()=>{R='rejected'})</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "ok:9.6"
+ },
+ {
+  "name": "CSP",
+  "html": "<head><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'nonce-a' https://telegram.org; style-src 'unsafe-inline'\"><script src='https://telegram.org/js/telegram-web-app.js'></script><script nonce=a>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script nonce=a>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "SRI, this file",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js' integrity='sha384-Vfd/BDDodKSHihoWEYUp7viIzknmkv8bWNw7o3LJsq4ziOpCagWvXEZLJH5cAgh0' crossorigin='anonymous'></script><script>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "SRI, another file",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js' integrity='sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC' crossorigin='anonymous'></script><script>window.R='sync:'+(!!(window.Telegram&&Telegram.WebApp));</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "twice, one start",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js'></script><script>window.first=Telegram.WebApp</script><script src='https://telegram.org/js/telegram-web-app.js?2'></script><script>R='same:'+(first===Telegram.WebApp)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "same:true"
+ },
+ {
+  "name": "page without it",
+  "html": "<head><script>R='type:'+typeof window.Telegram</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "type:undefined"
+ },
+ {
+  "name": "other script fails as before",
+  "html": "<head><script src='https://telegram.org/js/none-such.js' onerror=\"R='error'\" onload=\"R='load'\"></script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "error"
+ },
+ {
+  "name": "iframe",
+  "html": "<body><script>addEventListener('message',e=>{if((''+e.data).startsWith('frame'))R=e.data})</script><iframe srcdoc=\"<head><script src='https://telegram.org/js/telegram-web-app.js'></script><script>parent.postMessage('frame:'+!!(window.Telegram&&Telegram.WebApp),'*')</script></head>\"></iframe><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></body>",
+  "expect": "frame:true"
+ },
+ {
+  "name": "launch data and theme",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js'></script><script>Telegram.WebApp.ready();R=[Telegram.WebApp.initDataUnsafe.user.id,Telegram.WebApp.themeParams.bg_color,Telegram.WebApp.platform,Telegram.WebApp.version,posted.includes('web_app_ready')].join()</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "7,#101010,ios,9.1,true"
+ },
+ {
+  "name": "button and event back",
+  "html": "<head><script src='https://telegram.org/js/telegram-web-app.js'></script><script>Telegram.WebApp.MainButton.setText('Go').show().onClick(()=>{R='clicked:'+posted.includes('web_app_setup_main_button')});setTimeout(()=>Telegram.WebView.receiveEvent('main_button_pressed',null),50)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "clicked:true"
+ },
+ {
+  "name": "document.write",
+  "html": "<head><script>document.write('<script src=\"https://telegram.org/js/telegram-web-app.js\"><\\/script>')</script><script>R='sync:'+!!(window.Telegram&&Telegram.WebApp)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "preload and async (Next.js)",
+  "html": "<head><link rel='preload' as='script' href='https://telegram.org/js/telegram-web-app.js?56'><script async src='https://telegram.org/js/telegram-web-app.js?56'></script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body><script>R='sync:'+!!(window.Telegram&&Telegram.WebApp)</script></body>",
+  "expect": "sync:true"
+ },
+ {
+  "name": "container added by code",
+  "html": "<body><script>var d=document.createElement('div'),s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{R='load:'+!!Telegram.WebApp};d.append(s);document.body.append(d)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></body>",
+  "expect": "load:true"
+ },
+ {
+  "name": "added after load",
+  "html": "<body><script>addEventListener('load',()=>setTimeout(()=>{var s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=()=>{R='load:'+!!Telegram.WebApp;END=1};document.body.append(s)},100))</script></body>",
+  "expect": "load:true"
+ },
+ {
+  "name": "module import",
+  "html": "<head><script type='module'>import 'https://telegram.org/js/telegram-web-app.js';R='sync:'+!!(window.Telegram&&Telegram.WebApp)</script><script>window.addEventListener('load',()=>setTimeout(()=>{window.END=1},150))</script></head><body></body>",
+  "expect": "sync:true"
+ }
+]

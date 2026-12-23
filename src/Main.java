@@ -13,13 +13,13 @@ import org.json.*;
 public class Main extends Activity {
     static final String T = "twaprobe";
     final Handler ui = new Handler(Looper.getMainLooper());
-    JSONArray cases; byte[] script; boolean copy; int index = -1; WebView web; long start; volatile int served, blocked;
+    JSONArray cases; byte[] script; boolean copy, real; int index = -1; WebView web; long start; volatile int served, blocked;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        copy = getIntent().getBooleanExtra("copy", true);
+        copy = getIntent().getBooleanExtra("copy", true); real = getIntent().getBooleanExtra("real", false); // real: telegram.org itself answers
         try { script = read("twa.js"); cases = new JSONArray(new String(read("cases.json"), "UTF-8")); } catch (Exception e) { throw new RuntimeException(e); }
-        Log.i(T, "BEGIN copy=" + copy + " webview=" + WebView.getCurrentWebViewPackage().versionName);
+        Log.i(T, "BEGIN copy=" + copy + " real=" + real + " webview=" + WebView.getCurrentWebViewPackage().versionName);
         next();
     }
     byte[] read(String name) throws IOException {
@@ -34,8 +34,10 @@ public class Main extends Activity {
         if (web != null) web.destroy();
         if (++index >= cases.length()) { Log.i(T, "DONE"); return; }
         served = blocked = 0; web = new WebView(this); setContentView(web); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
+        web.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i(T, "  console: " + m.message()); return true; } });
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                if (real) return null;
                 Uri u = r.getUrl(); String host = String.valueOf(u.getHost());
                 Map<String, String> h = new HashMap<>(); h.put("Access-Control-Allow-Origin", "*");
                 if (copy && isScript(u)) { served++; return new WebResourceResponse("application/javascript", "utf-8", 200, "OK", h, new ByteArrayInputStream(script)); }
@@ -54,7 +56,7 @@ public class Main extends Activity {
         web.evaluateJavascript("JSON.stringify([String(window.R),window.END===1])", v -> {
             try {
                 JSONArray a = new JSONArray((String) new JSONTokener(v).nextValue()); long ms = SystemClock.elapsedRealtime() - start;
-                if (!a.getBoolean(1) && ms < 4000) { ui.postDelayed(this::poll, 100); return; }
+                if (!a.getBoolean(1) && ms < 8000) { ui.postDelayed(this::poll, 100); return; }
                 JSONObject c = cases.getJSONObject(index); String want = c.getString("expect"), got = a.getString(0);
                 Log.i(T, (want.equals(got) ? "PASS " : "FAIL ") + c.getString("name") + " | want " + want + " | got " + got + " | served " + served + " cut " + blocked + " end " + a.getBoolean(1) + " " + ms + "ms");
             } catch (Exception e) { Log.i(T, "ERROR " + index + " " + v + " " + e); }
