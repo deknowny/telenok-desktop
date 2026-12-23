@@ -415,6 +415,13 @@ void PrepareRelay(
 		finish(nullptr, u"relay is not used"_q);
 		return;
 	}
+	if (!kReflectorsRelayed<tgcalls::RtcServer>
+		&& ranges::any_of(servers, [](const tgcalls::RtcServer &server) {
+			return IsReflector(server);
+		})) {
+		LOG(("Telenok Call: built without tgcalls-public-port.patch, "
+			"reflectors are not relayed."));
+	}
 	auto list = std::vector<RelayServer>();
 	for (const auto &server : servers) {
 		const auto value = Relayable(server);
