@@ -14,8 +14,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <tgcalls/FakeAudioDeviceModule.h>
 #include <tgcalls/Instance.h>
-#include <tgcalls/v2/InstanceV2Impl.h>
-#include <tgcalls/v2/InstanceV2ReferenceImpl.h>
 
 #include <modules/audio_device/include/audio_device.h>
 
@@ -35,6 +33,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <mutex>
 #include <random>
 #include <thread>
+
+namespace tgcalls {
+class InstanceV2Impl;
+class InstanceV2ReferenceImpl;
+} // namespace tgcalls
 
 void CallStandLog(const QString &line) {
 	std::fprintf(stderr, "%s\n", line.toUtf8().constData());
