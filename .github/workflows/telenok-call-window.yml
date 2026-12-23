@@ -1,0 +1,112 @@
+name: Telenok call window.
+
+# A call between two running Telenok Desktop apps, by their windows, on the
+# runner itself: a small server of the stand answers as Telegram and as the
+# feed's token server. No account, no server of ours, no repository secrets.
+# The app is built once per source tree, without mthell, and kept in the cache.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude-desktop-call-window]
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  CCACHE_VERSION: 4.13.6
+
+jobs:
+  app:
+    name: App, Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    # One build of a tree at a time; a newer push waits and takes its result.
+    concurrency:
+      group: telenok-call-window-app-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # Trees name the submodules' commits too.
+      - name: Source key.
+        id: key
+        run: |
+          TREE="$(git rev-parse HEAD:Telegram HEAD:cmake HEAD:.github/patches | sha256sum | cut -c1-24)"
+          echo "key=telenok-call-window-app-$TREE" >> $GITHUB_OUTPUT
+          TAG="centos_env-${{ hashFiles('Telegram/build/docker/centos_env/**') }}"
+          echo "IMAGE=ghcr.io/deknowny/telenok-desktop-build:${TAG:0:24}" >> $GITHUB_ENV
+          echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
+
+      - name: Built app.
+        id: app
+        uses: actions/cache/restore@v6
+        with:
+          path: app
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Free up some disk space.
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Pull the image.
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-linux-x86_64-glibc.tar.xz \
+          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-$CCACHE_VERSION-linux-x86_64-glibc/ccache
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "$IMAGE"
+
+      - name: Restore the compiler's cache.
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-call-window-ccache-${{ github.run_id }}
+          restore-keys: |
+            telenok-call-window-ccache-
+            telenok-linux-ccache-
+
+      - name: Patch tgcalls.
+        if: steps.app.outputs.cache-hit != 'true'
+        run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+
+      - name: Build.
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$CCACHE_DIR" app
+          docker run --rm -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          -e CONFIG=Release \
+          -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          -e CCACHE_MAXSIZE=2G \
+          $IMAGE \
+          env -u CCACHE_DISABLE bash -c '/usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            -D TDESKTOP_API_TEST=ON \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
+          strip -o app/Telenok out/Release/Telenok
+          ls -la app
+
+      - name: Save the app.
+        if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: app
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Save the compiler's cache.
+        if: always() && steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-call-window-ccache-${{ github.run_id }}
