@@ -79,6 +79,12 @@ private:
 	const Fn<void()> _requestGrant;
 	std::vector<Port> _ports;
 	RelayChannels _channels;
+
+	// The last hello of each engine's socket. After a reconnect the relay
+	// talks to the reflector from a new address, and until the next hello,
+	// up to 10 s, nothing would come back: it is said again at once.
+	std::map<RelayChannels::Source, QByteArray> _hellos;
+
 	std::unique_ptr<Core::WebSocketClient> _socket;
 	QTimer _connectTimeout;
 	std::vector<QByteArray> _pending;
@@ -154,11 +160,12 @@ void RelayTunnel::Worker::readPort(int index) {
 			continue;
 		}
 		datagram.truncate(size);
-		const auto channel = _channels.get({
+		const auto source = RelayChannels::Source{
 			.index = index,
 			.ip = sender.toIPv4Address(),
 			.port = senderPort,
-		});
+		};
+		const auto channel = _channels.get(source);
 		if (!channel) {
 			continue;
 		} else if (channel->second) {
@@ -170,6 +177,13 @@ void RelayTunnel::Worker::readPort(int index) {
 			}
 #endif // Q_OS_WIN
 			send(RelayOpenFrame(channel->first, port.server), false);
+			const auto hello = _hellos.find(source);
+			if (hello != end(_hellos) && !IsReflectorHello(datagram)) {
+				send(RelayDataFrame(channel->first, hello->second), false);
+			}
+		}
+		if (IsReflectorHello(datagram)) {
+			_hellos[source] = datagram;
 		}
 		++_sent;
 		send(RelayDataFrame(channel->first, datagram), true);
