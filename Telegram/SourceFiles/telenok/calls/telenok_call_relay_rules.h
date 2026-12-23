@@ -83,6 +83,10 @@ struct RelayFrame {
 [[nodiscard]] std::optional<RelayFrame> ParseRelayFrame(
 	const QByteArray &frame);
 
+// The engine's hello to a Telegram reflector (tgcalls' ReflectorPort): by it
+// the reflector learns the address to send to. Every 10 s on a ready port.
+[[nodiscard]] bool IsReflectorHello(const QByteArray &datagram);
+
 // One channel for each engine's socket and the server it talks to. A number
 // is not used twice in one WebSocket.
 class RelayChannels final {

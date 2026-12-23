@@ -133,6 +133,13 @@ std::optional<RelayFrame> ParseRelayFrame(const QByteArray &frame) {
 	return result;
 }
 
+bool IsReflectorHello(const QByteArray &datagram) {
+	constexpr auto kTag = 16;
+	constexpr auto kMark = 12;
+	return (datagram.size() >= kTag + kMark)
+		&& (datagram.mid(kTag, kMark) == QByteArray(kMark, char(0xFF)));
+}
+
 auto RelayChannels::get(Source source)
 -> std::optional<std::pair<uint16_t, bool>> {
 	const auto i = _channels.find(source);
