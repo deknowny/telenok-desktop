@@ -68,8 +68,8 @@ class Channel(asyncio.DatagramProtocol):
 
 
 class Relay:
-    def __init__(self, token, places, cut_after):
-        self.token = token
+    def __init__(self, tokens, places, cut_after):
+        self.tokens = tokens
         self.places = places
         self.cut_after = cut_after
         self.connections = 0
@@ -90,7 +90,7 @@ class Relay:
             for line in head.split(b"\r\n")[1:]:
                 name, _, value = line.partition(b":")
                 headers[name.strip().lower()] = value.strip()
-            if headers.get(b"authorization") != b"Bearer " + self.token.encode():
+            if headers.get(b"authorization", b"").removeprefix(b"Bearer ").decode() not in self.tokens:
                 self.refused += 1
                 writer.write(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n")
                 await writer.drain()
@@ -178,7 +178,7 @@ def certificate(folder):
     openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-keyout", "relay.key",
             "-out", "relay.csr")
     (folder / "relay.ext").write_text(
-        "subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\n"
+        "subjectAltName=DNS:localhost,DNS:api.telenok.me\nbasicConstraints=CA:FALSE\n"
         "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n")
     openssl("x509", "-req", "-days", "2", "-in", "relay.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
             "-CAcreateserial", "-extfile", "relay.ext", "-out", "relay.pem")
@@ -263,7 +263,7 @@ async def main():
         async def scenario(name, protocol, servers, through_relay, seconds, cut_after):
             """One call with a relay of its own."""
             token = secrets.token_urlsafe(32)
-            relay = Relay(token, places, cut_after)
+            relay = Relay({token}, places, cut_after)
             server = await asyncio.start_server(relay.serve, "127.0.0.1", 0, ssl=context)
             port = server.sockets[0].getsockname()[1]
             try:  # Windows tries localhost there first, for two seconds.
