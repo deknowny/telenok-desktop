@@ -87,11 +87,17 @@ def with_key(binary, sources, pem, target):
 
 
 def tone(path, frequency, seconds=600):
-    """300 ms of a tone, 200 ms of silence, as in the stand of the engine: the app's noise suppression takes a
-    steadier tone for noise."""
-    second = array.array("h", (
-        int(9000 * math.sin(2 * math.pi * frequency * i / RATE)) if i % (RATE // 2) < RATE * 0.3 else 0
-        for i in range(RATE)))
+    """300 ms of sound, 200 ms of silence. The sound glides 300 Hz up and down and swells, as a voice does: the
+    app's noise suppression takes a steady tone for noise and cuts pieces out of it."""
+    second, phase = array.array("h"), 0.0
+    for i in range(RATE):
+        at = i % (RATE // 2) / (RATE * 0.3)
+        if at >= 1:
+            second.append(0)
+            continue
+        way = at if i < RATE // 2 else 1 - at
+        phase += 2 * math.pi * (frequency + 300 * way) / RATE
+        second.append(int(9000 * math.sin(math.pi * at) ** 0.5 * math.sin(phase)))
     with wave.open(str(path), "wb") as file:
         file.setnchannels(1)
         file.setsampwidth(2)
@@ -101,18 +107,24 @@ def tone(path, frequency, seconds=600):
 
 
 def blocks(data, frequency):
-    """Whether the tone is there, for each 50 ms of the recording."""
+    """Whether the sound that starts at `frequency` is there, for each 50 ms of the recording."""
     samples = array.array("h", data[:len(data) // 2 * 2])
     block = RATE // 20
-    factor = 2 * math.cos(2 * math.pi * frequency / RATE)
+    factors = [2 * math.cos(2 * math.pi * one / RATE) for one in range(frequency - 20, frequency + 340, 20)]
     result = []
     for at in range(0, len(samples) - block + 1, block):
-        a = b = energy = 0.0
-        for value in samples[at:at + block]:
-            a, b = value + factor * a - b, a
-            energy += value * value
-        power = (a * a + b * b - factor * a * b) * 2 / block
-        result.append(energy / block > 50 ** 2 and power > 0.4 * energy)
+        part = samples[at:at + block]
+        energy = sum(value * value for value in part)
+        if energy / block <= 50 ** 2:
+            result.append(False)
+            continue
+        power = 0.0
+        for factor in factors:
+            a = b = 0.0
+            for value in part:
+                a, b = value + factor * a - b, a
+            power += (a * a + b * b - factor * a * b) * 2 / block
+        result.append(power > 0.4 * energy)
     return result
 
 
