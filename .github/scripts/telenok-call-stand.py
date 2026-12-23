@@ -18,6 +18,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -181,6 +182,10 @@ def certificate(folder):
         "subjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n")
     openssl("x509", "-req", "-days", "2", "-in", "relay.csr", "-CA", "ca.pem", "-CAkey", "ca.key",
             "-CAcreateserial", "-extfile", "relay.ext", "-out", "relay.pem")
+    if sys.platform == "win32" and os.environ.get("GITHUB_ACTIONS"):
+        # Qt checks certificates by the system's store there. Only on a runner, which ends with the job.
+        subprocess.run(["certutil", "-addstore", "-f", "Root", str(folder / "ca.pem")], check=True,
+                       capture_output=True)
 
 
 async def call(binary, arguments, seconds, log):

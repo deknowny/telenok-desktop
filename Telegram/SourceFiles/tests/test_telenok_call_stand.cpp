@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QTimer>
 #include <QtNetwork/QSslCertificate>
 #include <QtNetwork/QSslConfiguration>
+#include <QtNetwork/QSslSocket>
 
 #include <atomic>
 #include <chrono>
@@ -228,6 +229,14 @@ int main(int argc, char *argv[]) {
 		auto configuration = QSslConfiguration::defaultConfiguration();
 		configuration.addCaCertificates(list);
 		QSslConfiguration::setDefaultConfiguration(configuration);
+
+		// The tunnel does not say why TLS failed.
+		const auto relay = QUrl(parser.value("relay"));
+		auto probe = QSslSocket();
+		probe.connectToHostEncrypted(relay.host(), relay.port(443));
+		CallStandLog(probe.waitForEncrypted(5000)
+			? QString("TLS to the relay is fine.")
+			: QString("TLS to the relay: %1.").arg(probe.errorString()));
 	}
 
 	auto servers = std::vector<tgcalls::RtcServer>();
