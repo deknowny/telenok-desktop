@@ -67,10 +67,10 @@ def prepare(folder, user):
             "-j", "REDIRECT", "--to-ports", str(MTPROTO))
     run("iptables", "-t", "nat", "-A", "OUTPUT", *owner, "-p", "tcp", "-d", "127.0.0.1", "--dport", "443",
         "-j", "REDIRECT", "--to-ports", str(API))
-    # First of all rules: nothing of this user leaves the machine. By address: a redirected packet still has
-    # the outer interface here.
-    run("iptables", "-I", "OUTPUT", "1", *owner, "!", "-d", "127.0.0.0/8", "-j", "REJECT")
-    run("ip6tables", "-I", "OUTPUT", "1", *owner, "!", "-d", "::1", "-j", "REJECT")
+    # First of all rules: nothing of this user leaves the machine. By the kind of address: a
+    # redirected packet still has the outer interface here, and its answer goes to the machine's outer address.
+    for tables in ("iptables", "ip6tables"):
+        run(tables, "-I", "OUTPUT", "1", *owner, "-m", "addrtype", "!", "--dst-type", "LOCAL", "-j", "REJECT")
     run("chown", "-R", user, str(folder))
 
 
