@@ -178,6 +178,8 @@ private:
 struct Peer {
 	std::unique_ptr<RelayTunnel> tunnel;
 	std::shared_ptr<Ear> ear;
+	webrtc::scoped_refptr<webrtc::AudioDeviceModule> device;
+	std::mutex deviceMutex;
 	std::unique_ptr<tgcalls::Instance> instance;
 	std::atomic<int> connectedMs = -1;
 	std::atomic<bool> connectedNow = false;
@@ -307,6 +309,10 @@ int main(int argc, char *argv[]) {
 		options.scheduler_ = [&](tgcalls::FakeAudioDeviceModule::Task task) {
 			threads.run(std::move(task));
 		};
+		const auto creator = tgcalls::FakeAudioDeviceModule::Creator(
+			peer.ear,
+			std::make_shared<Tone>(frequencies[index]),
+			options);
 		tgcalls::Descriptor descriptor = {
 			.version = version,
 			.config = tgcalls::Config{
@@ -344,10 +350,12 @@ int main(int argc, char *argv[]) {
 					});
 				}, Qt::QueuedConnection);
 			},
-			.createAudioDeviceModule = tgcalls::FakeAudioDeviceModule::Creator(
-				peer.ear,
-				std::make_shared<Tone>(frequencies[index]),
-				options),
+			.createAudioDeviceModule = [=](webrtc::TaskQueueFactory *factory) {
+				auto result = creator(factory);
+				const auto lock = std::lock_guard(raw->deviceMutex);
+				raw->device = result;
+				return result;
+			},
 		};
 		peer.instance = tgcalls::Meta::Create(version, std::move(descriptor));
 		if (!peer.instance) {
@@ -398,10 +406,22 @@ int main(int argc, char *argv[]) {
 		});
 	});
 	const auto code = app.exec();
+	// The fake device does not stop recording when it is destroyed.
+	for (auto &peer : peers) {
+		const auto lock = std::lock_guard(peer.deviceMutex);
+		if (peer.device) {
+			peer.device->StopRecording();
+			peer.device->StopPlayout();
+		}
+	}
+	threads.join();
 	for (auto &peer : peers) {
 		peer.instance = nullptr;
 		peer.tunnel = nullptr;
 	}
-	threads.join();
-	return code;
+	// tgcalls finishes on its own threads after an instance is gone, they must
+	// not meet the process's static destructors.
+	std::this_thread::sleep_for(std::chrono::seconds(1));
+	std::fflush(stderr);
+	std::_Exit(code);
 }
