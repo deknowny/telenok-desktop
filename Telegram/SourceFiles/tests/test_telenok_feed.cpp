@@ -545,6 +545,11 @@ void CheckCallRelay() {
 	Expect(!ParseRelayFrame(QByteArray("\x03\x00", 2)), "a short frame");
 	Expect(!ParseRelayFrame(QByteArray("\x09\x00\x01", 3)), "an unknown frame");
 
+	const auto hello = QByteArray(16, 'T') + QByteArray(12, char(0xFF)) + QByteArray::fromHex("feffffff000000000000007b");
+	Expect(IsReflectorHello(hello), "a hello");
+	Expect(!IsReflectorHello(hello.left(27)), "a short hello");
+	Expect(!IsReflectorHello(QByteArray(16, 'T') + QByteArray(24, 'd')), "data is no hello");
+
 	auto channels = RelayChannels();
 	const auto source = RelayChannels::Source{ .index = 1, .ip = 2, .port = 3 };
 	const auto first = channels.get(source);

@@ -280,7 +280,7 @@ async def main():
         calls = [
             scenario("reflector", "9.0.0", reflectors(), True, 20, None),
             scenario("reflector-v13", "13.0.0", reflectors(), True, 20, None),
-            scenario("relay-cut", "9.0.0", reflectors(), True, 30, 10),
+            scenario("relay-cut", "9.0.0", reflectors(), True, 30, 13),
             scenario("control-reflector", "9.0.0", reflectors(), False, 15, None),
         ]
         if turn:
