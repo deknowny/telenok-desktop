@@ -166,7 +166,10 @@ jobs:
           exec /usr/bin/python3 /opt/src/.github/scripts/telenok-call-window.py \
             run /opt/src/app/Telenok /opt/src /opt/stand /opt/out
           END
-          sudo -u stand -H dbus-run-session -- bash /tmp/session.sh
+          # sudo here keeps the runner's own XDG folders, closed to the other user.
+          sudo -u stand -H env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
+            -u XDG_STATE_HOME -u XDG_RUNTIME_DIR \
+            dbus-run-session -- bash /tmp/session.sh
 
       - name: Logs and screenshots.
         if: always()
