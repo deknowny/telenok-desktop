@@ -1,0 +1,92 @@
+name: Telenok call stand.
+
+# Calls of two Desktop clients through a calls relay on the runner itself
+# (.github/scripts/telenok-call-stand.py). No account, no server of ours, no
+# repository secrets: only the call's program is built, with test API
+# credentials and without mthell. Libraries are the image of telenok-linux.yml.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude-desktop-call-stand]
+
+concurrency:
+  group: telenok-call-stand-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  stand:
+    name: Two clients, Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Image.
+        run: |
+          TAG="centos_env-${{ hashFiles('Telegram/build/docker/centos_env/**') }}"
+          IMAGE="ghcr.io/deknowny/telenok-desktop-build:${TAG:0:24}"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+          echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
+          curl -sSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
+          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+
+      - name: Free up some disk space.
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Pull the image.
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "$IMAGE"
+
+      # Only read: the full build owns this cache.
+      - name: Restore the build's cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-linux-ccache-stand
+          restore-keys: telenok-linux-ccache-
+
+      - name: Patch tgcalls.
+        run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+
+      - name: Build.
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          docker run --rm -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          $IMAGE \
+          env -u CCACHE_DISABLE bash -c 'cd /usr/src/tdesktop/Telegram &&
+            ./configure.sh -D TDESKTOP_API_TEST=ON -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON &&
+            cmake --build ../out --config Release --target test_telenok_call_stand -- -k 0'
+
+      - name: Calls.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends coturn
+          sudo systemctl stop coturn || true
+          BIN="$(find out -type f -name test_telenok_call_stand -perm -u+x | head -1)"
+          test -n "$BIN"
+          ldd "$BIN" | grep "not found" || true
+          python3 .github/scripts/telenok-call-stand.py "$BIN" stand
+
+      - uses: actions/upload-artifact@v7
+        name: Upload the result.
+        if: always()
+        with:
+          name: call-stand
+          path: stand/
+          if-no-files-found: warn
+          retention-days: 14
