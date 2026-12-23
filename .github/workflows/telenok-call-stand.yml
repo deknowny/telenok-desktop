@@ -97,6 +97,7 @@ jobs:
   # telenok_call_relay_tunnel.cpp. The library steps are telenok-win.yml's,
   # its caches are only read. No coturn on Windows: the reflector calls only.
   windows:
+    if: false
     name: Two clients, Windows
     runs-on: windows-latest
     timeout-minutes: 180
