@@ -1,5 +1,5 @@
 name: webview probe
-on: { push: { branches: [claude-webview-probe] } }
+on: { push: { branches: [claude-webview-proxy-probe] } }
 permissions: { contents: read }
 jobs:
   probe:
