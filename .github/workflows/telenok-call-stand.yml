@@ -59,7 +59,11 @@ jobs:
           restore-keys: telenok-linux-ccache-
 
       - name: Patch tgcalls.
-        run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+        # Not as in the app: no echo canceller. Both clients sound all the time here, and it cuts pieces out of that.
+        run: |
+          git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+          sed -i 's/audioOptions.echo_cancellation = true;/audioOptions.echo_cancellation = false;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          ! grep -n 'audioOptions.echo_cancellation = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
 
       - name: Build.
         run: |
@@ -215,6 +219,9 @@ jobs:
         run: |
           cd "$TBUILD/$REPO_NAME"
           git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$(pwd -W)/.github/patches/tgcalls-public-port.patch"
+          # As on Linux above.
+          sed -i 's/audioOptions.echo_cancellation = true;/audioOptions.echo_cancellation = false;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          ! grep -n 'audioOptions.echo_cancellation = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
 
       - name: Build.
         run: |
