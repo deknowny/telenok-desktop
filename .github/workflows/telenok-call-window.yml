@@ -110,3 +110,67 @@ jobs:
         with:
           path: ${{ env.CCACHE_DIR }}
           key: telenok-call-window-ccache-${{ github.run_id }}
+
+  call:
+    name: Call by the windows
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      # The scripts and three source files the stand reads: the schema, the
+      # key and the prime.
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts
+            Telegram/SourceFiles/mtproto
+
+      - name: Built app.
+        uses: actions/cache/restore@v6
+        with:
+          path: app
+          key: ${{ needs.app.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Desktop.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y --no-install-recommends \
+            xvfb openbox xdotool imagemagick tesseract-ocr tesseract-ocr-eng \
+            pulseaudio pulseaudio-utils dbus dbus-x11 at-spi2-core gir1.2-atspi-2.0 \
+            python3-gi python3-cryptography fonts-dejavu-core libgl1 libegl1 \
+            libgl1-mesa-dri libxkbcommon-x11-0 > /dev/null
+          ldd app/Telenok | grep "not found" || true
+
+      - name: Machine of the stand.
+        run: |
+          sudo useradd --create-home stand
+          sudo --preserve-env=GITHUB_ACTIONS /usr/bin/python3 .github/scripts/telenok-call-window.py \
+            prepare /opt/stand stand
+          sudo mkdir /opt/out
+          sudo chown stand /opt/out
+          sudo mkdir /opt/src
+          sudo cp -r .github Telegram app /opt/src/
+
+      - name: Call.
+        timeout-minutes: 12
+        run: |
+          cat > /tmp/session.sh <<'END'
+          export DISPLAY=:91 XDG_RUNTIME_DIR=/opt/stand/runtime
+          mkdir -m 700 -p $XDG_RUNTIME_DIR
+          Xvfb :91 -screen 0 1920x1080x24 -ac > /opt/out/xvfb.log 2>&1 &
+          sleep 2
+          openbox > /opt/out/openbox.log 2>&1 &
+          exec /usr/bin/python3 /opt/src/.github/scripts/telenok-call-window.py \
+            run /opt/src/app/Telenok /opt/src /opt/stand /opt/out
+          END
+          sudo -u stand -H dbus-run-session -- bash /tmp/session.sh
+
+      - name: Logs and screenshots.
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: call-window
+          path: /opt/out

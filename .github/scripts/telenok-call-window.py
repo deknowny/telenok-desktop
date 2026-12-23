@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""A call between two running Telenok Desktop apps, by their windows, all on this machine (Linux, a runner of CI).
+
+usage: sudo telenok-call-window.py prepare <folder> <user>
+       telenok-call-window.py run <Telenok> <sources> <folder> <out dir>
+
+`prepare` changes the machine and is for a runner only: the user's connections to Telegram go to the stand's
+server, api.telenok.me is this machine, everything else outside is refused, and the stand's certificate is
+trusted. `run` is started by that user in a D-Bus session of its own.
+
+The app is the built one; in a copy of it one thing is replaced, Telegram's public key by the stand's. Then:
+both apps enter by the QR step, A opens the chat and presses Call, B presses Accept, both listen (each has a
+microphone with a tone of its own and speakers that are recorded), the relay's connections are cut in the
+middle, A presses End Call. The second call is a control: without the relay it must not connect.
+Screenshots, logs and result.json are in the out dir.
+"""
+import array
+import asyncio
+import datetime
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+import signal
+import ssl
+import struct
+import subprocess
+import sys
+import time
+import wave
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+MTPROTO, API, RELAY = 17443, 18443, 18444
+TONES = {"A": 700, "B": 1100}
+RATE = 16000
+HOSTS = "127.0.0.1 api.telenok.me feed.telenok.me telenok.me"
+
+
+def stand():
+    spec = importlib.util.spec_from_file_location("call_stand", HERE / "telenok-call-stand.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def prepare(folder, user):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("only for a runner of CI: it changes the machine's network and certificates")
+
+    def run(*command):
+        subprocess.run(command, check=True)
+
+    folder.mkdir(parents=True)
+    stand().certificate(folder)
+    (folder / "ca.key").unlink()
+    run("cp", str(folder / "ca.pem"), "/usr/local/share/ca-certificates/telenok-stand.crt")
+    run("update-ca-certificates")
+    with open("/etc/hosts", "a") as hosts:
+        hosts.write(HOSTS + "\n")
+    owner = ["-m", "owner", "--uid-owner", user]
+    for network in ("149.154.160.0/20", "91.108.0.0/16", "95.161.64.0/20"):
+        run("iptables", "-t", "nat", "-A", "OUTPUT", *owner, "-p", "tcp", "-d", network, "--dport", "443",
+            "-j", "REDIRECT", "--to-ports", str(MTPROTO))
+    run("iptables", "-t", "nat", "-A", "OUTPUT", *owner, "-p", "tcp", "-d", "127.0.0.1", "--dport", "443",
+        "-j", "REDIRECT", "--to-ports", str(API))
+    # First of all rules: nothing of this user leaves the machine.
+    run("iptables", "-I", "OUTPUT", "1", *owner, "!", "-o", "lo", "-j", "REJECT")
+    run("ip6tables", "-I", "OUTPUT", "1", *owner, "!", "-o", "lo", "-j", "REJECT")
+    run("chown", "-R", user, str(folder))
+
+
+def with_key(binary, sources, pem, target):
+    """A copy of the app that knows the stand's public key in the place of Telegram's."""
+    text = (sources / "Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp").read_text()
+    old = text.split("const char *kPublicRSAKeys[] = { \"\\\n")[1].split("\" };")[0]
+    old = old.replace("\\n\\\n", "\n").encode()
+    data, new = binary.read_bytes(), pem.strip()
+    if data.count(old) != 1 or len(old) != len(new):
+        sys.exit("Telegram's key is in the app %d times, %d and %d bytes" % (data.count(old), len(old), len(new)))
+    target.write_bytes(data.replace(old, new))
+    target.chmod(0o755)
+
+
+def tone(path, frequency, seconds=600):
+    """600 ms of each second sound, as in the stand of the engine: a steady tone is noise for the engine."""
+    second = array.array("h", (
+        int(9000 * math.sin(2 * math.pi * frequency * i / RATE)) if i < RATE * 0.6 else 0 for i in range(RATE)))
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        for _ in range(seconds):
+            file.writeframes(second.tobytes())
+
+
+def heard(data, frequency):
+    """Milliseconds of the tone in each second of the recording."""
+    samples = array.array("h", data[:len(data) // 2 * 2])
+    block = RATE // 20
+    factor = 2 * math.cos(2 * math.pi * frequency / RATE)
+    result = []
+    for start in range(0, len(samples) - RATE + 1, RATE):
+        found = 0
+        for at in range(start, start + RATE, block):
+            a = b = energy = 0.0
+            for value in samples[at:at + block]:
+                a, b = value + factor * a - b, a
+                energy += value * value
+            power = (a * a + b * b - factor * a * b) * 2 / block
+            if energy / block > 50 ** 2 and power > 0.4 * energy:
+                found += 50
+        result.append(found)
+    return result
+
+
+class App:
+    def __init__(self, name, binary, folder, out):
+        self.name, self.folder, self.out = name, folder / name, out
+        self.folder.mkdir()
+        self.binary = binary
+        self.pulse = "unix:%s/pulse.sock" % self.folder
+        self.processes = []
+        self.process = None
+
+    def spawn(self, *command, env=None, log=None):
+        with (self.out / (log or "tools.log")).open("ab") as file:
+            process = subprocess.Popen(command, stdout=file, stderr=file, env={**os.environ, **(env or {})})
+        self.processes.append(process)
+        return process
+
+    async def start(self, left):
+        self.spawn("pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
+                   "--disable-shm=yes", "-L", "module-native-protocol-unix auth-anonymous=1 socket=" + self.pulse[5:],
+                   "-L", "module-null-sink sink_name=ear", "-L", "module-null-sink sink_name=mic",
+                   env={"PULSE_RUNTIME_PATH": str(self.folder / "pulse"), "HOME": str(self.folder)},
+                   log="pulse-%s.log" % self.name)
+        for _ in range(50):
+            if Path(self.pulse[5:]).exists():
+                break
+            await asyncio.sleep(0.1)
+        subprocess.run(["pactl", "-s", self.pulse, "set-default-sink", "ear"], check=True)
+        subprocess.run(["pactl", "-s", self.pulse, "set-default-source", "mic.monitor"], check=True)
+        tone(self.folder / "tone.wav", TONES[self.name])
+        self.spawn("paplay", "-s", self.pulse, "--device=mic", str(self.folder / "tone.wav"))
+        data = self.folder / "data"
+        data.mkdir()
+        self.process = self.spawn(
+            str(self.binary), "-debug", "-noupdate", "-workdir", str(data) + "/",
+            env={"PULSE_SERVER": self.pulse, "ALSOFT_DRIVERS": "pulse", "QT_QPA_PLATFORM": "xcb",
+                 "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "HOME": str(self.folder), "LANG": "C.UTF-8",
+                 "TZ": "UTC"},
+            log="app-%s.log" % self.name)
+        self.left = left
+
+    async def listen(self, seconds):
+        process = await asyncio.create_subprocess_exec(
+            "parec", "-s", self.pulse, "--device=ear.monitor", "--rate=%d" % RATE, "--channels=1",
+            "--format=s16le", "--latency-msec=50", stdout=asyncio.subprocess.PIPE)
+        data = b""
+        end = time.monotonic() + seconds
+        try:
+            while time.monotonic() < end:
+                data += await asyncio.wait_for(process.stdout.read(65536), max(0.01, end - time.monotonic()))
+        except asyncio.TimeoutError:
+            pass
+        process.terminate()
+        await process.wait()
+        return data
+
+    def journal(self):
+        """The app's own lines about the call."""
+        path = self.folder / "data/log.txt"
+        text = path.read_text(errors="replace") if path.exists() else ""
+        return [line for line in text.splitlines() if "Telenok Call" in line or "Call " in line or "RSA" in line]
+
+    def stop(self):
+        for process in reversed(self.processes):
+            if process.poll() is None:
+                process.send_signal(signal.SIGTERM)
+        for process in self.processes:
+            try:
+                process.wait(5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+class Screen:
+    """Finds what the apps show by its name for screen readers, else by reading the screen; clicks with the mouse."""
+
+    def __init__(self, out):
+        self.out, self.shots = out, 0
+        import gi
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
+        self.atspi = Atspi
+
+    def nodes(self, pid):
+        desktop = self.atspi.get_desktop(0)
+        stack = []
+        for index in range(desktop.get_child_count()):
+            app = desktop.get_child_at_index(index)
+            try:
+                if app and app.get_process_id() == pid:
+                    stack.append((app, 0))
+            except Exception:
+                continue
+        seen = 0
+        while stack and seen < 4000:
+            node, depth = stack.pop()
+            seen += 1
+            try:
+                box = node.get_extents(self.atspi.CoordType.SCREEN)
+                showing = node.get_state_set().contains(self.atspi.StateType.SHOWING)
+                yield depth, node.get_role_name(), node.get_name() or "", box, showing
+                for index in range(min(node.get_child_count(), 200) - 1, -1, -1):
+                    child = node.get_child_at_index(index)
+                    if child:
+                        stack.append((child, depth + 1))
+            except Exception:  # The widget is gone.
+                continue
+
+    def shot(self, name):
+        self.shots += 1
+        path = self.out / ("%02d-%s.png" % (self.shots, name))
+        subprocess.run(["import", "-display", os.environ["DISPLAY"], "-window", "root", str(path)], check=False)
+        return path
+
+    def tree(self, app):
+        with (self.out / ("tree-%02d-%s.txt" % (self.shots, app.name))).open("w") as file:
+            for depth, role, name, box, showing in self.nodes(app.process.pid):
+                file.write("%s%s %r %d,%d %dx%d%s\n" % (
+                    "  " * depth, role, name, box.x, box.y, box.width, box.height, "" if showing else " hidden"))
+
+    def place(self, app, text):
+        for _, role, name, box, showing in self.nodes(app.process.pid):
+            if showing and box.width > 0 and name.strip().lower() == text.lower():
+                return box.x + box.width // 2, box.y + box.height // 2
+        return self.read(app, text)
+
+    def read(self, app, text):
+        """The centre of the words on the app's half of the screen."""
+        path = self.out / "screen.png"
+        subprocess.run(["import", "-display", os.environ["DISPLAY"], "-window", "root", "-crop",
+                        "960x1080+%d+0" % app.left, "+repage", "-resize", "200%", str(path)], check=False)
+        table = subprocess.run(["tesseract", str(path), "-", "--psm", "11", "tsv"], capture_output=True,
+                               text=True, check=False).stdout
+        path.unlink(missing_ok=True)
+        words = [line.split("\t") for line in table.splitlines()[1:]]
+        words = [one for one in words if len(one) == 12 and one[11].strip()]
+        wanted = text.lower().split()
+        for i in range(len(words) - len(wanted) + 1):
+            part = words[i:i + len(wanted)]
+            if [one[11].strip(".,…").lower() for one in part] == wanted:
+                left, top = int(part[0][6]), int(part[0][7])
+                right = int(part[-1][6]) + int(part[-1][8])
+                return app.left + (left + right) // 4, (top * 2 + int(part[0][9])) // 4
+        return None
+
+    async def wait(self, app, text, seconds=20):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if app.process.poll() is not None:
+                raise Failed("%s ended with %s" % (app.name, app.process.returncode))
+            place = self.place(app, text)
+            if place:
+                return place
+            await asyncio.sleep(0.3)
+        self.shot("no-" + re.sub(r"\W+", "-", text))
+        self.tree(app)
+        raise Failed("%s does not show «%s»" % (app.name, text))
+
+    async def click(self, app, text, seconds=20):
+        x, y = await self.wait(app, text, seconds)
+        subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.15", "click", "1"], check=True)
+        print("%s: «%s» at %d,%d" % (app.name, text, x, y), flush=True)
+
+
+class Failed(Exception):
+    pass
+
+
+class Feed:
+    """The two requests of the feed's server that a call needs."""
+
+    def __init__(self, telegram, relay):
+        self.telegram, self.relay = telegram, relay
+        self.people = {}
+        self.grants = True
+        self.asked = []
+
+    def answer(self, method, path, headers, body):
+        if (method, path) == ("POST", "/v1/auth/telegram"):
+            person = self.telegram.init_data.get(json.loads(body).get("init_data"))
+            if not person:
+                return 401, {}
+            token = secrets.token_urlsafe(24)
+            self.people[token] = person
+            until = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+            return 200, {"token": token, "expires_at": until.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        if (method, path) == ("POST", "/v1/calls/relay"):
+            person = self.people.get(headers.get("authorization", "").removeprefix("Bearer "))
+            if not person:
+                return 401, {}
+            if not self.grants:
+                return 503, {}
+            token = secrets.token_urlsafe(24)
+            self.relay.tokens.add(token)
+            self.telegram.event("relay token", person=person)
+            return 200, {"url": "wss://api.telenok.me:%d/call" % RELAY, "token": token,
+                         "exp": int(time.time()) + 600}
+        return 404, {}
+
+    async def serve(self, reader, writer):
+        try:
+            head = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1").split("\r\n")
+            method, path, _ = head[0].split(" ", 2)
+            headers = {name.strip().lower(): value.strip()
+                       for name, _, value in (line.partition(":") for line in head[1:])}
+            body = await reader.readexactly(int(headers.get("content-length", 0)))
+            status, answer = self.answer(method, path, headers, body)
+            self.asked.append("%s %s %d" % (method, path.split("?")[0], status))
+            data = json.dumps(answer).encode()
+            writer.write(b"HTTP/1.1 %d Stand\r\nContent-Type: application/json\r\nContent-Length: %d\r\n"
+                         b"Connection: close\r\n\r\n" % (status, len(data)) + data)
+            await writer.drain()
+        except (asyncio.IncompleteReadError, ConnectionError, ValueError, ssl.SSLError):
+            pass
+        finally:
+            writer.close()
+
+
+def judge_sound(name, seconds, wanted):
+    """`seconds` are heard()'s; the first and the last are partial for the ear and for the engine."""
+    middle = seconds[1:-1]
+    good = sum(1 for one in middle if one >= 300)
+    if wanted and good < len(middle) - 1:
+        return ["%s heard the other's tone for %s ms by seconds" % (name, middle)]
+    if not wanted and sum(seconds) > 100:
+        return ["%s heard the other without the relay: %s" % (name, seconds)]
+    return []
+
+
+async def run(binary, sources, folder, out):
+    import telenok_stand_server
+    calls = stand()
+    out.mkdir(parents=True, exist_ok=True)
+    prime_text = (sources / "Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp").read_text()
+    prime = int("".join(re.findall(r"0x([0-9A-F]{2})\b", prime_text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
+    loop = asyncio.get_running_loop()
+    reflector, _ = await loop.create_datagram_endpoint(calls.Reflector, local_addr=("127.0.0.1", 0))
+    relay = calls.Relay(set(), {calls.REFLECTOR: reflector.get_extra_info("sockname")}, None)
+
+    def servers():
+        host, port = calls.REFLECTOR
+        return [{"_": "phoneConnection", "id": 1, "ip": host, "port": port, "peer_tag": secrets.token_bytes(16)}]
+
+    log = (out / "server.log").open("w", buffering=1)
+    telegram = telenok_stand_server.Telegram(
+        (sources / "Telegram/SourceFiles/mtproto/scheme/api.tl").read_text(), prime, servers,
+        lambda line: log.write("%.3f %s\n" % (time.time(), line)))
+    feed = Feed(telegram, relay)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(folder / "relay.pem", folder / "relay.key")
+    await asyncio.start_server(telegram.serve, "127.0.0.1", MTPROTO)
+    await asyncio.start_server(feed.serve, "127.0.0.1", API, ssl=context)
+    await asyncio.start_server(relay.serve, "127.0.0.1", RELAY, ssl=context)
+
+    target = folder / "Telenok"
+    with_key(binary, sources, telegram.pem, target)
+    screen = Screen(out)
+    a, b = App("A", target, folder, out), App("B", target, folder, out)
+    wrong, result = [], {}
+
+    async def event(name, seconds, since=0):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            for one in telegram.events[since:]:
+                if one["event"] == name:
+                    return one
+            await asyncio.sleep(0.1)
+        raise Failed("the server has not seen «%s» in %d s" % (name, seconds))
+
+    async def ears(name, seconds, wanted):
+        recorded = await asyncio.gather(a.listen(seconds), b.listen(seconds))
+        # Each must hear the other's tone.
+        of_a, of_b = heard(recorded[0], TONES["B"]), heard(recorded[1], TONES["A"])
+        result[name] = {"A": of_a, "B": of_b}
+        print("%s: A heard %s, B heard %s" % (name, of_a, of_b), flush=True)
+        wrong.extend(name + ": " + one for one in
+                     judge_sound("A", of_a, wanted) + judge_sound("B", of_b, wanted))
+
+    async def enter(app, left):
+        count = len(telegram.events)
+        await app.start(left)
+        await screen.wait(app, "Log in by QR code", 60)
+        screen.shot("start-" + app.name)
+        await screen.click(app, "Log in by QR code")
+        await event("entered", 30, count)
+        await asyncio.sleep(4)
+        window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(app.process.pid)],
+                                capture_output=True, text=True, check=False).stdout.split()
+        for one in window:
+            subprocess.run(["xdotool", "windowsize", "--sync", one, "900", "700"], check=False, timeout=10)
+            subprocess.run(["xdotool", "windowmove", one, str(left + 20), "40"], check=False, timeout=10)
+        await asyncio.sleep(1)
+        screen.shot("entered-" + app.name)
+        screen.tree(app)
+
+    async def ring():
+        """A calls, B accepts."""
+        since = len(telegram.events)
+        await screen.click(a, "Call")
+        await event("requested", 15, since)
+        await event("ringing", 15, since)
+        await screen.wait(b, "Accept", 15)
+        screen.shot("ringing")
+        await screen.click(b, "Accept")
+        await event("confirmed", 20, since)
+        return since
+
+    async def end(since):
+        await screen.click(a, "End Call")
+        discarded = await event("discarded", 10, since)
+        if discarded["reason"] != "phoneCallDiscardReasonHangup" or discarded["person"] != telegram.people[0]:
+            wrong.append("the call ended with %s" % discarded)
+        await asyncio.sleep(5)
+        screen.shot("ended")
+
+    try:
+        await enter(a, 0)
+        await enter(b, 960)
+        await screen.click(a, "Stand B")
+        await asyncio.sleep(2)
+        screen.shot("chat")
+        screen.tree(a)
+
+        since = await ring()
+        await asyncio.sleep(3)
+        screen.shot("connected")
+        screen.tree(a)
+        screen.tree(b)
+        await ears("call", 9, True)
+        before = relay.connections
+        relay.cut()
+        await asyncio.sleep(4)
+        await ears("after the cut", 8, True)
+        screen.shot("after-the-cut")
+        result["relay"] = {"connections": relay.connections, "refused": relay.refused, "up": relay.up,
+                           "down": relay.down}
+        if before < 2 or relay.connections < before + 2:
+            wrong.append("connections to the relay: %d before the cut, %d after" % (before, relay.connections))
+        await end(since)
+
+        # The control: tokens are neither given nor taken.
+        feed.grants = False
+        relay.tokens.clear()
+        through = relay.connections
+        since = await ring()
+        await asyncio.sleep(3)
+        await ears("without the relay", 6, False)
+        screen.shot("without-the-relay")
+        if relay.connections != through:
+            wrong.append("the control went through the relay")
+        await end(since)
+        for app in (a, b):
+            if app.process.poll() is not None:
+                wrong.append("%s ended with %s" % (app.name, app.process.returncode))
+    except Failed as error:
+        wrong.append(str(error))
+    finally:
+        screen.shot("last")
+        for app in (a, b):
+            result["journal " + app.name] = app.journal() if app.process else []
+            if app.process and app.process.poll() is None:
+                screen.tree(app)
+            app.stop()
+        entered = [one["person"] for one in telegram.events if one["event"] == "relay token"]
+        for person in telegram.people:
+            if person not in entered:
+                wrong.append("%d never got a relay token" % person)
+        result.update(wrong=wrong, events=telegram.events, feed=feed.asked, unanswered=telegram.unanswered)
+        (out / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    print("\n".join("FAIL " + one for one in wrong) or "ok", flush=True)
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
+        prepare(Path(sys.argv[2]), sys.argv[3])
+    elif sys.argv[1:2] == ["run"] and len(sys.argv) == 6:
+        sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]))))
+    else:
+        sys.exit(__doc__)
