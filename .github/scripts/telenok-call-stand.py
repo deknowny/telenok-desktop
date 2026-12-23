@@ -189,17 +189,15 @@ def certificate(folder):
 
 
 async def call(binary, arguments, seconds, log):
-    process = await asyncio.create_subprocess_exec(
-        binary, *arguments, "--seconds", str(seconds),
-        stdout=asyncio.subprocess.PIPE, stderr=log)
+    # In a thread: the event loop of main() for Windows has no subprocesses.
     try:
-        out, _ = await asyncio.wait_for(process.communicate(), seconds + 40)
-    except asyncio.TimeoutError:
-        process.kill()
-        await process.wait()
+        done = await asyncio.to_thread(
+            subprocess.run, [binary, *arguments, "--seconds", str(seconds)],
+            stdout=subprocess.PIPE, stderr=log, timeout=seconds + 40)
+    except subprocess.TimeoutExpired:
         return {"exit": "timeout", "peers": []}
-    lines = [line for line in out.decode().splitlines() if line.startswith("{")]
-    return {"exit": process.returncode, **(json.loads(lines[-1]) if lines else {"peers": []})}
+    lines = [line for line in done.stdout.decode().splitlines() if line.startswith("{")]
+    return {"exit": done.returncode, **(json.loads(lines[-1]) if lines else {"peers": []})}
 
 
 def judge(result, relay, seconds, through_relay, cut_after):
@@ -268,11 +266,17 @@ async def main():
             relay = Relay(token, places, cut_after)
             server = await asyncio.start_server(relay.serve, "127.0.0.1", 0, ssl=context)
             port = server.sockets[0].getsockname()[1]
+            try:  # Windows tries localhost there first, for two seconds.
+                second = await asyncio.start_server(relay.serve, "::1", port, ssl=context)
+            except OSError:
+                second = None
             through = ["--relay", "wss://localhost:%d/call" % port, "--token", token, "--ca", str(folder / "ca.pem")]
             with (out / (name + ".log")).open("wb") as log:
                 result = await call(
                     binary, ["--protocol", protocol, *servers, *(through if through_relay else [])], seconds, log)
             server.close()
+            if second:
+                second.close()
             wrong = judge(result, relay, seconds, through_relay, cut_after)
             print("%s %s: connected %s ms, relay %d up %d down%s" % (
                 "FAIL" if wrong else "ok  ", name, [peer["connected_ms"] for peer in result["peers"]],
@@ -304,4 +308,7 @@ async def main():
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    sys.exit(asyncio.run(main()))
+    # Windows' default loop stops reading a UDP socket for good once a peer's port was closed.
+    factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
+    with asyncio.Runner(loop_factory=factory) as runner:
+        sys.exit(runner.run(main()))
