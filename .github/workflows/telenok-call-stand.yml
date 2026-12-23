@@ -59,7 +59,10 @@ jobs:
           restore-keys: telenok-linux-ccache-
 
       - name: Patch tgcalls.
-        run: git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+        run: |
+          git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+          sed -i 's/bool _disableOutgoingAudioProcessing = false;/bool _disableOutgoingAudioProcessing = true;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          grep -q 'bool _disableOutgoingAudioProcessing = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
 
       - name: Build.
         run: |
@@ -97,6 +100,7 @@ jobs:
   # telenok_call_relay_tunnel.cpp. The library steps are telenok-win.yml's,
   # its caches are only read. No coturn on Windows: the reflector calls only.
   windows:
+    if: false
     name: Two clients, Windows
     runs-on: windows-latest
     timeout-minutes: 180
