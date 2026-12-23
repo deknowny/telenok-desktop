@@ -66,12 +66,9 @@ class Channel(asyncio.DatagramProtocol):
 
 
 class Relay:
-    def __init__(self, token, places):
+    def __init__(self, token, places, cut_after):
         self.token = token
         self.places = places
-        self.reset()
-
-    def reset(self, cut_after=None):
         self.cut_after = cut_after
         self.connections = 0
         self.refused = 0
@@ -246,44 +243,47 @@ async def main():
                  "--listening-ip=127.0.0.1", "--listening-port=%d" % TURN[1], "--relay-ip=" + own_address(),
                  "--no-tls", "--no-dtls", "--no-cli", "--log-file=stdout"],
                 cwd=folder, stdout=log, stderr=log)
-        token = secrets.token_urlsafe(32)
-        relay = Relay(token, {REFLECTOR: reflector.get_extra_info("sockname"), TURN: ("127.0.0.1", TURN[1])})
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.load_cert_chain(folder / "relay.pem", folder / "relay.key")
-        server = await asyncio.start_server(relay.serve, "127.0.0.1", 0, ssl=context)
-        port = server.sockets[0].getsockname()[1]
         await asyncio.sleep(1)
         if turn.poll() is not None:
             sys.exit("turnserver did not start, see turnserver.log")
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(folder / "relay.pem", folder / "relay.key")
+        places = {REFLECTOR: reflector.get_extra_info("sockname"), TURN: ("127.0.0.1", TURN[1])}
 
-        through = ["--relay", "wss://localhost:%d/call" % port, "--token", token, "--ca", str(folder / "ca.pem")]
-        reflectors = ["--reflector", "%s:%d" % REFLECTOR, "--peer-tag", secrets.token_hex(16)]
+        def reflectors():
+            return ["--reflector", "%s:%d" % REFLECTOR, "--peer-tag", secrets.token_hex(16)]
+
         turns = ["--turn", "%s:%d" % TURN, "--turn-user", user, "--turn-password", password]
-        # name, protocol, servers, through the relay, seconds, the relay's connections are cut after
-        scenarios = [
-            ("reflector", "9.0.0", reflectors, True, 20, None),
-            ("turn", "9.0.0", turns, True, 20, None),
-            ("reflector-v13", "13.0.0", reflectors, True, 20, None),
-            ("relay-cut", "9.0.0", reflectors, True, 30, 10),
-            ("control-reflector", "9.0.0", reflectors, False, 15, None),
-            ("control-turn", "9.0.0", turns, False, 15, None),
-        ]
-        results, failed = [], False
-        for name, protocol, servers, through_relay, seconds, cut_after in scenarios:
-            relay.reset(cut_after)
+
+        async def scenario(name, protocol, servers, through_relay, seconds, cut_after):
+            """One call with a relay of its own."""
+            token = secrets.token_urlsafe(32)
+            relay = Relay(token, places, cut_after)
+            server = await asyncio.start_server(relay.serve, "127.0.0.1", 0, ssl=context)
+            port = server.sockets[0].getsockname()[1]
+            through = ["--relay", "wss://localhost:%d/call" % port, "--token", token, "--ca", str(folder / "ca.pem")]
             with (out / (name + ".log")).open("wb") as log:
                 result = await call(
                     binary, ["--protocol", protocol, *servers, *(through if through_relay else [])], seconds, log)
+            server.close()
             wrong = judge(result, relay, seconds, through_relay, cut_after)
-            failed = failed or bool(wrong)
-            results.append({"name": name, "protocol": protocol, "wrong": wrong, **result, "relay": {
-                "connections": relay.connections, "refused": relay.refused, "up": relay.up, "down": relay.down}})
             print("%s %s: connected %s ms, relay %d up %d down%s" % (
                 "FAIL" if wrong else "ok  ", name, [peer["connected_ms"] for peer in result["peers"]],
                 relay.up, relay.down, "".join("\n     " + one for one in wrong)), flush=True)
+            return {"name": name, "protocol": protocol, "wrong": wrong, **result, "relay": {
+                "connections": relay.connections, "refused": relay.refused, "up": relay.up, "down": relay.down}}
+
+        # At once: a call is light, and each has its own relay and keys. Name, protocol, servers, through
+        # the relay, seconds, the relay's connections are cut after.
+        results = await asyncio.gather(
+            scenario("reflector", "9.0.0", reflectors(), True, 20, None),
+            scenario("turn", "9.0.0", turns, True, 20, None),
+            scenario("reflector-v13", "13.0.0", reflectors(), True, 20, None),
+            scenario("relay-cut", "9.0.0", reflectors(), True, 30, 10),
+            scenario("control-reflector", "9.0.0", reflectors(), False, 15, None),
+            scenario("control-turn", "9.0.0", turns, False, 15, None))
         (out / "result.json").write_text(json.dumps(results, indent=1) + "\n")
-        server.close()
-        return 1 if failed else 0
+        return 1 if any(result["wrong"] for result in results) else 0
     finally:
         if turn and turn.poll() is None:
             turn.terminate()
