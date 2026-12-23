@@ -67,9 +67,10 @@ def prepare(folder, user):
             "-j", "REDIRECT", "--to-ports", str(MTPROTO))
     run("iptables", "-t", "nat", "-A", "OUTPUT", *owner, "-p", "tcp", "-d", "127.0.0.1", "--dport", "443",
         "-j", "REDIRECT", "--to-ports", str(API))
-    # First of all rules: nothing of this user leaves the machine.
-    run("iptables", "-I", "OUTPUT", "1", *owner, "!", "-o", "lo", "-j", "REJECT")
-    run("ip6tables", "-I", "OUTPUT", "1", *owner, "!", "-o", "lo", "-j", "REJECT")
+    # First of all rules: nothing of this user leaves the machine. By address: a redirected packet still has
+    # the outer interface here.
+    run("iptables", "-I", "OUTPUT", "1", *owner, "!", "-d", "127.0.0.0/8", "-j", "REJECT")
+    run("ip6tables", "-I", "OUTPUT", "1", *owner, "!", "-d", "::1", "-j", "REJECT")
     run("chown", "-R", user, str(folder))
 
 
@@ -369,6 +370,15 @@ async def run(binary, sources, folder, out):
     await asyncio.start_server(feed.serve, "127.0.0.1", API, ssl=context)
     await asyncio.start_server(relay.serve, "127.0.0.1", RELAY, ssl=context)
 
+    # Telegram's address must be the stand's server here, and the rest of the world closed.
+    _, probe = await asyncio.wait_for(asyncio.open_connection("149.154.167.51", 443), 5)
+    probe.close()
+    try:
+        await asyncio.wait_for(asyncio.open_connection("1.1.1.1", 443), 5)
+        sys.exit("the stand's user can leave the machine")
+    except OSError:
+        pass
+
     target = folder / "Telenok"
     with_key(binary, sources, telegram.pem, target)
     screen = Screen(out)
@@ -478,6 +488,8 @@ async def run(binary, sources, folder, out):
             if app.process and app.process.poll() is None:
                 screen.tree(app)
             app.stop()
+            for one in sorted(app.folder.glob("data/*log*.txt")) if app.process else []:
+                (out / ("%s-%s" % (app.name, one.name))).write_bytes(one.read_bytes()[-2000000:])
         entered = [one["person"] for one in telegram.events if one["event"] == "relay token"]
         for person in telegram.people:
             if person not in entered:
