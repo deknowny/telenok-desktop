@@ -426,6 +426,7 @@ async def run(binary, sources, folder, out):
         """A calls, B accepts."""
         since = len(telegram.events)
         await screen.click(a, "Call")
+        await screen.click(a, "Start Call")
         await event("requested", 15, since)
         await event("ringing", 15, since)
         await screen.wait(b, "Accept", 15)
