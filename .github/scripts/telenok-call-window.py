@@ -87,9 +87,11 @@ def with_key(binary, sources, pem, target):
 
 
 def tone(path, frequency, seconds=600):
-    """600 ms of each second sound, as in the stand of the engine: a steady tone is noise for the engine."""
+    """300 ms of a tone, 200 ms of silence, as in the stand of the engine: the app's noise suppression takes a
+    steadier tone for noise."""
     second = array.array("h", (
-        int(9000 * math.sin(2 * math.pi * frequency * i / RATE)) if i < RATE * 0.6 else 0 for i in range(RATE)))
+        int(9000 * math.sin(2 * math.pi * frequency * i / RATE)) if i % (RATE // 2) < RATE * 0.3 else 0
+        for i in range(RATE)))
     with wave.open(str(path), "wb") as file:
         file.setnchannels(1)
         file.setsampwidth(2)
@@ -98,24 +100,36 @@ def tone(path, frequency, seconds=600):
             file.writeframes(second.tobytes())
 
 
-def heard(data, frequency):
-    """Milliseconds of the tone in each second of the recording."""
+def blocks(data, frequency):
+    """Whether the tone is there, for each 50 ms of the recording."""
     samples = array.array("h", data[:len(data) // 2 * 2])
     block = RATE // 20
     factor = 2 * math.cos(2 * math.pi * frequency / RATE)
     result = []
-    for start in range(0, len(samples) - RATE + 1, RATE):
-        found = 0
-        for at in range(start, start + RATE, block):
-            a = b = energy = 0.0
-            for value in samples[at:at + block]:
-                a, b = value + factor * a - b, a
-                energy += value * value
-            power = (a * a + b * b - factor * a * b) * 2 / block
-            if energy / block > 50 ** 2 and power > 0.4 * energy:
-                found += 50
-        result.append(found)
+    for at in range(0, len(samples) - block + 1, block):
+        a = b = energy = 0.0
+        for value in samples[at:at + block]:
+            a, b = value + factor * a - b, a
+            energy += value * value
+        power = (a * a + b * b - factor * a * b) * 2 / block
+        result.append(energy / block > 50 ** 2 and power > 0.4 * energy)
     return result
+
+
+def heard(data, frequency):
+    """Milliseconds of the tone in each second of the recording."""
+    found = blocks(data, frequency)
+    return [sum(found[at:at + 20]) * 50 for at in range(0, len(found) - 19, 20)]
+
+
+def longest_silence(data, frequency):
+    """The longest stretch without the tone, in ms; the tone itself has pauses of 200 ms. Up to the end when the
+    tone did not come back."""
+    longest = now = 0
+    for one in blocks(data, frequency):
+        now = 0 if one else now + 50
+        longest = max(longest, now)
+    return longest
 
 
 class App:
@@ -396,8 +410,18 @@ async def run(binary, sources, folder, out):
             await asyncio.sleep(0.1)
         raise Failed("the server has not seen «%s» in %d s" % (name, seconds))
 
-    async def ears(name, seconds, wanted):
+    async def listen(name, seconds):
         recorded = await asyncio.gather(a.listen(seconds), b.listen(seconds))
+        for app, data in zip((a, b), recorded):
+            with wave.open(str(out / ("%s-%s.wav" % (name.replace(" ", "-"), app.name))), "wb") as file:
+                file.setnchannels(1)
+                file.setsampwidth(2)
+                file.setframerate(RATE)
+                file.writeframes(data)
+        return recorded
+
+    async def ears(name, seconds, wanted):
+        recorded = await listen(name, seconds)
         # Each must hear the other's tone.
         of_a, of_b = heard(recorded[0], TONES["B"]), heard(recorded[1], TONES["A"])
         result[name] = {"A": of_a, "B": of_b}
@@ -458,9 +482,17 @@ async def run(binary, sources, folder, out):
         screen.tree(b)
         await ears("call", 9, True)
         before = relay.connections
+        # Heard without a break from 2 s before the cut to 14 s after it: the engine says its hello every 10 s.
+        during = asyncio.create_task(listen("cut", 16))
+        await asyncio.sleep(2)
         relay.cut()
-        await asyncio.sleep(4)
-        await ears("after the cut", 8, True)
+        recorded = await during
+        silence = {"A": longest_silence(recorded[0], TONES["B"]), "B": longest_silence(recorded[1], TONES["A"])}
+        result["silence after the cut, ms"] = silence
+        print("silence after the cut, ms: %s" % silence, flush=True)
+        wrong.extend("%s heard nothing for %d ms after the cut" % (name, one)
+                     for name, one in silence.items() if one > 2000)
+        await ears("after the cut", 6, True)
         screen.shot("after-the-cut")
         result["relay"] = {"connections": relay.connections, "refused": relay.refused, "up": relay.up,
                            "down": relay.down}
