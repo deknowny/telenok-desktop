@@ -11,7 +11,8 @@ test_telenok_call_stand.cpp: the application's RelayTunnel and tgcalls, a tone f
   exist nowhere: only the relay knows where they really are. So a call can connect through it alone,
   and the same call without the relay must fail.
 
-Everything secret (token, keys, certificate) is made for the run. Needs openssl and turnserver.
+Everything secret (token, keys, certificate) is made for the run. Needs openssl; without turnserver (Windows) there are no
+TURN calls, and only there.
 """
 import asyncio
 import base64
@@ -237,15 +238,16 @@ async def main():
         loop = asyncio.get_running_loop()
         reflector, _ = await loop.create_datagram_endpoint(Reflector, local_addr=("127.0.0.1", 0))
         user, password = "stand", secrets.token_hex(16)
-        with (out / "turnserver.log").open("w") as log:
-            turn = subprocess.Popen(
-                ["turnserver", "-n", "--lt-cred-mech", "--realm=stand", "--user=%s:%s" % (user, password),
-                 "--listening-ip=127.0.0.1", "--listening-port=%d" % TURN[1], "--relay-ip=" + own_address(),
-                 "--no-tls", "--no-dtls", "--no-cli", "--log-file=stdout"],
-                cwd=folder, stdout=log, stderr=log)
-        await asyncio.sleep(1)
-        if turn.poll() is not None:
-            sys.exit("turnserver did not start, see turnserver.log")
+        if sys.platform != "win32":
+            with (out / "turnserver.log").open("w") as log:
+                turn = subprocess.Popen(
+                    ["turnserver", "-n", "--lt-cred-mech", "--realm=stand", "--user=%s:%s" % (user, password),
+                     "--listening-ip=127.0.0.1", "--listening-port=%d" % TURN[1], "--relay-ip=" + own_address(),
+                     "--no-tls", "--no-dtls", "--no-cli", "--log-file=stdout"],
+                    cwd=folder, stdout=log, stderr=log)
+            await asyncio.sleep(1)
+            if turn.poll() is not None:
+                sys.exit("turnserver did not start, see turnserver.log")
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(folder / "relay.pem", folder / "relay.key")
         places = {REFLECTOR: reflector.get_extra_info("sockname"), TURN: ("127.0.0.1", TURN[1])}
@@ -275,13 +277,16 @@ async def main():
 
         # At once: a call is light, and each has its own relay and keys. Name, protocol, servers, through
         # the relay, seconds, the relay's connections are cut after.
-        results = await asyncio.gather(
+        calls = [
             scenario("reflector", "9.0.0", reflectors(), True, 20, None),
-            scenario("turn", "9.0.0", turns, True, 20, None),
             scenario("reflector-v13", "13.0.0", reflectors(), True, 20, None),
             scenario("relay-cut", "9.0.0", reflectors(), True, 30, 10),
             scenario("control-reflector", "9.0.0", reflectors(), False, 15, None),
-            scenario("control-turn", "9.0.0", turns, False, 15, None))
+        ]
+        if turn:
+            calls.append(scenario("turn", "9.0.0", turns, True, 20, None))
+            calls.append(scenario("control-turn", "9.0.0", turns, False, 15, None))
+        results = await asyncio.gather(*calls)
         (out / "result.json").write_text(json.dumps(results, indent=1) + "\n")
         return 1 if any(result["wrong"] for result in results) else 0
     finally:
