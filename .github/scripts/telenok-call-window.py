@@ -87,8 +87,7 @@ def with_key(binary, sources, pem, target):
 
 
 def tone(path, frequency, seconds=600):
-    """300 ms of sound, 200 ms of silence. The sound glides 300 Hz up and down and swells, as a voice does: the
-    app's noise suppression takes a steady tone for noise and cuts pieces out of it."""
+    """300 ms of sound, 200 ms of silence. The sound glides 300 Hz up and down and swells, as a voice does."""
     second, phase = array.array("h"), 0.0
     for i in range(RATE):
         at = i % (RATE // 2) / (RATE * 0.3)
@@ -369,9 +368,16 @@ class Feed:
             writer.close()
 
 
-def judge_sound(name, seconds, wanted):
-    """`seconds` are heard()'s; the first and the last are partial for the ear and for the engine."""
+def judge_sound(name, seconds, wanted, start=False):
+    """`seconds` are heard()'s; the first and the last are partial for the ear and for the engine.
+
+    At the start of a call the engine's echo canceller cuts pieces out of a sound while the other side sounds too, and
+    here both always do. The engine's stand showed it: with the canceller off nothing is missing."""
     middle = seconds[1:-1]
+    if wanted and start:
+        if min(middle) == 0 or sum(middle) < 250 * len(middle):
+            return ["%s heard the other's tone for %s ms by seconds" % (name, middle)]
+        return []
     good = sum(1 for one in middle if one >= 300)
     if wanted and good < len(middle) - 1:
         return ["%s heard the other's tone for %s ms by seconds" % (name, middle)]
@@ -445,14 +451,14 @@ async def run(binary, sources, folder, out):
                 file.writeframes(data)
         return recorded[:2]
 
-    async def ears(name, seconds, wanted):
+    async def ears(name, seconds, wanted, start=False):
         recorded = await listen(name, seconds)
         # Each must hear the other's tone.
         of_a, of_b = heard(recorded[0], TONES["B"]), heard(recorded[1], TONES["A"])
         result[name] = {"A": of_a, "B": of_b}
         print("%s: A heard %s, B heard %s" % (name, of_a, of_b), flush=True)
         wrong.extend(name + ": " + one for one in
-                     judge_sound("A", of_a, wanted) + judge_sound("B", of_b, wanted))
+                     judge_sound("A", of_a, wanted, start) + judge_sound("B", of_b, wanted, start))
 
     async def enter(app, left):
         count = len(telegram.events)
@@ -505,7 +511,7 @@ async def run(binary, sources, folder, out):
         screen.shot("connected")
         screen.tree(a)
         screen.tree(b)
-        await ears("call", 9, True)
+        await ears("call", 9, True, start=True)
         before = relay.connections
         # Heard without a break from 2 s before the cut to 14 s after it: the engine says its hello every 10 s.
         during = asyncio.create_task(listen("cut", 16))
