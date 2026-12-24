@@ -1424,11 +1424,20 @@ void Widget::updateTabBar() {
 		return;
 	}
 	if (taken < _tabBarHeight.current()) {
+		_tabBarHiddenAt = _scroll->scrollTop();
 		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
 		_tabBarHeight = taken;
 	} else {
+		// Without the bar the list is shorter, so its end was moved down.
+		// With the bar back the last chat must not stay under it.
+		const auto was = base::take(_tabBarHiddenAt);
+		const auto now = _scroll->scrollTop();
+		const auto moved = (now < was) && (now >= _scroll->scrollTopMax());
 		_tabBarHeight = taken;
 		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
+		if (moved) {
+			_scroll->scrollToY(was);
+		}
 	}
 	updateScrollUpPosition();
 }

@@ -86,7 +86,6 @@ private:
 	bool _shown = false;
 	Layout _layout;
 	QString _badge;
-	bool _badgeMuted = false;
 	Ui::PeerUserpicView _userpic;
 
 };
