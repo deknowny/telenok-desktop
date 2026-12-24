@@ -119,6 +119,10 @@ jobs:
         include:
           - what: accounts
             command: accounts
+          - what: wheel
+            command: wheel
+          - what: numbers
+            command: numbers
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -144,7 +148,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -qq -y --no-install-recommends \
-            xvfb openbox xdotool imagemagick tesseract-ocr tesseract-ocr-eng \
+            xvfb openbox xdotool imagemagick xclip tesseract-ocr tesseract-ocr-eng \
             pulseaudio pulseaudio-utils dbus dbus-x11 at-spi2-core gir1.2-atspi-2.0 \
             python3-gi python3-cryptography fonts-dejavu-core libgl1 libegl1 \
             libgl1-mesa-dri libxkbcommon-x11-0 > /dev/null

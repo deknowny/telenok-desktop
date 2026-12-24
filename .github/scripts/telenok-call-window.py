@@ -956,14 +956,113 @@ async def run(binary, sources, folder, out, mode="run"):
         if "Too many open files" in (out / "app-A.log").read_text(errors="replace"):
             wrong.append("too many open files")
 
+    async def wheels():
+        """A turn of the wheel must move the chats alike over them and over the bar."""
+        moved = {}
+        for name, y in (("chats", 450), ("bar", 690)):
+            wheel(186, y, 40, 4)
+            await asyncio.sleep(1)
+            before = await screen.wait(a, "Elena")
+            wheel(186, y, 1)
+            await asyncio.sleep(1)
+            screen.shot("wheel-" + name)
+            after = await screen.wait(a, "Elena")
+            moved[name] = before[1] - after[1]
+        result["moved by the wheel"] = moved
+        if moved["chats"] < 10 or abs(moved["chats"] - moved["bar"]) > 3:
+            wrong.append("the wheel moves the chats by %(chats)d and over the bar by %(bar)d" % moved)
+
+    async def numbers_typed():
+        """What goes to the server after a number is typed or pasted on the screen of the entrance."""
+        await a.start(0)
+        await screen.click(a, "Start Messaging", 60)
+        await screen.click(a, "Log in using phone number", 40)
+        await asyncio.sleep(3)
+        screen.shot("number")
+        screen.tree(a)
+
+        def fields():
+            found = sorted((box.x, box.y, box.width, box.height)
+                           for _, role, _, box, showing in screen.nodes(a.process.pid)
+                           if role in ("text", "entry", "password text") and showing and box.width > 0)
+            if len(found) != 2:
+                raise Failed("%d fields instead of the code and the number: %s" % (len(found), found))
+            return found
+
+        def into(field):
+            x, y, width, height = fields()[field]
+            subprocess.run(["xdotool", "mousemove", str(x + width // 2), str(y + height // 2), "click", "1"],
+                           check=True)
+
+        def types(text):
+            subprocess.run(["xdotool", "type", "--delay", "60", text], check=True, timeout=20)
+
+        def copy(text):
+            subprocess.run(["xclip", "-selection", "clipboard"], input=text.encode(), check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        code, number = 0, 1
+        result["numbers"] = []
+        # The field, the code and the number that are there, what is done, the number the server must get.
+        for field, old_code, old_number, how, text, wanted in (
+                (code, "7", "", "paste", "+375291234567", "375291234567"),
+                (code, "7", "", "paste", "375291234567", "375291234567"),
+                (code, "55", "", "paste", "+55 79 91234-5678", "5579912345678"),
+                (code, "7", "", "paste", "+9607712345", "9607712345"),
+                (code, "7", "", "paste", "8 912 345-67-89", "79123456789"),
+                (code, "7", "9123456789", "paste", "+4915112345678", "4915112345678"),
+                (number, "7", "", "paste", "+375291234567", "375291234567"),
+                (number, "7", "", "paste", "8 912 345-67-89", "79123456789"),
+                (number, "7", "", "paste", "+99966 12345", "9996612345"),
+                (number, "7", "9123456789", "paste", "+4915112345678", "4915112345678"),
+                (number, "7", "9123456789", "undo", "+375291234567", "375291234567"),
+                (number, "7", "", "type", "89123456789", "79123456789"),
+                (number, "375", "", "type", "291234567", "375291234567")):
+            into(number)
+            key("ctrl+a", "BackSpace")
+            into(code)
+            key("ctrl+a")
+            types(old_code)
+            await asyncio.sleep(0.5)
+            into(number)
+            if old_number:
+                types(old_number)
+            into(field)
+            if how == "type":
+                types(text)
+            else:
+                copy(text)
+                key(*(("ctrl+a", "BackSpace", "ctrl+z") if how == "undo" else ("ctrl+a",)), "ctrl+v")
+            await asyncio.sleep(0.7)
+            name = "%s %s over +%s %s in the %s" % (how, text, old_code, old_number, ("code", "number")[field])
+            screen.shot("number-%s" % wanted)
+            since = len(telegram.events)
+            key("Return")
+            got = None
+            for _ in range(80):
+                got = next((one["number"] for one in telegram.events[since:] if one["event"] == "number"), None)
+                if got:
+                    break
+                await asyncio.sleep(0.1)
+            sent = re.sub(r"\D", "", got or "")
+            result["numbers"].append({"case": name, "sent": got, "wanted": wanted})
+            if sent != wanted:
+                wrong.append("%s: the server got %s instead of %s" % (name, got, wanted))
+            await asyncio.sleep(1)
+
+    if mode == "numbers":
+        telegram.waiting = []
     if mode == "accounts":
         telegram.people = [1000001 + i for i in range(100)]
         telegram.waiting = list(telegram.people)
     telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                       "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
-        await enter(a, 0)
-        await (many(100) if mode == "accounts" else pictures())
+        if mode == "numbers":
+            await numbers_typed()
+        else:
+            await enter(a, 0)
+            await (many(100) if mode == "accounts" else wheels() if mode == "wheel" else pictures())
         for app in (a,):
             if app.process.poll() is not None:
                 wrong.append("%s ended with %s" % (app.name, app.process.returncode))
@@ -987,7 +1086,7 @@ async def run(binary, sources, folder, out, mode="run"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"]) and len(sys.argv) == 6:
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"]) and len(sys.argv) == 6:
         sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)
