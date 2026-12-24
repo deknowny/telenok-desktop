@@ -369,6 +369,14 @@ chatSwitchNameLabel: FlatLabel(defaultFlatLabel) {
 chatSwitchNameSkip: 6px;
 chatSwitchSelectLine: 3px;
 
+// Telenok: menus with a row for each of up to 100 accounts.
+accountsTrayMenu: PopupMenu(defaultPopupMenu) {
+	maxHeight: 400px;
+}
+accountsMenuWithIcons: PopupMenu(popupMenuWithIcons) {
+	maxHeight: 400px;
+}
+
 lockSetupEmailLabelMaxWidth: 256px + 24px + 24px;
 lockSetupEmailTitle: FlatLabel(defaultFlatLabel) {
 	minWidth: lockSetupEmailLabelMaxWidth;

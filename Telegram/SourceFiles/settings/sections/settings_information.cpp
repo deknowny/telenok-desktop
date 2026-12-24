@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/widgets/scroll_area.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -937,6 +938,17 @@ void SetupAccountsWrap(
 	return result;
 }
 
+// Telenok: up to 100 accounts are higher than the window, dragging one of
+// them to an edge scrolls the list.
+[[nodiscard]] Ui::ScrollArea *FindScrollArea(not_null<QWidget*> widget) {
+	for (auto i = widget->parentWidget(); i; i = i->parentWidget()) {
+		if (const auto scroll = dynamic_cast<Ui::ScrollArea*>(i)) {
+			return scroll;
+		}
+	}
+	return nullptr;
+}
+
 AccountsList::AccountsList(
 	not_null<Ui::VerticalLayout*> container,
 	not_null<Window::SessionController*> controller)
@@ -1074,7 +1086,10 @@ void AccountsList::rebuild() {
 		_outerIndex,
 		object_ptr<Ui::VerticalLayout>(_outer.get()));
 
-	_reorder = std::make_unique<Ui::VerticalLayoutReorder>(inner);
+	const auto scroll = FindScrollArea(_outer);
+	_reorder = scroll
+		? std::make_unique<Ui::VerticalLayoutReorder>(inner, scroll)
+		: std::make_unique<Ui::VerticalLayoutReorder>(inner);
 	_reorder->updates(
 	) | rpl::on_next([=](Ui::VerticalLayoutReorder::Single data) {
 		using State = Ui::VerticalLayoutReorder::State;

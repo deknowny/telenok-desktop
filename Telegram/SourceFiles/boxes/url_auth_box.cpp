@@ -186,7 +186,7 @@ struct SwitchAccountResult {
 	widget->setExpanded(!isSingle);
 	widget->setAttribute(Qt::WA_TransparentForMouseEvents, isSingle);
 	widget->setClickedCallback([=] {
-		const auto &st = st::popupMenuWithIcons;
+		const auto &st = st::accountsMenuWithIcons;
 		state->menu = base::make_unique_q<Ui::PopupMenu>(widget, st);
 		for (const auto &anotherSession : filtered()) {
 			const auto user = anotherSession->user();

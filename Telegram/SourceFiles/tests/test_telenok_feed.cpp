@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
+#include "telenok/telenok_open_files.h"
 #include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
@@ -982,6 +983,23 @@ void CheckPhonePastingInField() {
 	ExpectEq(PasteOver(u"912"_q, 3, 3, u"3"_q, seven), u"typing"_q, "a key");
 }
 
+void CheckOpenFiles() {
+	using Telenok::OpenFilesLimitToSet;
+	const auto unlimited = ~uint64_t(0);
+	const auto none = std::optional<uint64_t>();
+	const auto raised = std::make_optional(uint64_t(8192));
+	ExpectEq(OpenFilesLimitToSet(256, unlimited), raised, "macOS");
+	ExpectEq(OpenFilesLimitToSet(1024, 524288), raised, "Linux");
+	ExpectEq(
+		OpenFilesLimitToSet(1024, 4096),
+		std::make_optional(uint64_t(4096)),
+		"up to the hard limit");
+	ExpectEq(OpenFilesLimitToSet(4096, 4096), none, "nothing to raise");
+	ExpectEq(OpenFilesLimitToSet(65536, unlimited), none, "never lowered");
+	ExpectEq(OpenFilesLimitToSet(unlimited, unlimited), none, "unlimited");
+	Expect(Telenok::RaiseOpenFilesLimit(), "the system's answer");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -999,6 +1017,7 @@ void CheckPhonePastingInField() {
 		{ "calls.invite-cards", CheckInviteRulesCards },
 		{ "calls.invite-call", CheckInviteMatcher },
 		{ "calls.invite-exposures", CheckInviteExposures },
+		{ "accounts.open-files", CheckOpenFiles },
 		{ "phone.typing", CheckPhoneTyping },
 		{ "phone.pasting", CheckPhonePasting },
 		{ "phone.field", CheckPhonePastingInField },

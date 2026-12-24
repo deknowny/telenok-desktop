@@ -627,7 +627,7 @@ void SetupEmailLockWidget::showAccountsMenu() {
 		return;
 	}
 
-	const auto &st = st::popupMenuWithIcons;
+	const auto &st = st::accountsMenuWithIcons;
 
 	_accountsMenu = base::make_unique_q<Ui::PopupMenu>(this, st);
 	const auto accounts = session->domain().orderedAccounts();

@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/ui_utility.h"
 #include "ui/widgets/popup_menu.h"
 #include "window/window_controller.h"
+#include "styles/style_window.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtWidgets/QMenu>
@@ -344,7 +345,9 @@ void Tray::createMenu() {
 		_menu = base::make_unique_q<QMenu>(nullptr);
 	}
 	if (!_menuCustom) {
-		_menuCustom = base::make_unique_q<Ui::PopupMenu>(nullptr);
+		_menuCustom = base::make_unique_q<Ui::PopupMenu>(
+			nullptr,
+			st::accountsTrayMenu);
 		_menuCustom->deleteOnHide(false);
 	}
 }
