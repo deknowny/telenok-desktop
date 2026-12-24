@@ -1096,11 +1096,16 @@ async def run(binary, sources, folder, out, mode="run"):
         screen.shot("chats")
         screen.tree(a)
         await press("Лена")
-        try:  # The stand reads the screen as a screen reader does, people have no such line.
-            await press("Отключить", "Disable", seconds=5)
-            await press("Отключить", "Disable", seconds=4)  # A question may follow.
-        except Failed as error:
-            print(error, flush=True)
+        # The stand reads the screen as a screen reader does, people have no such line over the chats.
+        subprocess.run(["xdotool", "mousemove", "1328", "115", "sleep", "0.3", "click", "1"], check=True)
+        await asyncio.sleep(2)
+        screen.shot("line-pressed")
+        screen.tree(a)
+        try:
+            await press("Отключить", "Disable", seconds=6)
+        except Failed:
+            key("Return")
+            await asyncio.sleep(2)
         subprocess.run(["xdotool", "mousemove", "1900", "1060"], check=False)
         await asyncio.sleep(2)
         screen.shot("russian-chat")
