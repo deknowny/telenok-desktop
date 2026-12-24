@@ -288,6 +288,11 @@ jobs:
             -Exe "$env:GITHUB_WORKSPACE\artifact\Telenok.exe" `
             -Out "$env:GITHUB_WORKSPACE\screens"
 
+      # A click that misses must not fail the build, an app that does not start must.
+      - name: The app opens its window.
+        shell: bash
+        run: test -s "$GITHUB_WORKSPACE/screens/01-start.png" || { echo "::error::Telenok did not open its window, see Screenshots"; exit 1; }
+
       - uses: actions/upload-artifact@v7
         name: Upload screenshots.
         if: always()

@@ -51,6 +51,11 @@ sleep 20   # the guest feed loads from the feed server
 eval "$(xdotool getwindowgeometry --shell "$WIN")"   # WIDTH HEIGHT X Y
 echo "geometry ${WIDTH}x${HEIGHT}+${X}+${Y}"
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
+# 01-start.png is the proof that the app works: the workflow is red without it.
+if ! kill -0 "$PID" 2>/dev/null; then
+    echo "Telenok exited after its window opened"
+    exit 1
+fi
 
 click() {   # x y relative to the window
     xdotool mousemove --window "$WIN" "$1" "$2" click 1
