@@ -1070,7 +1070,9 @@ async def run(binary, sources, folder, out, mode="run"):
             def any_of(app, _):
                 return next(filter(None, (named(app, one) for one in texts)), None)
             x, y = await screen.wait(a, texts[0], seconds, any_of)
-            subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
+            # A list takes a row only after the mouse has moved over it, a jump is not enough.
+            subprocess.run(["xdotool", "mousemove", str(x - 4), str(y - 2), "sleep", "0.1", "mousemove", str(x), str(y),
+                            "sleep", "0.2", "click", "1"], check=True)
             await asyncio.sleep(3)
 
         a.options, a.lang = ["-scale", "100"], "ru_RU.UTF-8"
