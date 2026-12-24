@@ -49,7 +49,12 @@ screens() {
   pid=$!
   sleep 20; window "set frontmost to true"; sleep 2; shot "$name-1-first"
   # «Продолжить на русском» at the window's bottom, where the app offers it.
-  click bottom 23 10; shot "$name-2-qr-light"
+  for try in 1 2 3; do
+    read -r x y <<< "$("$RUNNER_TEMP/find-text" "Продолжить на русском")"
+    echo "russian offered ${x:-no} ${y:-}"; [ -n "${x:-}" ] || break
+    window "set frontmost to true"; cliclick "m:$x,$y" w:300 "c:$x,$y"; sleep 8
+  done
+  shot "$name-2-qr-light"
   dark true; shot "$name-3-qr-dark"; dark false
   read -r x y <<< "$("$RUNNER_TEMP/find-text" "Вход по номеру телефона")"
   echo "phone link ${x:-not found} ${y:-}"; [ -n "${x:-}" ] && cliclick "c:$x,$y"; sleep 6; shot "$name-4-phone-light"

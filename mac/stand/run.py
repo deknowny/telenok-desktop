@@ -107,7 +107,9 @@ def fresh_mac(name):
                     ["default-keychain", "-d", "user", "-s", chain]):
         subprocess.run(["security", *map(str, command)], check=True)
     groups = Path.home() / "Library/Group Containers"
-    for one in groups.glob("*me.telenok.app*") if groups.is_dir() else ():
+    for one in list(groups.iterdir()) if groups.is_dir() else ():
+        if not re.search("telenok|keepcoder", one.name, re.I):
+            continue
         one.rename(Path(os.environ["RUNNER_TEMP"]) / ("before-%s-%s" % (name, one.name)))
         print("put away", one.name, flush=True)
 
