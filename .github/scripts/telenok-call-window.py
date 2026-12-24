@@ -188,13 +188,22 @@ class App:
         self.spawn("paplay", "-s", self.pulse, "--device=mic", str(self.folder / "tone.wav"))
         data = self.folder / "data"
         data.mkdir()
-        self.process = self.spawn(
-            str(self.binary), "-debug", "-noupdate", "-workdir", str(data) + "/",
+        self.launch()
+        self.left = left
+
+    def launch(self, *more):
+        data = self.folder / "data"
+        process = self.spawn(
+            # The usual limit of open files, whatever the runner has.
+            "prlimit", "--nofile=1024:", str(self.binary), *more, "-debug", "-noupdate",
+            "-workdir", str(data) + "/",
             env={"PULSE_SERVER": self.pulse, "ALSOFT_DRIVERS": "pulse", "QT_QPA_PLATFORM": "xcb",
                  "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "HOME": str(self.folder), "LANG": "C.UTF-8",
                  "TZ": "UTC"},
             log="app-%s.log" % self.name)
-        self.left = left
+        if not more:
+            self.process = process
+        return process
 
     async def listen(self, seconds, sink="ear"):
         process = await asyncio.create_subprocess_exec(
@@ -896,11 +905,64 @@ async def run(binary, sources, folder, out, mode="run"):
         await asyncio.sleep(1)
         await step("russian-tabs")
 
+    def numbers():
+        """What the app holds open, and its own limit."""
+        proc = Path("/proc/%d" % a.process.pid)
+        limits = [one.split()[3:5] for one in (proc / "limits").read_text().splitlines()
+                  if one.startswith("Max open files")][0]
+        status = dict(one.split(":", 1) for one in (proc / "status").read_text().splitlines() if ":" in one)
+        return {"files": len(list((proc / "fd").iterdir())), "limit": limits,
+                "threads": int(status["Threads"]), "memory": status["VmRSS"].strip()}
+
+    async def many(count):
+        """Enters with `count` accounts, then starts the app again with all of them."""
+        result["accounts"] = {1: numbers()}
+        for number in range(2, count + 1):
+            since = len(telegram.events)
+            await screen.click(a, "Profile")
+            await screen.click(a, "Profile menu")
+            await screen.click(a, "Add Account")
+            await event("entered", 40, since)
+            await asyncio.sleep(1.5)
+            if a.process.poll() is not None:
+                raise Failed("the app ended with %s at account %d" % (a.process.returncode, number))
+            if number in (2, 7) or number % 10 == 0:
+                await asyncio.sleep(3)
+                result["accounts"][number] = numbers()
+                screen.shot("accounts-%d" % number)
+        await step("accounts-settings", "Profile")
+        await step("accounts-full", "Profile menu")
+        if screen.place(a, "Add Account"):
+            wrong.append("a hundred accounts and still a button to add one")
+        for _ in range(3):
+            key("Escape")
+            await asyncio.sleep(0.7)
+        await step("accounts-menu", "Main menu")
+        wheel(150, 450, 60)
+        await asyncio.sleep(1)
+        await step("accounts-menu-end", close=2)
+        old = a.process
+        a.launch("-quit").wait(30)
+        old.wait(60)
+        began = time.monotonic()
+        a.launch()
+        await screen.wait(a, "Chats", 180)
+        result["seconds to the window again"] = round(time.monotonic() - began, 1)
+        await asyncio.sleep(20)
+        result["accounts"]["again"] = numbers()
+        await step("accounts-again")
+        await step("accounts-again-menu", "Main menu", close=2)
+        if "Too many open files" in (out / "app-A.log").read_text(errors="replace"):
+            wrong.append("too many open files")
+
+    if mode == "accounts":
+        telegram.people = [1000001 + i for i in range(100)]
+        telegram.waiting = list(telegram.people)
     telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                       "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
         await enter(a, 0)
-        await pictures()
+        await (many(100) if mode == "accounts" else pictures())
         for app in (a,):
             if app.process.poll() is not None:
                 wrong.append("%s ended with %s" % (app.name, app.process.returncode))
@@ -924,7 +986,7 @@ async def run(binary, sources, folder, out, mode="run"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"]) and len(sys.argv) == 6:
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"]) and len(sys.argv) == 6:
         sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)

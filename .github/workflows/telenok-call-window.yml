@@ -117,11 +117,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - what: call
-            command: run
+          - what: accounts
+            command: accounts
     needs: app
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       # The scripts and three source files the stand reads: the schema, the
@@ -161,7 +161,7 @@ jobs:
           sudo cp -r .github Telegram app /opt/src/
 
       - name: Call.
-        timeout-minutes: 12
+        timeout-minutes: 35
         run: |
           cat > /tmp/session.sh <<'END'
           export DISPLAY=:91 XDG_RUNTIME_DIR=/opt/stand/runtime

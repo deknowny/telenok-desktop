@@ -465,7 +465,7 @@ class Telegram:
         return person
 
     def other(self, person):
-        return self.people[1 - self.people.index(person)]
+        return self.people[self.people.index(person) ^ 1]
 
     def known(self, person):
         return CROWD <= person < CROWD + len(self.crowd)
@@ -479,11 +479,15 @@ class Telegram:
                     "username": "telenokapp", "bot_info_version": 1}
         mine = person == viewer
         return {"_": "user", "id": person, "access_hash": person * 7, "self": mine, "contact": not mine,
-                "mutual_contact": not mine, "first_name": "Stand", "last_name": "AB"[self.people.index(person)],
+                "mutual_contact": not mine, "first_name": "Stand", "last_name": self.surname(person),
                 "phone": "9990%d" % person, "status": {"_": "userStatusOnline", "expires": int(time.time()) + 3600}}
 
+    def surname(self, person):
+        index = self.people.index(person)
+        return "AB"[index] if index < 2 else str(index + 1)
+
     def users(self, person):
-        return [self.user(one, person) for one in self.people + ([BOT] if self.sent else [])
+        return [self.user(one, person) for one in [person, self.other(person)] + ([BOT] if self.sent else [])
                 + [CROWD + i for i in range(len(self.crowd))]]
 
     def crowd_message(self, i):
