@@ -46,96 +46,34 @@ def key():
 
 # --- Theme: Rum Highlight, the same colours as in Telenok Desktop (telenok-rum-highlight.py). ---
 
-ACCENT, OUT, IN, BAR, BLOCK, GREY = "67648c", "3f3d55", "1d1d1d", "1a1a1a", "1c1c1d", "8d8e93"
-COLORS = {
-    "basicAccent": ACCENT, "accent": ACCENT, "link": "a19ed0", "accentIcon": ACCENT, "badge": ACCENT,
-    "background": "000000", "text": "ffffff", "grayText": GREY, "darkGrayText": "98989e",
-    "redUI": "eb5545", "greenUI": "30cf30", "grayUI": BAR, "accentSelect": OUT, "selectText": "4a4866",
-    "border": "2a2a2c", "grayBackground": BLOCK, "grayForeground": "313135", "grayIcon": GREY,
-    "badgeMuted": "666666", "selectMessage": "191919", "monospacedPre": "ffffff", "monospacedCode": "a19ed0",
-    "selectTextBubble_incoming": "4a4866", "selectTextBubble_outgoing": "7c79a3",
-    "bubbleBackground_incoming": IN, "bubbleBorder_incoming": IN, "bubbleBorder_outgoing": OUT,
-    "grayTextBubble_incoming": GREY, "grayTextBubble_outgoing": "a2a1b0",
-    "grayIconBubble_incoming": GREY, "grayIconBubble_outgoing": "a2a1b0",
-    "accentIconBubble_incoming": GREY, "accentIconBubble_outgoing": "a2a1b0",
-    "linkBubble_incoming": "a19ed0", "selectMessageBubble": "232325",
-    "fileActivityBackground": ACCENT, "fileActivityBackgroundBubble_incoming": ACCENT,
-    "fileActivityForegroundBubble_incoming": "ffffff", "fileActivityForegroundBubble_outgoing": OUT,
-    "waveformForeground": ACCENT, "webPreviewActivity": ACCENT, "chatReplyTitle": "a19ed0",
-    "bubbleBackgroundHighlight_incoming": "4a4866", "bubbleBackgroundHighlight_outgoing": "5a5779",
-    "chatDateActive": "1f1f1f", "chatDateText": "ffffff",
-    "revealAction_neutral1_background": ACCENT, "revealAction_accent_background": ACCENT,
-    "revealAction_inactive_background": "313135",
-    "chatBackground": "000000", "listBackground": "0f0f0f", "listGrayText": GREY,
-    "focusAnimationColor": ACCENT,
+# Telegram's own light and dark themes, following the system, as upstream has them. Ours is only the accent: its blue
+# (and the green of the classic outgoing bubbles) becomes soft violet, backgrounds and greys stay.
+ACCENTS = {
+    "dayClassicPalette": {
+        "2481cc": "5b5788", "4c91c7": "6f6ba0", "4ba3e2": "6a66a0", "3ca7fe": "6a66a0", "004bad": "4a4675",
+        "68a8e2": "8f8bc0", "ccddea": "d8d5ea", "edf4f9": "f1f0f8", "d9f4ff": "eae8f5",
+        "eeffde": "e4e2f2", "dcf8c6": "e4e2f2", "c8ffa6": "d3d0ea", "00a700": "5b5788", "008c09": "5b5788"},
+    "nightAccentPalette": {
+        "2ea6ff": "8a86c0", "62bcf9": "b4b0dc", "3b6ba5": "4d4a75", "3d6ea3": "55527f", "3e6b9b": "55527f",
+        "375d8a": "55527f", "416ead": "524f7d", "3864a0": "4a4772", "5280aa": "6a6795", "68a8e2": "8f8bc0"},
 }
-
-
-def grey(match):
-    """The night palette's blue greys, plain."""
-    value = match.group(1)
-    red, green, blue = (int(value[i:i + 2], 16) for i in (0, 2, 4))
-    return "NSColor(0x" + "%02x" % round(0.299 * red + 0.587 * green + 0.114 * blue) * 3
-
-
-def palette(text):
-    start = text.index("public let nightAccentPalette = ColorPalette(")
-    body = text[start:text.index("\n)\n", start) + 3]
-    left = dict(COLORS)
-    lines = []
-    for line in body.split("\n"):
-        name = re.match(r"\s*(\w+)\s*:\s*NSColor\(0x[0-9a-fA-F]{6}", line)
-        if name and name.group(1) in left:
-            line = re.sub(r"NSColor\(0x[0-9a-fA-F]{6}", "NSColor(0x" + left.pop(name.group(1)), line, count=1)
-        elif name and "NSColor(0xb1c3d5" in line:
-            line = re.sub(r"NSColor\(0x(b1c3d5)", grey, line)
-        lines.append(line)
-    body = "\n".join(lines)
-    if left:
-        sys.exit("palette: no such colours in upstream: %s" % sorted(left))
-    for old, new in (
-        ("nightAccentPalette", "rumHighlightPalette"),
-        ("isNative: true", "isNative: false"),
-        ("tinted: true", "tinted: false"),
-        ('name:"nightAccent"', 'name:"Rum Highlight"'),
-        ("[NSColor(0x416EAD), NSColor(0x3864A0)]", "[NSColor(0x%s)]" % OUT),
-        ("grayHighlight: NSColor(0x18222d).darker(amount: 0.08)", "grayHighlight: NSColor(0x191919)"),
-        ("accentList: [", "accentList: [PaletteAccentColor(NSColor(0x%s)),\n        " % ACCENT),
-    ):
-        if body.count(old) != 1:
-            sys.exit("palette: %r found %d times" % (old, body.count(old)))
-        body = body.replace(old, new)
-    if "0x18222d" in body.lower() or "0x213040" in body.lower():
-        sys.exit("palette: a blue background is left")
-    return "\n// Telenok: the owner's theme, made by mac/apply.py.\n" + body
 
 
 def theme():
     path = "packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift"
     file = SRC / path
     text = file.read_text()
-    file.write_text(text + palette(text))
+    for name, colours in ACCENTS.items():
+        start = text.index("public let %s = ColorPalette(" % name)
+        end = text.index("\n)\n", start)
+        body = text[start:end]
+        for old, new in colours.items():
+            body, count = re.subn("NSColor\\(0x%s" % old, "NSColor(0x" + new, body, flags=re.I)
+            if not count:
+                sys.exit("%s: no colour %s in upstream" % (name, old))
+        text = text[:start] + body + text[end:]
+    file.write_text(text)
     print("edited", path)
-    edit("packages/ThemeSettings/Sources/ThemeSettings/ThemeSettings.swift",
-         ("return ThemePaletteSettings(palette: dayClassicPalette, bubbled: false, fontSize: 13, "
-          "wallpaper: ThemeWallpaper(), defaultDark: defDark, defaultDay: defDay, defaultIsDark: false,",
-          "return ThemePaletteSettings(palette: rumHighlightPalette, bubbled: true, fontSize: 13, "
-          "wallpaper: ThemeWallpaper(), defaultDark: defDark, defaultDay: defDay, defaultIsDark: true,", 1))
-
-    # Before the settings are read: the login screen draws its text and buttons with this one.
-    edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
-         ("telegramUpdateTheme(generateTheme(palette: dayClassicPalette, cloudTheme: nil, bubbled: false,",
-          "telegramUpdateTheme(generateTheme(palette: rumHighlightPalette, cloudTheme: nil, bubbled: true,", 1))
-    # Upstream follows the system by default: moments after the start it would replace this theme with its own light or
-    # blue one. The setting stays, off until the user turns it on.
-    edit("packages/ThemeSettings/Sources/ThemeSettings/AutoNightThemePreferences.swift",
-         ("            self.systemBased = true\n", "            self.systemBased = false\n", 1))
-
-
-def bubbles():
-    # Without tails, as on the phones. The switch «Хвостики у сообщений» comes later.
-    edit("packages/TelegramTheme/Sources/TelegramTheme/ChatMessageBubbleImages.swift",
-         ("drawTail = true", "drawTail = false", 2))
 
 
 # --- Name. ---
@@ -251,6 +189,34 @@ MENU = [
     ("Window", None, "Окно"), ("Minimize", None, "Свернуть"), ("Zoom", None, "Изменить масштаб"),
     ("Bring All to Front", None, "Все окна на передний план"),
 ]
+
+
+def russian():
+    """A Mac in Russian opens Telenok in Russian: upstream starts in English and only offers the translation, which it
+    has to download first. The sign-in screens' official Russian text is inside, the rest comes by itself."""
+    words = json.loads((pathlib.Path(__file__).parent / "ru-login.json").read_text(encoding="utf-8"))
+    edit("packages/Localization/Sources/Localization/LocalizableExtension.swift",
+         ("private let _appCurrentLanguage:Atomic<TelegramLocalization> = Atomic(value: TelegramLocalization("
+          "primaryLanguage: Language(languageCode: \"en\", customPluralizationCode: nil, strings: [:]), "
+          "secondaryLanguage: nil, localizedName: \"English\"))\n",
+          "// Telenok: until a language is chosen or downloaded, a Mac in Russian has the sign-in screens in Russian.\n"
+          "private let telenokStarter: [String: String] = [\n%s\n]\n"
+          "private let telenokSystemRussian: Bool = Locale.preferredLanguages.first?.hasPrefix(\"ru\") ?? false\n"
+          "private let _appCurrentLanguage:Atomic<TelegramLocalization> = Atomic(value: TelegramLocalization("
+          "primaryLanguage: Language(languageCode: telenokSystemRussian ? \"ru\" : \"en\", customPluralizationCode: nil, "
+          "strings: telenokSystemRussian ? telenokStarter : [:]), "
+          "secondaryLanguage: nil, localizedName: telenokSystemRussian ? \"Русский\" : \"English\"))\n"
+          "/// Only the sign-in screens are in Russian yet: the whole translation is still to be downloaded.\n"
+          "public var telenokNeedsRussian: Bool {\n"
+          "    return telenokSystemRussian && appCurrentLanguage.primaryLanguage.strings.count == telenokStarter.count\n}\n"
+          % "\n".join("    %s: %s," % (json.dumps(one, ensure_ascii=False), json.dumps(words[one], ensure_ascii=False))
+                      for one in sorted(words)), 1))
+    edit("packages/AuthUI/Sources/AuthUI/AuthController.swift",
+         ("        if otherAccountPhoneNumbers.1.isEmpty {\n            suggestedLanguageDisposable.set(",
+          "        if telenokNeedsRussian {\n"
+          "            _ = engine.localization.downloadAndApplyLocalization(accountManager: sharedContext.accountManager, "
+          "languageCode: \"ru\").start()\n"
+          "        } else if otherAccountPhoneNumbers.1.isEmpty {\n            suggestedLanguageDisposable.set(", 1))
 
 
 def menu():
@@ -370,28 +336,25 @@ def updates():
 
 
 def plates():
-    """Plates instead of Liquid Glass (OD-506), the iPhone's colours; upstream's own switch brings the glass back."""
-    edit("packages/InAppSettings/Sources/InAppSettings/BaseApplicationSettings.swift",
-         ("forKey: LiteMode.CodingKeys.liquidGlassEnabled)) ?? true", "forKey: LiteMode.CodingKeys.liquidGlassEnabled)) ?? false", 1),
-         ("keys: [LiteModeKey], liquidGlassEnabled: Bool = true)", "keys: [LiteModeKey], liquidGlassEnabled: Bool = false)", 1),
-         ("keys: LiteMode.allKeys, liquidGlassEnabled: true)", "keys: LiteMode.allKeys, liquidGlassEnabled: false)", 1))
-    # Before the settings are read (the login screen) there is no glass either.
+    """Glass stays as in Telegram. Plates (OD-506) are what a Mac with glass shows once its owner turns the glass off;
+    TELENOK_PLATES=1 starts the app that way, for the screens laid side by side."""
     edit("packages/TGUIKit/Sources/System.swift",
-         ("public static var liquidGlass: Bool = liquidGlassAvailable {", "public static var liquidGlass: Bool = false {", 1))
+         ("    public static let liquidGlassAvailable: Bool = {\n",
+          "    public static let telenokPlates: Bool = ProcessInfo.processInfo.environment[\"TELENOK_PLATES\"] != nil\n"
+          "    public static let liquidGlassAvailable: Bool = {\n        if telenokPlates {\n            return false\n        }\n", 1))
     edit("packages/TGUIKit/Sources/LiquidGlassView.swift",
-         # forceBlur asks for a blur by name (over photos and video): it stays a blur.
-         ("            if newState.blurEnabled {\n", "            if newState.blurEnabled && forceBlur {\n", 1),
+         # forceBlur asks for a blur by name (over photos and video): it stays a blur. So does a Mac without glass.
+         ("            if newState.blurEnabled {\n",
+          "            if newState.blurEnabled && (forceBlur || !(System.telenokPlates || System.liquidGlassAvailable)) {\n", 1),
          ("                solid.backgroundColor = presentation.colors.background\n",
           "                solid.backgroundColor = LiquidGlassView.plate(presentation.colors)\n", 1),
          ("            solid.layer?.backgroundColor = palette.background.cgColor\n",
           "            solid.layer?.backgroundColor = LiquidGlassView.plate(palette).cgColor\n", 1),
-         ("? NSColor.white.withAlphaComponent(0.10)\n                : NSColor.black.withAlphaComponent(0.04)",
-          "? NSColor.white.withAlphaComponent(0.07)\n                : NSColor.black.withAlphaComponent(0.06)", 1),
-         ("effectView.layer?.borderWidth = 0.5", "effectView.layer?.borderWidth = 1.0 / System.backingScale", 1),
          ("    private var usesGlass: Bool {\n",
-          "    // Telenok: the plate, as on the iPhone.\n"
+          "    // Telenok: the plate, a step from the theme's own background.\n"
           "    private static func plate(_ colors: ColorPalette) -> NSColor {\n"
-          "        return colors.isDark ? NSColor(0x2c2c31) : NSColor(0xebebf0)\n    }\n\n"
+          "        return colors.background.blended(withFraction: colors.isDark ? 0.08 : 0.05, "
+          "of: colors.isDark ? .white : .black) ?? colors.background\n    }\n\n"
           "    private var usesGlass: Bool {\n", 1))
 
 
@@ -400,8 +363,8 @@ if __name__ == "__main__":
         key()
     else:
         theme()
-        bubbles()
         name()
+        russian()
         menu()
         identity()
         icon()
