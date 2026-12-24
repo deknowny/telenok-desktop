@@ -649,6 +649,9 @@ class Telegram:
         return {"_": "langPackDifference", "lang_code": query["lang_code"], "from_version": 0, "version": 1,
                 "strings": []}
 
+    def on_langpack_getStrings(self, session, query):
+        return []
+
     def on_langpack_getDifference(self, session, query):
         return {"_": "langPackDifference", "lang_code": query["lang_code"], "from_version": query["from_version"],
                 "version": 1, "strings": []}

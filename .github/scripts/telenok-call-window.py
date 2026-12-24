@@ -227,6 +227,35 @@ class App:
                 process.kill()
 
 
+class Restarted:
+    """The app after its own restart: not a child of this process."""
+
+    returncode = "a restart"
+
+    def __init__(self, pid):
+        self.pid = pid
+
+    def poll(self):
+        try:
+            os.kill(self.pid, 0)
+        except ProcessLookupError:
+            return self.returncode
+        return None
+
+    def send_signal(self, number):
+        os.kill(self.pid, number)
+
+    def wait(self, seconds):
+        end = time.monotonic() + seconds
+        while self.poll() is None:
+            if time.monotonic() > end:
+                raise subprocess.TimeoutExpired("Telenok", seconds)
+            time.sleep(0.1)
+
+    def kill(self):
+        os.kill(self.pid, signal.SIGKILL)
+
+
 class Screen:
     """Finds what the apps show by its name for screen readers, else by reading the screen; clicks with the mouse."""
 
@@ -845,9 +874,26 @@ async def run(binary, sources, folder, out, mode="run"):
         await asyncio.sleep(1)
         await step("theme-day", "Day", close=3)
         await look("light")
-        await step("russian", "Profile", "Language", "Русский, Russian", close=3)
+        await step("russian", "Profile", "Language", "Русский, Russian")
+        old = a.process.pid
+        key("Return")
+        for _ in range(60):
+            await asyncio.sleep(0.5)
+            found = subprocess.run(["pgrep", "-x", a.binary.name], capture_output=True, text=True,
+                                   check=False).stdout.split()
+            fresh = [int(one) for one in found if int(one) != old]
+            if fresh and a.process.poll() is not None:
+                a.process = Restarted(fresh[-1])
+                a.processes.append(a.process)
+                break
+        else:
+            wrong.append("no restart after the change of the language")
+        await asyncio.sleep(8)
         await step("russian-list")
-        await step("russian-settings", "Профиль")
+        await step("russian-settings", "Профиль", "Chat Settings")
+        wheel(470, 450, 6)
+        await asyncio.sleep(1)
+        await step("russian-tabs")
 
     telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                       "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
