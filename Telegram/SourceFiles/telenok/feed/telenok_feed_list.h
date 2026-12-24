@@ -52,7 +52,7 @@ private:
 	void paintEvent(QPaintEvent *e) override;
 
 	void refreshEntries();
-	void addMore(Entry &entry, FullMsgId first, int count);
+	void addMore(Entry &entry, std::vector<FullMsgId> run, int count);
 	void layoutContent();
 	void updateGeometry();
 	void checkPreload();
@@ -75,8 +75,8 @@ private:
 	const std::unique_ptr<QNetworkAccessManager> _network;
 	QPointer<Ui::RpWidget> _content;
 	std::vector<Entry> _entries;
-	// The runs of one channel the reader opened, by the first folded post.
-	base::flat_set<FullMsgId> _openedRuns;
+	// Every post of the runs of one channel the reader opened.
+	base::flat_set<FullMsgId> _opened;
 	base::unique_qptr<Ui::PopupMenu> _menu;
 	Ui::Text::String _emptyText = { 1 };
 

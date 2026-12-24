@@ -123,14 +123,19 @@ Subscriptions::Subscriptions(not_null<Main::Session*> session)
 std::shared_ptr<Subscriptions> Subscriptions::For(
 		not_null<Main::Session*> session) {
 	auto &all = All();
-	if (const auto existing = all[session].lock()) {
+	auto i = all.find(session);
+	if (i == end(all)) {
+		// Once for a session: its entry outlives the object, which is created
+		// again for every channel's menu while no feed holds it.
+		i = all.emplace(session, std::weak_ptr<Subscriptions>()).first;
+		session->lifetime().add([=] {
+			All().erase(session);
+		});
+	} else if (const auto existing = i->second.lock()) {
 		return existing;
 	}
 	auto result = std::make_shared<Subscriptions>(session);
-	all[session] = result;
-	session->lifetime().add([=] {
-		All().erase(session);
-	});
+	i->second = result;
 	return result;
 }
 
@@ -219,9 +224,7 @@ void Subscriptions::request(int index) {
 		kMaxPostsPerRequest);
 	_api.request(MTPmessages_GetHistory(
 		channel->input(),
-		MTP_int(source.posts.empty()
-			? 0
-			: int(source.posts.back().id)), // offset_id
+		MTP_int(int(source.offset)), // offset_id
 		MTP_int(0), // offset_date
 		MTP_int(0), // add_offset
 		MTP_int(limit),
@@ -242,9 +245,9 @@ void Subscriptions::request(int index) {
 		// What is loaded already, when nothing was read before.
 		received(
 			index,
-			(_sources[index].posts.empty()
-				? LoadedPosts(channel, kPostsPerRequest)
-				: std::vector<MsgId>()),
+			(_sources[index].offset
+				? std::vector<MsgId>()
+				: LoadedPosts(channel, kPostsPerRequest)),
 			true);
 	}).send();
 }
@@ -254,12 +257,20 @@ void Subscriptions::received(
 		const std::vector<MsgId> &ids,
 		bool last) {
 	auto &source = _sources[index];
-	const auto was = source.posts.size();
+	auto bare = std::vector<int64>();
+	bare.reserve(ids.size());
 	for (const auto id : ids) {
-		const auto item = _session->data().message(source.channel->id, id);
-		if (!item
-			|| !item->isRegular()
-			|| (!source.posts.empty() && id.bare >= source.posts.back().id)) {
+		if (IsServerMsgId(id)) {
+			bare.push_back(id.bare);
+		}
+	}
+	const auto page = ReadHistoryPage(source.offset, bare, last);
+	source.offset = page.offset;
+	for (const auto id : page.ids) {
+		const auto item = _session->data().message(
+			source.channel->id,
+			MsgId(id));
+		if (!item || !item->isRegular()) {
 			continue;
 		}
 		source.oldest = item->date();
@@ -269,8 +280,7 @@ void Subscriptions::received(
 			source.posts.push_back(StandaloneFromItem(item));
 		}
 	}
-	source.exhausted = last
-		|| (source.posts.size() == was)
+	source.exhausted = page.exhausted
 		|| (int(source.posts.size()) >= kMaxPostsPerChannel);
 	source.hidden = StandaloneHidden(source.posts, source.judged);
 	--_pending;

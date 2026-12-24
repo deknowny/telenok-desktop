@@ -75,9 +75,24 @@ struct FeedRun {
 };
 
 // Past three posts in a row of one channel the rest of the run folds, unless
-// the reader opened it: `opened` gets the first folded post's index.
+// the reader opened it: a run with any `opened` post stays open, whichever
+// posts were hidden from it or came on top since.
 [[nodiscard]] std::vector<FeedRun> FeedRuns(
 	const std::vector<uint64> &channels,
 	const std::function<bool(int)> &opened);
+
+// What a page of a channel's history gave.
+struct HistoryPage {
+	std::vector<int64> ids; // The messages not read before, newest first.
+	int64 offset = 0; // The oldest one read, the next page is asked from it.
+	bool exhausted = false;
+};
+
+// `ids` are all of the page's messages, service ones too: a page without
+// a single post is not the end of the channel.
+[[nodiscard]] HistoryPage ReadHistoryPage(
+	int64 offset,
+	const std::vector<int64> &ids,
+	bool last);
 
 } // namespace Telenok::Feed

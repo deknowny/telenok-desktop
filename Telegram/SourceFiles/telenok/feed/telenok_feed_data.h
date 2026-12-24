@@ -67,6 +67,7 @@ private:
 		std::vector<StandalonePost> posts; // Newest first.
 		std::map<int64, StandaloneReason> hidden;
 		int read = 0; // Messages, service ones too.
+		int64 offset = 0; // The oldest message read, of any kind.
 		int judged = 0; // Posts among the newest kProfileMessages.
 		TimeId oldest = 0; // The date read down to, 0 when not read yet.
 		bool exhausted = false;

@@ -346,12 +346,29 @@ std::vector<FeedRun> FeedRuns(
 		while (end != count && channels[end] == channels[from]) {
 			++end;
 		}
-		const auto fold = (end - from > kRunLimit)
-			&& !opened(from + kRunLimit);
+		auto fold = (end - from > kRunLimit);
+		for (auto i = from; fold && i != end; ++i) {
+			fold = !opened(i);
+		}
 		const auto till = fold ? (from + kRunLimit) : end;
 		result.push_back({ from, till, end - till });
 		from = end;
 	}
+	return result;
+}
+
+HistoryPage ReadHistoryPage(
+		int64 offset,
+		const std::vector<int64> &ids,
+		bool last) {
+	auto result = HistoryPage{ .offset = offset };
+	for (const auto id : ids) {
+		if (id > 0 && (!result.offset || id < result.offset)) {
+			result.offset = id;
+			result.ids.push_back(id);
+		}
+	}
+	result.exhausted = last || result.ids.empty();
 	return result;
 }
 

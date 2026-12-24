@@ -177,14 +177,18 @@ void FeedList::refreshEntries() {
 	}
 	auto entries = std::vector<Entry>();
 	const auto runs = FeedRuns(channels, [&](int index) {
-		return _openedRuns.contains(EntryKey(posts[index]));
+		return _opened.contains(EntryKey(posts[index]));
 	});
 	for (const auto &run : runs) {
 		for (auto i = run.from; i != run.till; ++i) {
 			entries.push_back({ .post = posts[i] });
 		}
 		if (run.folded > 0) {
-			addMore(entries.back(), EntryKey(posts[run.till]), run.folded);
+			auto keys = std::vector<FullMsgId>();
+			for (auto i = run.from; i != run.till + run.folded; ++i) {
+				keys.push_back(EntryKey(posts[i]));
+			}
+			addMore(entries.back(), std::move(keys), run.folded);
 		}
 	}
 	for (auto i = 0; i != int(entries.size()); ++i) {
@@ -216,10 +220,15 @@ void FeedList::refreshEntries() {
 	update();
 }
 
-void FeedList::addMore(Entry &entry, FullMsgId first, int count) {
+void FeedList::addMore(
+		Entry &entry,
+		std::vector<FullMsgId> run,
+		int count) {
 	const auto row = Ui::CreateChild<MoreRow>(_content.data(), count);
 	row->setClickedCallback([=] {
-		_openedRuns.emplace(first);
+		for (const auto &id : run) {
+			_opened.emplace(id);
+		}
 		// The row is deleted with the entries, not inside its own click.
 		crl::on_main(this, [=] {
 			refreshEntries();

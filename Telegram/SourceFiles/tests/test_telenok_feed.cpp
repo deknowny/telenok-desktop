@@ -714,6 +714,42 @@ void CheckRuns() {
 	Expect(FeedRuns({}, none).empty(), "nothing");
 }
 
+// An opened run stays open when its fourth post is hidden or a new one comes
+// on top; another channel's run is not opened by it.
+void CheckRunsOpened() {
+	using Runs = std::vector<FeedRun>;
+	const auto opened = std::set<int>{ 5, 4, 3, 2, 1 };
+	const auto runs = [&](const std::vector<int> &posts) {
+		auto channels = std::vector<uint64>();
+		for (const auto id : posts) {
+			channels.push_back((id < 100) ? 1 : 2);
+		}
+		return FeedRuns(channels, [&](int index) {
+			return opened.contains(posts[index]);
+		});
+	};
+	Expect(runs({ 5, 4, 3, 2, 1 }) == Runs{ { 0, 5, 0 } }, "opened");
+	Expect(runs({ 5, 4, 3, 1 }) == Runs{ { 0, 4, 0 } }, "the fourth is hidden");
+	Expect(runs({ 6, 5, 4, 3, 2, 1 }) == Runs{ { 0, 6, 0 } }, "a new one on top");
+	Expect(runs({ 104, 103, 102, 101, 5, 4, 3, 2 }) == Runs{ { 0, 3, 1 }, { 4, 8, 0 } }, "another channel");
+}
+
+void CheckHistoryPages() {
+	using Ids = std::vector<int64>;
+	const auto first = ReadHistoryPage(0, { 90, 89, 88 }, false);
+	Expect(first.ids == Ids{ 90, 89, 88 }, "first");
+	Expect(first.offset == 88 && !first.exhausted, "first goes on");
+	// The caller tells posts from service messages; the page is read by both.
+	const auto next = ReadHistoryPage(first.offset, { 88, 87, 86 }, false);
+	Expect(next.ids == Ids{ 87, 86 }, "read once");
+	Expect(next.offset == 86 && !next.exhausted, "next goes on");
+	const auto same = ReadHistoryPage(next.offset, { 87, 86 }, false);
+	Expect(same.ids.empty() && same.offset == 86 && same.exhausted, "nothing new");
+	const auto last = ReadHistoryPage(next.offset, { 85 }, true);
+	Expect(last.ids == Ids{ 85 } && last.offset == 85 && last.exhausted, "last");
+	Expect(ReadHistoryPage(0, {}, true).exhausted, "empty");
+}
+
 void CheckCallInviteCopy() {
 	using namespace Telenok::Calls;
 	const auto drawer = [](const char *title) -> QByteArray {
@@ -1146,6 +1182,8 @@ void CheckPhonePastingInField() {
 		{ "feed.standalone-depth", CheckStandaloneDepth },
 		{ "feed.autoposter-window", CheckAutoposterWindow },
 		{ "feed.runs", CheckRuns },
+		{ "feed.runs-opened", CheckRunsOpened },
+		{ "feed.history-pages", CheckHistoryPages },
 		{ "calls.invite", CheckCallInviteCopy },
 		{ "calls.invite-rules", CheckInviteRulesDecode },
 		{ "calls.invite-match", CheckInviteRulesMatch },
