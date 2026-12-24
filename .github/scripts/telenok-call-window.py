@@ -1174,6 +1174,36 @@ async def run(binary, sources, folder, out, mode="run"):
         else:
             raise Failed("no restart after the change of the look")
         await asyncio.sleep(8)
+        if os.environ.get("SHOWCASE_WHY"):
+            async def tries(name):
+                """What opens a chat after a start: a mouse over it, a click, another chat, the keys."""
+                where = named(a, "Аня")
+                subprocess.run(["xdotool", "mousemove", str(where[0] - 9), str(where[1]), "sleep", "0.3", "mousemove",
+                                str(where[0]), str(where[1])], check=True)
+                await asyncio.sleep(1)
+                screen.shot(name + "-over")
+                subprocess.run(["xdotool", "click", "1"], check=True)
+                await asyncio.sleep(2)
+                screen.shot(name + "-first-click")
+                subprocess.run(["xdotool", "click", "1"], check=True)
+                await asyncio.sleep(2)
+                screen.shot(name + "-second-click")
+                await press("Лена")
+                screen.shot(name + "-lena")
+                await press("Папа")
+                screen.shot(name + "-papa")
+                await press("Лена")
+                screen.shot(name + "-lena-again")
+                print(name, "events", telegram.events[-3:], "unanswered", telegram.unanswered, flush=True)
+
+            await tries("changed")
+            a.process.send_signal(signal.SIGTERM)
+            await asyncio.sleep(5)
+            a.launch()
+            await asyncio.sleep(12)
+            size(1120, 740)
+            await tries("started")
+            return
         await click(left + 300, top + 20)  # The first click only activates the window.
         await press("Лена")
         await away()
