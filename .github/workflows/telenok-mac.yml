@@ -1,0 +1,136 @@
+name: Telenok macOS.
+
+# Telenok Desktop for Macs with Apple silicon, Release. Ad hoc signature: for
+# our own checks, not for people. Without mthell so far: its library is not
+# built for macOS yet, the app connects as tdesktop does.
+#
+# Libraries are upstream's prepare.py, kept in the branch's cache. The build
+# goes to the private deknowny/telenok-mthell, screenshots to the artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude-desktop-mac]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telenok-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: macOS arm64 Release
+    runs-on: macos-latest
+    timeout-minutes: 355
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Runner.
+        run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize; xcodebuild -version; df -h /
+          echo "REPO_NAME=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
+
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          path: ${{ github.event.repository.name }}
+
+      - name: First set up.
+        run: |
+          sudo chown -R "$(whoami)":admin /usr/local/share
+          brew install automake libtool meson nasm ninja pkg-config
+          sudo mdutil -a -i off || true
+
+      - name: Libraries cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: telenok-mac-libs-${{ hashFiles(format('{0}/Telegram/build/prepare/prepare.py', github.event.repository.name)) }}-${{ github.run_id }}
+          restore-keys: telenok-mac-libs-
+
+      # Release libraries too. The limit leaves time to save the cache.
+      - name: Libraries.
+        id: libraries
+        timeout-minutes: 285
+        run: ./$REPO_NAME/Telegram/build/prepare/mac.sh silent
+
+      # tdesktop_rust's generated sources (local/src) are compiled into the app:
+      # without them CMake stops at wallet_engine.cpp.
+      - name: Free up some disk space.
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
+        run: |
+          find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/local/src/*' -o -path '*/src/wallet_engine/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete || true
+          df -h /
+
+      - name: Save Libraries cache.
+        if: always() && (steps.libraries.outcome == 'success' || steps.libraries.outcome == 'failure')
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: telenok-mac-libs-${{ hashFiles(format('{0}/Telegram/build/prepare/prepare.py', github.event.repository.name)) }}-${{ github.run_id }}
+
+      - name: Patch tgcalls.
+        run: |
+          cd $REPO_NAME
+          git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$PWD/.github/patches/tgcalls-public-port.patch"
+
+      - name: Telenok build.
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: |
+          [ -n "$TELENOK_API_ID" ] && [ -n "$TELENOK_API_HASH" ] || { echo "TELENOK_API_ID, TELENOK_API_HASH secrets are not set"; exit 1; }
+          cd $REPO_NAME/Telegram
+          ./configure.sh \
+            -D CMAKE_CONFIGURATION_TYPES=Release \
+            -D CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -D DESKTOP_APP_MAC_ARCH=arm64 \
+            -D TDESKTOP_API_ID="$TELENOK_API_ID" \
+            -D TDESKTOP_API_HASH="$TELENOK_API_HASH" \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
+          cmake --build ../out --config Release --target Telegram --parallel
+
+      - name: Pack.
+        run: |
+          mkdir -p artifact
+          APP=$REPO_NAME/out/Release/Telenok.app
+          codesign --force --deep --sign - --entitlements "$REPO_NAME/Telegram/Telegram/Telegram.entitlements" "$APP"
+          codesign --verify --deep --strict "$APP"
+          lipo -archs "$APP/Contents/MacOS/Telenok"
+          ditto -c -k --keepParent "$APP" artifact/Telenok-mac-arm64.zip
+          cd artifact
+          shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS
+          git -C ../$REPO_NAME rev-parse HEAD > COMMIT
+          cat SHA256SUMS COMMIT; ls -la
+
+      - name: Store the build privately.
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: $REPO_NAME/.github/scripts/telenok-build-store.sh mac "$PWD/artifact"
+
+      - name: Screenshots.
+        if: always()
+        continue-on-error: true
+        run: bash $REPO_NAME/.github/scripts/telenok-screens-mac.sh "$PWD/$REPO_NAME/out/Release/Telenok.app" "$PWD/screens"
+
+      - name: The app opens its window.
+        run: test -s screens/01-start.png || { echo "::error::Telenok did not open its window, see Screenshots"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        name: Upload screenshots.
+        if: always()
+        with:
+          name: screenshots-mac-${{ github.sha }}
+          path: screens/
+          retention-days: 14
