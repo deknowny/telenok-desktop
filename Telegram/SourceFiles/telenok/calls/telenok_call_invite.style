@@ -1,0 +1,69 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+
+using "ui/layers/layers.style";
+using "ui/widgets/widgets.style";
+
+telenokInviteIconPhone: icon {{ "menu/phone", activeButtonFg }};
+telenokInviteIconMessage: icon {{ "menu/chat_bubble", activeButtonFg }};
+
+// The card has buttons of its own, no row of them below.
+telenokInviteSheet: Box(defaultBox) {
+	buttonPadding: margins(0px, 0px, 0px, 0px);
+	buttonHeight: 0px;
+}
+telenokInviteSheetDark: Box(telenokInviteSheet) {
+	bg: groupCallMembersBg;
+}
+telenokInviteSheetPicture: 72px;
+telenokInviteSheetPictureMargin: margins(24px, 28px, 24px, 14px);
+telenokInviteSheetTitle: FlatLabel(boxTitle) {
+	minWidth: 240px;
+	align: align(top);
+	maxHeight: 0px;
+}
+telenokInviteSheetTitleMargin: margins(32px, 0px, 32px, 8px);
+telenokInviteSheetText: FlatLabel(boxLabel) {
+	minWidth: 240px;
+	align: align(top);
+}
+telenokInviteSheetTextMargin: margins(24px, 0px, 24px, 18px);
+telenokInviteSheetButton: RoundButton(defaultActiveButton) {
+	height: 42px;
+	textTop: 12px;
+}
+telenokInviteSheetSecondary: RoundButton(defaultLightButton) {
+	height: 38px;
+	textTop: 10px;
+}
+telenokInviteSheetButtonMargin: margins(24px, 0px, 24px, 6px);
+telenokInviteSheetBottom: 14px;
+
+telenokInviteBannerWidth: 320px;
+telenokInviteBannerPicture: 40px;
+telenokInviteBannerTitle: FlatLabel(defaultFlatLabel) {
+	style: semiboldTextStyle;
+	textFg: toastFg;
+	minWidth: 200px;
+}
+telenokInviteBannerText: FlatLabel(defaultFlatLabel) {
+	textFg: toastFg;
+	minWidth: 200px;
+}
+telenokInviteBannerTextMargin: margins(0px, 2px, 0px, 8px);
+telenokInviteBannerButton: RoundButton(defaultLightButton) {
+	textFg: mediaviewTextLinkFg;
+	textFgOver: mediaviewTextLinkFg;
+	textBg: transparent;
+	textBgOver: shadowFg;
+	height: 32px;
+	textTop: 7px;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: shadowFg;
+	}
+}

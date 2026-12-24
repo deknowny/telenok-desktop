@@ -5,6 +5,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/calls/telenok_call_invite_copy.h"
+#include "telenok/calls/telenok_call_invite_rules.h"
 #include "telenok/calls/telenok_call_relay_rules.h"
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
@@ -638,6 +639,218 @@ void CheckCallInviteCopy() {
 	Expect(!InviteFitsError(u"ERROR_AUDIO_IO"_q), "audio");
 }
 
+// The cases of Android's CallInviteRulesTest and iOS's
+// TelenokInviteRulesTests, the same data.
+[[nodiscard]] QByteArray InviteRulesPayload(
+		const QByteArray &overrides = QByteArray(),
+		std::optional<int> schema = std::nullopt) {
+	auto rule = Object("{\"point\":\"press\",\"surface\":\"none\","
+		"\"auto_send\":false,\"title\":\"\",\"text\":\"\","
+		"\"illustration\":\"phone\",\"buttons\":[],"
+		"\"without_telenok\":false,\"first_call\":false,"
+		"\"after_calls\":0,\"cooldown_hours\":6}");
+	const auto extra = Object(overrides);
+	for (auto i = extra.begin(); i != extra.end(); ++i) {
+		rule.insert(i.key(), i.value());
+	}
+	auto assignment = QJsonObject{
+		{ u"experiment"_q, u"call_invite"_q },
+		{ u"version"_q, 4 },
+		{ u"variant"_q, u"v_2"_q },
+		{ u"start"_q, u"ci_42_4_v_2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"_q },
+		{ u"rules"_q, QJsonArray{ rule } },
+	};
+	if (schema) {
+		assignment.insert(u"schema"_q, *schema);
+	}
+	return QJsonDocument(assignment).toJson(QJsonDocument::Compact);
+}
+
+void CheckInviteRulesDecode() {
+	using namespace Telenok::Calls;
+	Expect(InviteAssignment::Decode(InviteRulesPayload(), 42).has_value(), "valid");
+	Expect(!InviteAssignment::Decode(InviteRulesPayload(), 43), "another account");
+	for (const auto bad : {
+		"{\"auto_send\":true}",
+		"{\"point\":\"contact\",\"call_type\":\"video\"}",
+		"{\"call_type\":\"hologram\"}",
+		"{\"point\":\"dreaming\"}",
+		"{\"surface\":\"html\"}",
+		"{\"illustration\":\"cat\"}",
+		"{\"image\":\"https://telenok.me.example.org/img.png\"}",
+		"{\"image\":\"http://telenok.me/img.png\"}",
+		"{\"image\":\"https://telenok.me:444/img.png\"}",
+		"{\"image\":\"https://a@telenok.me/img.png\"}",
+		"{\"after_calls\":2,\"first_call\":true}",
+		"{\"after_calls\":10001}",
+		"{\"after_calls\":\"2\"}",
+		"{\"first_call\":1}",
+		"{\"cooldown_hours\":8761}",
+		"{\"cooldown_seconds\":-1}",
+		"{\"cooldown_seconds\":31536001}",
+		"{\"show_delay_ms\":5001}",
+	}) {
+		Expect(!InviteAssignment::Decode(InviteRulesPayload(bad), 42), bad);
+	}
+	Expect(InviteAssignment::Decode(InviteRulesPayload(
+		"{\"image\":\"https://cdn.telenok.me/img.png\"}"), 42).has_value(), "image");
+	Expect(!InviteAssignment::Decode(InviteRulesPayload({}, 2), 42), "schema 2");
+	Expect(!InviteAssignment::Decode("{\"version\":5}", 42), "nothing else");
+	Expect(!InviteAssignment::Decode(QByteArray(65537, ' '), 42), "too large");
+	auto many = Object(InviteRulesPayload());
+	auto rules = QJsonArray();
+	for (auto i = 0; i != 33; ++i) {
+		rules.push_back(many.value(u"rules"_q).toArray().at(0));
+	}
+	many.insert(u"rules"_q, rules);
+	Expect(!InviteAssignment::Decode(QJsonDocument(many).toJson(), 42), "33 rules");
+	auto control = Object(InviteRulesPayload());
+	control.insert(u"rules"_q, QJsonArray());
+	const auto holdout = InviteAssignment::Decode(QJsonDocument(control).toJson(), 42);
+	Expect(holdout && holdout->rules.empty(), "the control group");
+	control.remove(u"rules"_q);
+	Expect(!InviteAssignment::Decode(QJsonDocument(control).toJson(), 42), "no rules: the usual sheet");
+}
+
+void CheckInviteRulesMatch() {
+	using namespace Telenok::Calls;
+	const auto assignment = InviteAssignment::Decode(InviteRulesPayload({}, 1), 42);
+	Expect(assignment.has_value(), "decoded");
+	if (!assignment) {
+		return;
+	}
+	ExpectEq(
+		assignment->link(),
+		u"https://t.me/telenokapp?startapp=ci_42_4_v_2_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"_q,
+		"link");
+	const auto &rule = assignment->rules.front();
+	Expect(rule.matches(InvitePoint::Press, 0, false, false, {}), "press");
+	Expect(!rule.matches(InvitePoint::Dialing, 0, false, false, {}), "dialing");
+	Expect(!rule.matches(InvitePoint::Press, 0, false, false, 3'600'000), "in an hour");
+	Expect(rule.matches(InvitePoint::Press, 0, false, false, 6 * 3'600'000), "in six hours");
+
+	const auto parsed = [](const char *overrides) {
+		const auto one = InviteAssignment::Decode(InviteRulesPayload(overrides), 42);
+		return one ? one->rules.front() : InviteRule();
+	};
+	const auto first = parsed("{\"first_call\":true}");
+	Expect(first.matches(InvitePoint::Press, 0, false, false, {}), "the first call");
+	Expect(!first.matches(InvitePoint::Press, 1, false, false, {}), "the second call");
+	const auto third = parsed("{\"after_calls\":2}");
+	Expect(!third.matches(InvitePoint::Press, 1, false, false, {}), "after two: early");
+	Expect(third.matches(InvitePoint::Press, 2, false, false, {}), "after two");
+	const auto video = parsed("{\"call_type\":\"video\"}");
+	Expect(!video.matches(InvitePoint::Press, 0, false, false, {}), "video: audio");
+	Expect(video.matches(InvitePoint::Press, 0, true, false, {}), "video");
+	const auto absent = parsed("{\"without_telenok\":true}");
+	Expect(!absent.matches(InvitePoint::Press, 0, false, false, {}), "unknown contact");
+	Expect(absent.matches(InvitePoint::Press, 0, false, true, {}), "without Telenok");
+	// The seconds are used instead of the older hours, a zero too.
+	const auto seconds = parsed("{\"cooldown_seconds\":10}");
+	Expect(!seconds.matches(InvitePoint::Press, 0, false, false, 9'999), "10 s: early");
+	Expect(seconds.matches(InvitePoint::Press, 0, false, false, 10'000), "10 s");
+	Expect(parsed("{\"cooldown_seconds\":0}").matches(
+		InvitePoint::Press, 0, false, false, 1), "no limit");
+}
+
+void CheckInviteRulesCards() {
+	using namespace Telenok::Calls;
+	const auto card = [](const char *buttons) {
+		return InviteAssignment::Decode(InviteRulesPayload(
+			QByteArray("{\"surface\":\"banner\",\"title\":\"Позовите друга\","
+				"\"text\":\"Отправить ссылку?\",\"buttons\":") + buttons + "}"), 42);
+	};
+	const auto good = card("[{\"action\":\"send\",\"title\":\"Пригласить\"}]");
+	Expect(good.has_value(), "a card");
+	if (good) {
+		ExpectEq(good->rules.front().title, u"Позовите друга"_q, "title");
+		Expect(good->rules.front().buttons.front().action == InviteAction::Send, "send");
+	}
+	Expect(!card("[]"), "no buttons");
+	Expect(!card("[{\"action\":\"send\",\"title\":\"A\"},{\"action\":\"send\",\"title\":\"B\"}]"), "twice");
+	Expect(!card("[{\"action\":\"teleport\",\"title\":\"A\"}]"), "unknown action");
+	Expect(!card("[{\"action\":\"send\",\"title\":\" \"}]"), "blank button");
+	Expect(!InviteAssignment::Decode(InviteRulesPayload(
+		"{\"surface\":\"sheet\",\"title\":\"\",\"text\":\"t\","
+		"\"buttons\":[{\"action\":\"close\",\"title\":\"A\"}]}"), 42), "no title");
+	ExpectEq(
+		InviteQuery(false, u"ci_42_4_v_2_aa"_q),
+		u"invite-app en ci_42_4_v_2_aa"_q,
+		"the bot gets the label");
+}
+
+void CheckInviteMatcher() {
+	using namespace Telenok::Calls;
+	const auto rule = [](InvitePoint point, int64_t cooldown = 0) {
+		return InviteRule{ .point = point, .cooldownMs = cooldown };
+	};
+	const auto assignment = InviteAssignment{
+		.version = 1,
+		.variant = u"v"_q,
+		.rules = {
+			rule(InvitePoint::Ringing, 1000),
+			rule(InvitePoint::Ringing),
+			rule(InvitePoint::Ended),
+			rule(InvitePoint::Disconnected),
+		},
+	};
+	auto history = InviteHistory();
+	auto call = InviteMatcher(0, false);
+	const auto first = call.match(InvitePoint::Ringing, assignment, history, 5000);
+	Expect(first && first->stamp == u"v.ringing.0"_q, "the first rule that fits");
+	Expect(!call.match(InvitePoint::Ringing, assignment, history, 9000), "once in a call");
+	Expect(!call.match(InvitePoint::Active, assignment, history, 5000), "no rule");
+
+	history.remember(u"v.ringing.0"_q, 5000);
+	history = InviteHistory::FromSerialized(history.serialize());
+	const auto next = InviteMatcher(1, false).match(
+		InvitePoint::Ringing, assignment, history, 5500);
+	Expect(next && next->stamp == u"v.ringing.1"_q, "the next rule while the first waits");
+
+	const auto end = [&](bool connected, bool disconnected) {
+		const auto found = InviteMatcher(0, false).matchEnd(
+			connected, disconnected, assignment, history, 0);
+		return found ? found->stamp : QString();
+	};
+	ExpectEq(end(true, false), u"v.ended.2"_q, "ended");
+	ExpectEq(end(false, false), u"v.ended.2"_q, "missed without its rule");
+	ExpectEq(end(true, true), u"v.disconnected.3"_q, "disconnected");
+	Expect(!InviteMatcher(0, false).matchEnd(
+		true, false, InviteAssignment{ .variant = u"c"_q }, history, 0), "the control group");
+
+	Expect(call.takeSend() && !call.takeSend() && call.sent(), "one invitation in a call");
+	Expect(InviteConnectionFailed(QString()), "cut");
+	Expect(!InviteConnectionFailed(u"PARTICIPANT_VERSION_OUTDATED"_q), "refused");
+	Expect(InviteHistoryKey(1, 2) != InviteHistoryKey(2, 1), "the pair has an order");
+}
+
+void CheckInviteExposures() {
+	using namespace Telenok::Calls;
+	auto pending = QJsonArray();
+	for (auto i = 0; i != 130; ++i) {
+		pending = AppendInviteExposure(
+			pending, QString::number(i), (i < 100) ? 1 : 2, u"v"_q, u"call"_q);
+	}
+	ExpectEq(int(pending.size()), kInviteExposuresKept, "kept");
+	const auto batch = InviteExposuresBatch(pending);
+	ExpectEq(int(batch.size()), kInviteExposuresBatch, "batch");
+	ExpectEq(batch.at(0).toObject().value(u"event_id"_q).toString(), u"2"_q, "the oldest first");
+	pending = WithoutInviteExposures(pending, batch);
+	ExpectEq(int(pending.size()), 64, "the rest");
+	ExpectEq(int(InviteExposuresBatch(pending).size()), 34, "one version in a batch");
+	Expect(InviteExposuresBatch(QJsonArray()).isEmpty(), "nothing");
+	for (const auto status : { 200, 400, 403, 422 }) {
+		Expect(InviteExposuresSettled(status), QString::number(status));
+	}
+	for (const auto status : { 0, 401, 429, 500 }) {
+		Expect(!InviteExposuresSettled(status), QString::number(status));
+	}
+	const auto body = Object(InviteAssignmentBody(u"ru"_q, 7));
+	ExpectEq(int(body.size()), 3, "three fields, no person");
+	ExpectEq(body.value(u"language"_q).toString(), u"ru"_q, "language");
+	ExpectEq(body.value(u"build"_q).toInt(), 7, "build");
+}
+
 // Types digit by digit into a field with `code`, as the screen does.
 [[nodiscard]] QString TypePhone(const QString &digits, QString code) {
 	auto number = QString();
@@ -848,6 +1061,11 @@ void CheckRouterWatch() {
 		{ "calls.relay", CheckCallRelay },
 		{ "calls.invite", CheckCallInviteCopy },
 		{ "net.router-watch", CheckRouterWatch },
+		{ "calls.invite-rules", CheckInviteRulesDecode },
+		{ "calls.invite-match", CheckInviteRulesMatch },
+		{ "calls.invite-cards", CheckInviteRulesCards },
+		{ "calls.invite-call", CheckInviteMatcher },
+		{ "calls.invite-exposures", CheckInviteExposures },
 		{ "phone.typing", CheckPhoneTyping },
 		{ "phone.pasting", CheckPhonePasting },
 		{ "phone.field", CheckPhonePastingInField },

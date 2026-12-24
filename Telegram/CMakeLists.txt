@@ -2206,6 +2206,12 @@ PRIVATE
     telenok/calls/telenok_call_invite.h
     telenok/calls/telenok_call_invite_copy.cpp
     telenok/calls/telenok_call_invite_copy.h
+    telenok/calls/telenok_call_invite_rules.cpp
+    telenok/calls/telenok_call_invite_rules.h
+    telenok/calls/telenok_call_invite_timeline.cpp
+    telenok/calls/telenok_call_invite_timeline.h
+    telenok/calls/telenok_call_invite_view.cpp
+    telenok/calls/telenok_call_invite_view.h
     telenok/calls/telenok_call_relay.cpp
     telenok/calls/telenok_call_relay.h
     telenok/calls/telenok_call_relay_rules.cpp
@@ -2222,6 +2228,8 @@ PRIVATE
     telenok/telenok_bubble_tails.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
+    telenok/telenok_server_sign_in.cpp
+    telenok/telenok_server_sign_in.h
     test/test_activation.cpp
     test/test_activation.h
     test/test_agent.cpp
