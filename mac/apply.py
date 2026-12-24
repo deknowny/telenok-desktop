@@ -121,6 +121,11 @@ def theme():
           "return ThemePaletteSettings(palette: rumHighlightPalette, bubbled: true, fontSize: 13, "
           "wallpaper: ThemeWallpaper(), defaultDark: defDark, defaultDay: defDay, defaultIsDark: true,", 1))
 
+    # Before the settings are read: the login screen draws its text and buttons with this one.
+    edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
+         ("telegramUpdateTheme(generateTheme(palette: dayClassicPalette, cloudTheme: nil, bubbled: false,",
+          "telegramUpdateTheme(generateTheme(palette: rumHighlightPalette, cloudTheme: nil, bubbled: true,", 1))
+
 
 def bubbles():
     # Without tails, as on the phones. The switch «Хвостики у сообщений» comes later.

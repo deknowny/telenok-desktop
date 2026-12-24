@@ -96,6 +96,8 @@ jobs:
           mkdir -p out
           ditto -c -k --keepParent dd/Build/Products/Debug/Telenok.app out/Telenok-mac-arm64.zip
           (cd out && shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS && ls -la)
+          # The checkout's https rewrite would send the deploy key's push to https.
+          git config --global --unset-all url."https://github.com/".insteadOf
           bash telenok/mac/build-store.sh mac out
       - uses: actions/upload-artifact@v4
         if: always()
