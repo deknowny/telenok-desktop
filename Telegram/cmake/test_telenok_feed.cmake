@@ -32,6 +32,8 @@ PRIVATE
     telenok/telenok_open_files.h
     telenok/telenok_phone_entry.cpp
     telenok/telenok_phone_entry.h
+    telenok/telenok_server_notices_rules.cpp
+    telenok/telenok_server_notices_rules.h
     tests/test_telenok_feed.cpp
     tests/test_telenok_feed_fixtures.h
     tests/test_telenok_feed_pch.h

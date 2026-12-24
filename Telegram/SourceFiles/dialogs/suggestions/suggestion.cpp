@@ -19,6 +19,7 @@ std::vector<Spec> AllSpecs() {
 	result.push_back(MakePremiumGraceSpec());
 	result.push_back(MakePremiumOfferSpec());
 	result.push_back(MakeTelenokConnectingSpec());
+	result.push_back(MakeTelenokServerSpec());
 	result.push_back(MakeUnreviewedAuthSpec());
 	result.push_back(MakeUserpicSetupSpec());
 	return result;

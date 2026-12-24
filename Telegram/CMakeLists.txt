@@ -968,6 +968,7 @@ PRIVATE
     dialogs/suggestions/suggestion_premium_grace.cpp
     dialogs/suggestions/suggestion_premium_offer.cpp
     dialogs/suggestions/suggestion_telenok_connecting.cpp
+    dialogs/suggestions/suggestion_telenok_server.cpp
     dialogs/suggestions/suggestion_unreviewed_auth.cpp
     dialogs/suggestions/suggestion_userpic_setup.cpp
     dialogs/dialogs_widget.cpp
@@ -2240,6 +2241,10 @@ PRIVATE
     telenok/telenok_look.h
     telenok/telenok_open_files.cpp
     telenok/telenok_open_files.h
+    telenok/telenok_server_notices.cpp
+    telenok/telenok_server_notices.h
+    telenok/telenok_server_notices_rules.cpp
+    telenok/telenok_server_notices_rules.h
     telenok/telenok_server_sign_in.cpp
     telenok/telenok_server_sign_in.h
     telenok/telenok_stock_look_values.cpp

@@ -13,11 +13,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/net/telenok_router_watch.h"
 #include "telenok/telenok_open_files.h"
 #include "telenok/telenok_phone_entry.h"
+#include "telenok/telenok_server_notices_rules.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+
+extern "C" {
+#include <openssl/evp.h>
+} // extern "C"
 
 #include <cmath>
 #include <cstdio>
@@ -1358,6 +1363,205 @@ void CheckOpenFiles() {
 	Expect(Telenok::RaiseOpenFilesLimit(), "the system's answer");
 }
 
+// A package of the server: signed with a key made here, chosen by the rules
+// of iOS and Android.
+void CheckServerNotices() {
+	using namespace Telenok;
+	const auto notice = [](const QString &id, const QJsonObject &extra) {
+		auto result = Object(R"({
+"ru": { "title": "Заголовок", "text": "Текст" },
+"en": { "title": "Title", "text": "Text" },
+"icon": { "kind": "symbol", "value": "bell.fill" },
+"action": "telenok://settings/themes", "dismissible": true,
+"starts_at": 100, "ends_at": 200, "priority": 1,
+"targeting": { "platforms": ["ios", "desktop"], "audience_percent": 100 }
+})");
+		result.insert(u"id"_q, id);
+		for (auto i = extra.begin(); i != extra.end(); ++i) {
+			result.insert(i.key(), i.value());
+		}
+		return result;
+	};
+	const auto payload = [](const QJsonArray &list) {
+		return QJsonDocument(QJsonObject{
+			{ u"format"_q, 2 },
+			{ u"version"_q, 7 },
+			{ u"notices"_q, list },
+		}).toJson(QJsonDocument::Compact);
+	};
+	const auto target = ServerNotice::Target{
+		.language = u"ru"_q,
+		.version = u"0.1.0"_q,
+		.build = 1000,
+		.seed = u"seed"_q,
+	};
+	const auto chosen = [&](
+			const QJsonArray &list,
+			int64_t now = 150,
+			const std::set<QString> &dismissed = {}) {
+		const auto package = ServerNoticesPackage::Parse(payload(list));
+		const auto result = package
+			? package->select(now, target, dismissed).notice
+			: std::nullopt;
+		return result ? result->id : package ? u"none"_q : u"bad"_q;
+	};
+	const auto targeting = [](QJsonObject fields) {
+		if (!fields.contains(u"platforms"_q)) {
+			fields.insert(u"platforms"_q, QJsonArray{ u"desktop"_q });
+		}
+		if (!fields.contains(u"audience_percent"_q)) {
+			fields.insert(u"audience_percent"_q, 100);
+		}
+		return QJsonObject{ { u"targeting"_q, fields } };
+	};
+
+	ExpectEq(chosen({ notice(u"a"_q, {}) }), u"a"_q, u"plain"_q);
+	ExpectEq(chosen({}), u"none"_q, u"empty list"_q);
+	ExpectEq(chosen({ notice(u"a"_q, {}) }, 99), u"none"_q, u"early"_q);
+	ExpectEq(chosen({ notice(u"a"_q, {}) }, 200), u"none"_q, u"ended"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, {}) }, 150, { u"a"_q }),
+		u"none"_q,
+		u"dismissed"_q);
+	ExpectEq(
+		chosen({
+			notice(u"b"_q, {}),
+			notice(u"a"_q, {}),
+			notice(u"c"_q, { { u"priority"_q, 2 } }),
+		}),
+		u"c"_q,
+		u"priority"_q);
+	ExpectEq(
+		chosen({ notice(u"b"_q, {}), notice(u"a"_q, {}) }),
+		u"a"_q,
+		u"smaller id"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({
+			{ u"platforms"_q, QJsonArray{ u"ios"_q, u"android"_q } },
+		})) }),
+		u"none"_q,
+		u"phones only"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({
+			{ u"languages"_q, QJsonArray{ u"en"_q } },
+		})) }),
+		u"none"_q,
+		u"language"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({
+			{ u"audience_percent"_q, 0 },
+		})) }),
+		u"none"_q,
+		u"nobody"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({
+			{ u"min_version"_q, u"0.1"_q },
+			{ u"max_version"_q, u"0.1.0"_q },
+			{ u"min_build"_q, 1000 },
+			{ u"max_build"_q, 1000 },
+		})) }),
+		u"a"_q,
+		u"bounds are inclusive"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({
+			{ u"min_version"_q, u"0.1.1"_q },
+		})) }),
+		u"none"_q,
+		u"old version"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, targeting({ { u"max_build"_q, 999 } })) }),
+		u"none"_q,
+		u"new build"_q);
+	ExpectEq(
+		chosen({ notice(u"a"_q, { { u"ru"_q, u"text"_q } }) }),
+		u"bad"_q,
+		u"broken notice"_q);
+	for (const auto &action : {
+		u"telenok://nearby"_q,
+		u"http://telenok.me"_q,
+		u"https://user@telenok.me"_q,
+		u"https://telenok.me/a b"_q,
+		u"javascript:alert(1)"_q,
+	}) {
+		ExpectEq(
+			chosen({ notice(u"a"_q, { { u"action"_q, action } }) }),
+			u"none"_q,
+			action);
+	}
+
+	auto release = targeting({ { u"max_build"_q, 1000 } });
+	release.insert(u"dismiss_scope"_q, u"version"_q);
+	release.insert(u"style"_q, u"critical"_q);
+	release.insert(u"button"_q, QJsonObject{
+		{ u"ru"_q, u"Обновить"_q },
+		{ u"en"_q, u"Update"_q },
+	});
+	const auto parsed = ServerNoticesPackage::Parse(
+		payload({ notice(u"r"_q, release) }));
+	const auto selection = parsed
+		? parsed->select(150, target, {})
+		: ServerNoticesPackage::Selection();
+	Expect(selection.notice.has_value(), u"release notice"_q);
+	if (const auto &got = selection.notice) {
+		ExpectEq(got->dismissKey(), u"r#1000#"_q, u"dismiss key"_q);
+		ExpectEq(got->url, u"tg://settings/themes"_q, u"settings"_q);
+		ExpectEq(got->copy(u"ru-RU"_q).title, u"Заголовок"_q, u"ru"_q);
+		ExpectEq(got->copy(u"de"_q).title, u"Title"_q, u"en for others"_q);
+		ExpectEq(got->button(u"ru"_q), u"Обновить"_q, u"button"_q);
+		Expect(
+			got->style == ServerNotice::Style::Critical,
+			u"critical"_q);
+	}
+	Expect(selection.nextBoundary == int64_t(200), u"next change"_q);
+
+	auto key = (EVP_PKEY*)(nullptr);
+	const auto maker = EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, nullptr);
+	EVP_PKEY_keygen_init(maker);
+	EVP_PKEY_keygen(maker, &key);
+	EVP_PKEY_CTX_free(maker);
+	auto open = QByteArray(32, 0);
+	auto openSize = size_t(open.size());
+	EVP_PKEY_get_raw_public_key(
+		key,
+		reinterpret_cast<unsigned char*>(open.data()),
+		&openSize);
+	const auto text = payload({ notice(u"a"_q, {}) });
+	auto signature = QByteArray(64, 0);
+	auto signatureSize = size_t(signature.size());
+	const auto signer = EVP_MD_CTX_new();
+	EVP_DigestSignInit(signer, nullptr, nullptr, nullptr, key);
+	EVP_DigestSign(
+		signer,
+		reinterpret_cast<unsigned char*>(signature.data()),
+		&signatureSize,
+		reinterpret_cast<const unsigned char*>(text.constData()),
+		size_t(text.size()));
+	EVP_MD_CTX_free(signer);
+	EVP_PKEY_free(key);
+	const auto envelope = [&](const QByteArray &body) {
+		return QJsonDocument(QJsonObject{
+			{ u"format"_q, 2 },
+			{ u"key"_q, u"t"_q },
+			{ u"payload"_q, QString::fromUtf8(body) },
+			{ u"signature"_q, QString::fromLatin1(signature.toHex()) },
+		}).toJson(QJsonDocument::Compact);
+	};
+	const auto keys = ServerNoticesPackage::Keys{ { u"t"_q, open } };
+	const auto good = ServerNoticesPackage::Verify(envelope(text), keys);
+	Expect(good && good->version() == 7, u"signed"_q);
+	Expect(
+		!ServerNoticesPackage::Verify(
+			envelope(payload({ notice(u"b"_q, {}) })),
+			keys),
+		u"changed after signing"_q);
+	Expect(
+		!ServerNoticesPackage::Verify(envelope(text)),
+		u"not our key"_q);
+	Expect(
+		ServerNoticesPackage::PinnedKeys().begin()->second.size() == 32,
+		u"pinned key"_q);
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -1383,6 +1587,7 @@ void CheckOpenFiles() {
 		{ "phone.field", CheckPhonePastingInField },
 		{ "phone.code-field", CheckPhonePastingInCode },
 		{ "phone.country", CheckPhoneCountryKept },
+		{ "notices.server", CheckServerNotices },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },
