@@ -1133,6 +1133,10 @@ async def run(binary, sources, folder, out, mode="run"):
         async def night():
             await click(left + 36, top + 59)
             await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
+            off = telegram.russian["lng_settings_auto_night_disable"]["value"]
+            if named(a, off):  # The night has followed the system.
+                screen.shot("night-question")
+                await press(off)
             subprocess.run(["xdotool", "key", "Escape"], check=False)
             await away()
 
@@ -1168,6 +1172,7 @@ async def run(binary, sources, folder, out, mode="run"):
         else:
             raise Failed("no restart after the change of the look")
         await asyncio.sleep(8)
+        await click(left + 300, top + 20)  # The first click only activates the window.
         await press("Лена")
         await away()
         screen.shot("telegram-light")
