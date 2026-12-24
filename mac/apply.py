@@ -194,6 +194,68 @@ def name():
           "\t<key>CFBundleName</key>\n", 1))
 
 
+# The menu bar as upstream has it, then Telenok's English where it differs, then Russian.
+MENU = [
+    ("About Telegram", "About Telenok", "О программе «Телёнок»"), ("Preferences…", None, "Настройки…"),
+    ("Services", None, "Службы"), ("Quick Switcher", None, "Быстрый переход"), ("Hide", None, "Скрыть"),
+    ("Hide Telegram", "Hide Telenok", "Скрыть Телёнок"), ("Hide Others", None, "Скрыть остальные"),
+    ("Show All", None, "Показать все"), ("Quit Telegram", "Quit Telenok", "Завершить Телёнок"),
+    ("Edit", None, "Правка"), ("Undo", None, "Отменить"), ("Redo", None, "Повторить"), ("Find", None, "Найти"),
+    ("Cut", None, "Вырезать"), ("Copy", None, "Скопировать"), ("Paste", None, "Вставить"),
+    ("Paste and Match Style", None, "Вставить без форматирования"), ("Delete", None, "Удалить"),
+    ("Select All", None, "Выбрать все"), ("Spelling and Grammar", None, "Правописание и грамматика"),
+    ("Spelling", None, "Правописание"), ("Show Spelling and Grammar", None, "Показать правописание и грамматику"),
+    ("Check Document Now", None, "Проверить документ"),
+    ("Check Spelling While Typing", None, "Проверять правописание при вводе"),
+    ("Check Grammar With Spelling", None, "Проверять грамматику вместе с правописанием"),
+    ("Correct Spelling Automatically", None, "Исправлять ошибки автоматически"),
+    ("Substitutions", None, "Замены"), ("Show Substitutions", None, "Показать замены"),
+    ("Smart Copy/Paste", None, "Умное копирование и вставка"), ("Smart Quotes", None, "Умные кавычки"),
+    ("Smart Dashes", None, "Умные тире"), ("Smart Links", None, "Умные ссылки"),
+    ("Data Detectors", None, "Распознавание данных"), ("Text Replacement", None, "Замена текста"),
+    ("Transformations", None, "Преобразования"), ("Make Upper Case", None, "Сделать прописными"),
+    ("Make Lower Case", None, "Сделать строчными"), ("Capitalize", None, "Начинать с прописных"),
+    ("View", None, "Вид"), ("Enter Full Screen", None, "Перейти в полноэкранный режим"),
+    ("Window", None, "Окно"), ("Minimize", None, "Свернуть"), ("Zoom", None, "Изменить масштаб"),
+    ("Bring All to Front", None, "Все окна на передний план"),
+]
+
+
+def menu():
+    """Upstream's menu bar is English in every language and names Telegram; it follows the app's language here."""
+    swift = lambda one: '"%s"' % one
+    file = "Telegram-Mac/app/AppDelegate.swift"
+    edit(file,
+         ("                    applyUILocalization(localization)\n",
+          "                    applyUILocalization(localization)\n                    telenokLocalizeMenu()\n", 2),
+         ("                            applyUILocalization(settings)\n",
+          "                            applyUILocalization(settings)\n                            telenokLocalizeMenu()\n", 1),
+         # Updates come from us, so Telegram's own check is not in the menu.
+         ("        #if APP_STORE\n        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = "
+          "menu.item(withTag: 1000) {\n            menu.removeItem(sparkleItem)\n        }\n        #endif\n"
+          "        installServicesMenu()\n",
+          "        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = menu.item(withTag: 1000) {\n"
+          "            menu.removeItem(sparkleItem)\n        }\n"
+          "        installServicesMenu()\n        telenokLocalizeMenu()\n", 1),
+         ("private func updateDeviceModel(_ network: Network, _ deviceModel: String) {",
+          "// Telenok: upstream's title, ours in English, ours in Russian.\n"
+          "private let telenokMenu: [(String, String, String)] = [\n%s\n]\n\n"
+          "private func telenokLocalizeMenu() {\n"
+          "    let russian = appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\")\n"
+          "    func title(_ value: String) -> String {\n"
+          "        guard let entry = telenokMenu.first(where: { $0.0 == value || $0.1 == value || $0.2 == value }) else {\n"
+          "            return value\n        }\n"
+          "        return russian ? entry.2 : entry.1\n    }\n"
+          "    func apply(_ menu: NSMenu) {\n"
+          "        menu.title = title(menu.title)\n"
+          "        for item in menu.items {\n"
+          "            item.title = title(item.title)\n"
+          "            if let submenu = item.submenu {\n                apply(submenu)\n            }\n        }\n    }\n"
+          "    DispatchQueue.main.async {\n        if let menu = NSApp.mainMenu {\n            apply(menu)\n        }\n    }\n}\n\n"
+          "private func updateDeviceModel(_ network: Network, _ deviceModel: String) {"
+          % ",\n".join("    (%s, %s, %s)" % (swift(one), swift(two or one), swift(three)) for one, two, three in MENU), 1))
+
+
 def identity():
     """Upstream's bundle and team ids, everywhere the app itself reads them."""
     listed = subprocess.run(["git", "grep", "-lE", OLD_BUNDLE + "|" + OLD_TEAM, "--", "Telegram-Mac", "TelegramShare",
@@ -308,6 +370,7 @@ if __name__ == "__main__":
         theme()
         bubbles()
         name()
+        menu()
         identity()
         icon()
         updates()
