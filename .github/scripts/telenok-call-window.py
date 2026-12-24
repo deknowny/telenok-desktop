@@ -1073,7 +1073,7 @@ async def run(binary, sources, folder, out, mode="run"):
             subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
             await asyncio.sleep(3)
 
-        a.options, a.lang = ["-scale", "150"], "ru_RU.UTF-8"
+        a.options, a.lang = ["-scale", "100"], "ru_RU.UTF-8"
         await a.start(0)
         link, begin = (telegram.russian[one]["value"] for one in ("lng_switch_to_this", "lng_start_msgs"))
         for _ in range(60):  # It may start in Russian by itself.
@@ -1087,25 +1087,20 @@ async def run(binary, sources, folder, out, mode="run"):
         await press(begin, "Start Messaging")
         await event("entered", 30, since)
         await asyncio.sleep(4)
-        size(1340, 980)
+        size(1120, 740)
         window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(a.process.pid)],
                                 capture_output=True, text=True, check=False).stdout.split()
         for one in window:
-            subprocess.run(["xdotool", "windowmove", one, "60", "40"], check=False, timeout=10)
+            subprocess.run(["xdotool", "windowmove", one, "430", "170"], check=False, timeout=10)
         await asyncio.sleep(2)
         screen.shot("chats")
         screen.tree(a)
         await press("Лена")
         # The stand reads the screen as a screen reader does, people have no such line over the chats.
-        subprocess.run(["xdotool", "mousemove", "1328", "115", "sleep", "0.3", "click", "1"], check=True)
-        await asyncio.sleep(2)
-        screen.shot("line-pressed")
-        screen.tree(a)
         try:
             await press("Отключить", "Disable", seconds=6)
         except Failed:
-            key("Return")
-            await asyncio.sleep(2)
+            pass
         subprocess.run(["xdotool", "mousemove", "1900", "1060"], check=False)
         await asyncio.sleep(2)
         screen.shot("russian-chat")

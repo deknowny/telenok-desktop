@@ -127,7 +127,7 @@ jobs:
         what: ${{ fromJSON(inputs.what || '["accounts", "wheel", "numbers"]') }}
     if: ${{ !cancelled() && (inputs.app || needs.app.result == 'success') }}
     needs: app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # The last one whose GNOME runs in X11.
     timeout-minutes: 45
 
     steps:
@@ -157,6 +157,13 @@ jobs:
             libgl1-mesa-dri libxkbcommon-x11-0 > /dev/null
           ldd app/Telenok | grep "not found" || true
 
+      - name: GNOME.
+        if: matrix.what == 'showcase'
+        run: |
+          sudo apt-get install -qq -y --no-install-recommends gnome-shell gnome-shell-extension-ubuntu-dock ubuntu-wallpapers \
+            yaru-theme-gnome-shell yaru-theme-icon yaru-theme-gtk gnome-text-editor nautilus fonts-ubuntu gsettings-ubuntu-schemas > /dev/null
+          ls /usr/share/backgrounds
+
       - name: Machine of the stand.
         run: |
           sudo locale-gen ru_RU.UTF-8 > /dev/null
@@ -177,7 +184,21 @@ jobs:
           mkdir -m 700 -p $XDG_RUNTIME_DIR
           Xvfb :91 -screen 0 1920x1080x24 -ac > /opt/out/xvfb.log 2>&1 &
           sleep 2
-          openbox > /opt/out/openbox.log 2>&1 &
+          if [ "${{ matrix.what }}" = showcase ]; then
+            export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=x11 GNOME_SHELL_SESSION_MODE=ubuntu LIBGL_ALWAYS_SOFTWARE=1
+            gsettings set org.gnome.desktop.background picture-uri file:///usr/share/backgrounds/warty-final-ubuntu.png
+            gsettings set org.gnome.desktop.background picture-uri-dark file:///usr/share/backgrounds/warty-final-ubuntu.png
+            gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+            gsettings set org.gnome.desktop.interface enable-animations false
+            gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
+            gnome-shell --x11 --sm-disable > /opt/out/gnome.log 2>&1 &
+            sleep 20
+            nautilus /usr/share > /dev/null 2>&1 &
+            sleep 6
+            import -window root /opt/out/00-gnome.png || true
+          else
+            openbox > /opt/out/openbox.log 2>&1 &
+          fi
           exec /usr/bin/python3 /opt/src/.github/scripts/telenok-call-window.py \
             ${{ matrix.what }} /opt/src/app/Telenok /opt/src /opt/stand /opt/out
           END
