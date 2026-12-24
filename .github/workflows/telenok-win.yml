@@ -180,7 +180,7 @@ jobs:
           KEEP: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           for prefix in telenok-win-x64-third-party- telenok-win-x64-libs-; do
-            gh cache list -R "$GITHUB_REPOSITORY" --key "$prefix" --limit 100 --json id,key \
+            gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$prefix" --limit 100 --json id,key \
               --jq ".[] | select(.key | endswith(\"-$KEEP\") | not) | .id" |
             while read -r id; do echo "delete cache $id"; gh cache delete "$id" -R "$GITHUB_REPOSITORY"; done
           done
