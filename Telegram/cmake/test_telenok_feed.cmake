@@ -25,9 +25,12 @@ PRIVATE
     telenok/feed/telenok_feed_config.h
     telenok/feed/telenok_feed_inline.cpp
     telenok/feed/telenok_feed_inline.h
+    telenok/feed/telenok_feed_standalone.cpp
+    telenok/feed/telenok_feed_standalone.h
     telenok/telenok_phone_entry.cpp
     telenok/telenok_phone_entry.h
     tests/test_telenok_feed.cpp
+    tests/test_telenok_feed_filter.json
     tests/test_telenok_feed_fixtures.h
     tests/test_telenok_feed_pch.h
 )
@@ -35,6 +38,12 @@ PRIVATE
 target_include_directories(test_telenok_feed
 PRIVATE
     ${src_loc}
+)
+
+# garvis telenok/feed-filter/fixtures.json as it is: refresh it from there.
+target_compile_definitions(test_telenok_feed
+PRIVATE
+    TELENOK_FEED_FILTER_FIXTURES="${src_loc}/tests/test_telenok_feed_filter.json"
 )
 
 target_link_libraries(test_telenok_feed

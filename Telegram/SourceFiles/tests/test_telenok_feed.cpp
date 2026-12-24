@@ -10,9 +10,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
+#include "telenok/feed/telenok_feed_standalone.h"
 #include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
+#include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -565,6 +567,189 @@ void CheckCallRelay() {
 	Expect(!channels.source(1) && next && next->first == 2, "a number is not used twice");
 }
 
+[[nodiscard]] QString ReasonName(StandaloneReason reason) {
+	switch (reason) {
+	case StandaloneReason::Autoposter: return u"autoposter"_q;
+	case StandaloneReason::Fragment: return u"fragment"_q;
+	case StandaloneReason::Link: return u"link"_q;
+	case StandaloneReason::Digest: return u"digest"_q;
+	case StandaloneReason::Wire: return u"wire"_q;
+	}
+	return QString();
+}
+
+void CheckStandalone() {
+	using Media = StandaloneMedia;
+	const auto medias = std::map<QString, Media>{
+		{ u"photo"_q, Media::Photo },
+		{ u"video"_q, Media::Video },
+		{ u"round"_q, Media::Round },
+		{ u"gif"_q, Media::Gif },
+		{ u"sticker"_q, Media::Sticker },
+		{ u"audio"_q, Media::Audio },
+		{ u"voice"_q, Media::Voice },
+		{ u"file"_q, Media::File },
+		{ u"webpage"_q, Media::WebPage },
+		{ u"poll"_q, Media::Poll },
+		{ u"other"_q, Media::Other },
+	};
+	auto file = QFile(QString::fromUtf8(TELENOK_FEED_FILTER_FIXTURES));
+	Expect(file.open(QIODevice::ReadOnly), "fixtures");
+	const auto channels = QJsonDocument::fromJson(file.readAll()).array();
+	ExpectEq(int(channels.size()), 6, "channels");
+	auto count = 0;
+	for (const auto &entry : channels) {
+		const auto channel = entry.toObject();
+		const auto name = channel["channel"].toString();
+		auto posts = std::vector<StandalonePost>();
+		for (const auto &value : channel["posts"].toArray()) {
+			const auto post = value.toObject();
+			const auto media = post["media"].toString();
+			const auto i = medias.find(media);
+			Expect(media.isEmpty() || i != end(medias), "media " + media);
+			posts.push_back({
+				.id = post["id"].toInteger(),
+				.date = post["date"].toInteger(),
+				.groupedId = uint64(post["grouped_id"].toInteger()),
+				.text = post["text"].toString(),
+				.media = (i != end(medias)) ? i->second : Media::None,
+				.replyInChannel = !post["reply_to"].isNull()
+					&& !post["reply_peer"].toBool(),
+				.linkEntity = (post["url_entities"].toInt() > 0),
+				.buttons = (post["buttons"].toInt() > 0),
+				.viaBot = post["via_bot"].toBool(),
+			});
+		}
+		count += int(posts.size());
+		auto expected = std::map<int64, QString>();
+		const auto hidden = channel["hidden"].toObject();
+		for (auto i = hidden.begin(); i != hidden.end(); ++i) {
+			expected.emplace(i.key().toLongLong(), i.value().toString());
+		}
+		auto actual = std::map<int64, QString>();
+		for (const auto &[id, reason] : StandaloneHidden(posts)) {
+			actual.emplace(id, ReasonName(reason));
+		}
+		for (const auto &[id, reason] : expected) {
+			const auto i = actual.find(id);
+			ExpectEq(
+				(i != end(actual)) ? i->second : u"shown"_q,
+				reason,
+				name + ' ' + QString::number(id));
+		}
+		ExpectEq(actual.size(), expected.size(), name + " hidden");
+	}
+	ExpectEq(count, 80, "posts");
+}
+
+// An autoposter's hidden posts came back once older pages, without buttons,
+// were loaded (iOS 1.4.4, 23.12).
+void CheckStandaloneDepth() {
+	auto posts = std::vector<StandalonePost>();
+	for (auto id = 90; id != 0; --id) {
+		posts.push_back({
+			.id = id,
+			.date = 1765000000 + id * 3600,
+			.text = u"Вакансия номер %1: ищем внимательного человека, который умеет писать тексты и держит слово."_q.arg(id),
+			.buttons = (id > 60),
+		});
+	}
+	for (const auto depth : { 30, 40, 60, 90 }) {
+		const auto hidden = StandaloneHidden(std::vector<StandalonePost>(
+			posts.begin(),
+			posts.begin() + depth));
+		for (auto id = 61; id <= 90; ++id) {
+			const auto i = hidden.find(id);
+			Expect(
+				(i != end(hidden))
+					&& (i->second == StandaloneReason::Autoposter),
+				QString::number(id) + " at depth " + QString::number(depth));
+		}
+	}
+}
+
+// The 30 days and the 8 posts an autoposter is judged by, for its buttons and
+// for its bot: five plain posts of two years ago, then eight recent ones, five
+// of them marked. The eighth is in at exactly 30 days, a second older is not.
+void CheckAutoposterWindow() {
+	constexpr auto kNewest = int64(1765000000);
+	constexpr auto kDay = int64(86400);
+	const auto autoposter = [&](int64 eighth, bool bot) {
+		auto posts = std::vector<StandalonePost>();
+		const auto add = [&](int64 age, bool marked) {
+			posts.push_back({
+				.id = int64(posts.size()) + 1,
+				.date = kNewest - age,
+				.text = u"Ищем внимательного человека, который держит слово."_q,
+				.buttons = marked && !bot,
+				.viaBot = marked && bot,
+			});
+		};
+		for (auto i = 0; i != 5; ++i) {
+			add(700 * kDay - i, false);
+		}
+		add(eighth, true);
+		for (auto i = 6; i >= 0; --i) {
+			add(i * 3600, i > 2);
+		}
+		const auto hidden = StandaloneHidden(posts);
+		const auto i = hidden.find(int64(posts.size()));
+		return (i != end(hidden))
+			&& (i->second == StandaloneReason::Autoposter);
+	};
+	for (const auto bot : { false, true }) {
+		const auto by = bot ? u"bot"_q : u"buttons"_q;
+		Expect(autoposter(30 * kDay, bot), by + ", 30 days");
+		Expect(!autoposter(30 * kDay + 1, bot), by + ", a second older");
+	}
+}
+
+void CheckRuns() {
+	using Runs = std::vector<FeedRun>;
+	const auto feed = std::vector<uint64>{ 1, 1, 1, 1, 1, 2, 1, 1, 1 };
+	const auto none = [](int) { return false; };
+	const auto third = [](int index) { return index == 3; };
+	Expect(FeedRuns(feed, none) == Runs{ { 0, 3, 2 }, { 5, 6, 0 }, { 6, 9, 0 } }, "folded");
+	Expect(FeedRuns(feed, third) == Runs{ { 0, 5, 0 }, { 5, 6, 0 }, { 6, 9, 0 } }, "opened");
+	Expect(FeedRuns({}, none).empty(), "nothing");
+}
+
+// An opened run stays open when its fourth post is hidden or a new one comes
+// on top; another channel's run is not opened by it.
+void CheckRunsOpened() {
+	using Runs = std::vector<FeedRun>;
+	const auto opened = std::set<int>{ 5, 4, 3, 2, 1 };
+	const auto runs = [&](const std::vector<int> &posts) {
+		auto channels = std::vector<uint64>();
+		for (const auto id : posts) {
+			channels.push_back((id < 100) ? 1 : 2);
+		}
+		return FeedRuns(channels, [&](int index) {
+			return opened.contains(posts[index]);
+		});
+	};
+	Expect(runs({ 5, 4, 3, 2, 1 }) == Runs{ { 0, 5, 0 } }, "opened");
+	Expect(runs({ 5, 4, 3, 1 }) == Runs{ { 0, 4, 0 } }, "the fourth is hidden");
+	Expect(runs({ 6, 5, 4, 3, 2, 1 }) == Runs{ { 0, 6, 0 } }, "a new one on top");
+	Expect(runs({ 104, 103, 102, 101, 5, 4, 3, 2 }) == Runs{ { 0, 3, 1 }, { 4, 8, 0 } }, "another channel");
+}
+
+void CheckHistoryPages() {
+	using Ids = std::vector<int64>;
+	const auto first = ReadHistoryPage(0, { 90, 89, 88 }, false);
+	Expect(first.ids == Ids{ 90, 89, 88 }, "first");
+	Expect(first.offset == 88 && !first.exhausted, "first goes on");
+	// The caller tells posts from service messages; the page is read by both.
+	const auto next = ReadHistoryPage(first.offset, { 88, 87, 86 }, false);
+	Expect(next.ids == Ids{ 87, 86 }, "read once");
+	Expect(next.offset == 86 && !next.exhausted, "next goes on");
+	const auto same = ReadHistoryPage(next.offset, { 87, 86 }, false);
+	Expect(same.ids.empty() && same.offset == 86 && same.exhausted, "nothing new");
+	const auto last = ReadHistoryPage(next.offset, { 85 }, true);
+	Expect(last.ids == Ids{ 85 } && last.offset == 85 && last.exhausted, "last");
+	Expect(ReadHistoryPage(0, {}, true).exhausted, "empty");
+}
+
 void CheckCallInviteCopy() {
 	using namespace Telenok::Calls;
 	const auto drawer = [](const char *title) -> QByteArray {
@@ -993,6 +1178,12 @@ void CheckPhonePastingInField() {
 		{ "api.comments", CheckComments },
 		{ "api.reports", CheckReports },
 		{ "calls.relay", CheckCallRelay },
+		{ "feed.standalone", CheckStandalone },
+		{ "feed.standalone-depth", CheckStandaloneDepth },
+		{ "feed.autoposter-window", CheckAutoposterWindow },
+		{ "feed.runs", CheckRuns },
+		{ "feed.runs-opened", CheckRunsOpened },
+		{ "feed.history-pages", CheckHistoryPages },
 		{ "calls.invite", CheckCallInviteCopy },
 		{ "calls.invite-rules", CheckInviteRulesDecode },
 		{ "calls.invite-match", CheckInviteRulesMatch },

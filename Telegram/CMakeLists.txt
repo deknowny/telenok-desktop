@@ -2185,6 +2185,8 @@ PRIVATE
     telenok/feed/telenok_feed_button.h
     telenok/feed/telenok_feed_card.cpp
     telenok/feed/telenok_feed_card.h
+    telenok/feed/telenok_feed_channel_mode.cpp
+    telenok/feed/telenok_feed_channel_mode.h
     telenok/feed/telenok_feed_config.cpp
     telenok/feed/telenok_feed_config.h
     telenok/feed/telenok_feed_data.cpp
@@ -2202,6 +2204,8 @@ PRIVATE
     telenok/feed/telenok_feed_section.cpp
     telenok/feed/telenok_feed_section.h
     telenok/feed/telenok_feed_shown.h
+    telenok/feed/telenok_feed_standalone.cpp
+    telenok/feed/telenok_feed_standalone.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
     telenok/calls/telenok_call_invite.cpp
