@@ -50,7 +50,14 @@ def usual_desktop(out):
     for window in Desktop(backend="win32").windows():  # The runner's own console and what greets on the server.
         if window.is_visible() and window.window_text() and window.class_name() not in ("Shell_TrayWnd", "Progman"):
             print("window", window.class_name(), window.window_text()[:60], flush=True)
-            user.ShowWindow(wintypes.HWND(window.handle), 6)
+            if window.window_text() == "System Properties":
+                user.PostMessageW(wintypes.HWND(window.handle), 0x10, 0, 0)
+            else:
+                user.ShowWindow(wintypes.HWND(window.handle), 6)
+    for folder in (Path(r"C:\Users\Public\Desktop"), Path.home() / "Desktop"):
+        for link in folder.glob("*.lnk"):
+            if link.stem.startswith(("R ", "Firefox")):
+                link.unlink()
     subprocess.Popen(["explorer.exe", r"C:\Users\Public"])
     time.sleep(6)
     for window in Desktop(backend="win32").windows(class_name="CabinetWClass"):
@@ -58,6 +65,9 @@ def usual_desktop(out):
     user.SetCursorPos(1910, 700)
     time.sleep(2)
     ImageGrab.grab().save(out / "desktop.png")
+    if found:
+        from PIL import Image
+        Image.open(found[0]).resize((1920, 1200)).crop((0, 60, 1920, 1140)).save(out / "wallpaper.png")
 
 
 async def run(exe, sources, folder, out, russian):
@@ -126,6 +136,11 @@ async def run(exe, sources, folder, out, russian):
             await press("Отключить", "Disable", seconds=4)  # A question may follow.
         except enter.Failed as error:
             print(error, flush=True)
+        if desktop and await asyncio.to_thread(screen.place, "Поделиться контактом"):
+            ctypes.windll.user32.SetCursorPos(880, 202)  # The column of the profile, closed for the picture.
+            ctypes.windll.user32.mouse_event(2, 0, 0, 0, 0)
+            ctypes.windll.user32.mouse_event(4, 0, 0, 0, 0)
+            await asyncio.sleep(2)
         ctypes.windll.user32.SetCursorPos(width - 5, height // 2)
         await asyncio.sleep(2)
         await asyncio.to_thread(screen.shot, "russian-chat")
