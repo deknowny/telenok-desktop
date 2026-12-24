@@ -4,8 +4,10 @@
 usage: telenok-win-enter.py <Telenok.exe> <sources> <work folder> <out dir>
 
 Only for a runner of CI, after telenok-win-enter.yml has given Telegram's addresses to this machine and closed the
-way out to the app. The app is the stored build with mthell inside; its copy with the stand's public key in the
-place of Telegram's stays in the work folder. The out dir gets screenshots and result.json: no app, no logs.
+way out to the app. With TELENOK_ISCC (Inno Setup's compiler) in the environment the app is put on the machine by
+the installer, and the installer is checked too: over the running app, away, and back again. The app is the stored
+build with mthell inside; its copy with the stand's public key in the place of Telegram's stays on this machine. The
+out dir gets screenshots and result.json: no app, no logs.
 """
 import asyncio
 import importlib.util
@@ -122,6 +124,33 @@ class Screen:
         keyboard.send_keys(text, pause=0.12)
 
 
+class Setup:
+    """Telenok's installer with the stand's app inside, put on this machine without a question."""
+
+    def __init__(self, compiler, app, sources, folder):
+        self.folder = Path(os.environ["APPDATA"]) / "Telenok"
+        if self.folder.exists():
+            sys.exit("Telenok is on this machine already")
+        subprocess.run([compiler, "/Q", "/DTelenokExe=%s" % app.resolve(), "/DTelenokVersion=0.1.0",
+                        "/DTelenokOut=%s" % folder.resolve(),
+                        str((sources / "Telegram/build/telenok-setup.iss").resolve())], check=True, timeout=300)
+        self.file, self.exe = folder / "Telenok-setup-x64.exe", self.folder / "Telenok.exe"
+        self.link = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Телёнок.lnk"
+
+    def put(self):
+        subprocess.run([str(self.file), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
+        return self.exe.exists() and self.link.exists()
+
+    def away(self):
+        """The uninstaller goes on in a copy of its own after the first process ends."""
+        subprocess.run([str(self.folder / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+                       check=True, timeout=180)
+        end = time.monotonic() + 60
+        while time.monotonic() < end and (self.exe.exists() or (self.folder / "unins000.exe").exists()):
+            time.sleep(0.5)
+        return not self.exe.exists() and not self.link.exists()
+
+
 async def run(exe, sources, folder, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
@@ -141,9 +170,17 @@ async def run(exe, sources, folder, out):
 
     app = folder / "Telenok.exe"
     stand.with_key(exe, sources, telegram.pem, app)
-    data = folder / "data"
-    data.mkdir()
-    process = subprocess.Popen([str(app), "-noupdate", "-workdir", str(data)])
+    setup = None
+    if os.environ.get("TELENOK_ISCC"):
+        setup = Setup(os.environ["TELENOK_ISCC"], app, sources, folder)
+        if not setup.put():
+            sys.exit("the installer did not put the app or its link")
+        data, start = setup.folder, [str(setup.exe), "-noupdate"]
+    else:
+        data = folder / "data"
+        data.mkdir()
+        start = [str(app), "-noupdate", "-workdir", str(data)]
+    process = subprocess.Popen(start)
     screen, wrong, result = Screen(process, out), [], {}
 
     async def until(what, seconds, check):
@@ -214,10 +251,37 @@ async def run(exe, sources, folder, out):
         # Signed in for good: the app starts again with its chats.
         process.terminate()
         process.wait(15)
-        process = screen.process = subprocess.Popen([str(app), "-noupdate", "-workdir", str(data)])
+        process = screen.process = subprocess.Popen(start)
         await find(60, "Stand B")
         await asyncio.sleep(2)
         await off(screen.shot, "started-again")
+        if setup:
+            steps = result["installer"] = []
+            # Over the running app: the installer closes it, the sign-in stays.
+            if not await off(setup.put):
+                wrong.append("the installer over the running app did not put it")
+            if process.poll() is None:
+                wrong.append("the installer left the old app running")
+                process.kill()
+            process = screen.process = subprocess.Popen(start)
+            await find(60, "Stand B")
+            await off(screen.shot, "after-an-update")
+            steps.append("over the running app: signed in")
+            # Away, with the app running again.
+            if not await off(setup.away):
+                wrong.append("the uninstaller left the app or its link")
+            if process.poll() is None:
+                wrong.append("the uninstaller left the app running")
+                process.kill()
+            if not (data / "tdata").exists():
+                wrong.append("the uninstaller deleted the sign-in without a question")
+            steps.append("away: the data stays")
+            if not await off(setup.put):
+                wrong.append("the installer did not put the app back")
+            process = screen.process = subprocess.Popen(start)
+            await find(60, "Stand B")
+            await off(screen.shot, "installed-again")
+            steps.append("back again: signed in")
     except Failed as failure:
         wrong.append(str(failure))
         await off(screen.shot, "failed")
