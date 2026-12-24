@@ -480,11 +480,6 @@ void PaintRow(
 	const auto thread = entry->asThread();
 	const auto sublist = entry->asSublist();
 
-	auto bg = context.active
-		? st::dialogsBgActive
-		: context.selected
-		? st::dialogsBgOver
-		: context.currentBg;
 	auto swipeTranslation = 0.;
 	auto swipeMirrored = false;
 	if (history
@@ -499,12 +494,15 @@ void PaintRow(
 	if (swipeTranslation) {
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
-	p.fillRect(geometry, bg);
+	PaintRowBackground(p, geometry, context);
 	if (!(flags & Flag::TopicJumpRipple)) {
 		auto ripple = context.active
 			? st::dialogsRippleBgActive
 			: st::dialogsRippleBg;
+		p.save();
+		p.setClipPath(RowBackgroundPath(geometry), Qt::IntersectClip);
 		row->paintRipple(p, 0, 0, context.width, &ripple->c);
+		p.restore();
 	}
 
 	if (flags & Flag::SavedMessages) {
@@ -1448,6 +1446,28 @@ QRect RowPainter::SendActionAnimationRect(
 		height);
 }
 
+QPainterPath RowBackgroundPath(QRect geometry) {
+	auto result = QPainterPath();
+	result.addRoundedRect(
+		QRectF(geometry.marginsRemoved(st::dialogsRowBgMargins)),
+		st::dialogsRowBgRadius,
+		st::dialogsRowBgRadius);
+	return result;
+}
+
+void PaintRowBackground(
+		QPainter &p,
+		QRect geometry,
+		const PaintContext &context) {
+	p.fillRect(geometry, context.currentBg);
+	if (context.active || context.selected) {
+		auto hq = PainterHighQualityEnabler(p);
+		p.fillPath(
+			RowBackgroundPath(geometry),
+			context.active ? st::dialogsBgActive : st::dialogsBgOver);
+	}
+}
+
 int CollapsedRowTextBaseline() {
 	return (st::dialogsImportantBarHeight - st::dialogsUnreadHeight) / 2
 		+ (st::dialogsUnreadHeight - st::dialogsUnreadFont->height) / 2
@@ -1461,11 +1481,17 @@ void PaintCollapsedRow(
 		const QString &text,
 		int unread,
 		const PaintContext &context) {
-	p.fillRect(
-		QRect{ 0, 0, context.width, st::dialogsImportantBarHeight },
-		context.selected ? st::dialogsBgOver : context.currentBg);
+	const auto geometry = QRect(
+		0,
+		0,
+		context.width,
+		st::dialogsImportantBarHeight);
+	PaintRowBackground(p, geometry, context);
 
+	p.save();
+	p.setClipPath(RowBackgroundPath(geometry), Qt::IntersectClip);
 	row.paintRipple(p, 0, 0, context.width);
+	p.restore();
 
 	const auto unreadTop = (st::dialogsImportantBarHeight - st::dialogsUnreadHeight) / 2;
 	if (!context.narrow || !folder) {

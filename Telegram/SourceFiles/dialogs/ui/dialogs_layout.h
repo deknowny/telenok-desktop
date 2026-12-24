@@ -110,6 +110,14 @@ public:
 
 [[nodiscard]] int CollapsedRowTextBaseline();
 
+// Telenok: the chat under the mouse and the open one are a rounded shape
+// inside of the row, not all of it.
+void PaintRowBackground(
+	QPainter &p,
+	QRect geometry,
+	const PaintContext &context);
+[[nodiscard]] QPainterPath RowBackgroundPath(QRect geometry);
+
 void PaintCollapsedRow(
 	Painter &p,
 	const BasicRow &row,
