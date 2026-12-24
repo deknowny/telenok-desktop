@@ -45,12 +45,6 @@ constexpr auto kLongerThanLocal = 12;
 	return text.startsWith(QLatin1String(with));
 }
 
-// Eleven local digits that begin with 79 or 89 are usual there: +55 79 9...
-// is Sergipe and +55 89 9... is Piaui, +62 is written 89... without its zero.
-[[nodiscard]] bool LocalLooksRussian(const QString &code) {
-	return (code == QLatin1String("55")) || (code == QLatin1String("62"));
-}
-
 [[nodiscard]] QString Seven(const QString &digits) {
 	return QChar('7') + digits.mid(1);
 }
@@ -191,8 +185,8 @@ std::optional<QString> AfterPasting(
 		const auto shared = (code == QLatin1String("7"))
 			|| (code == QLatin1String("1"));
 		if ((shared && trunk)
-			|| (!LocalLooksRussian(code)
-				&& (Starts(digits, "89") || Starts(digits, "79")))) {
+			|| Starts(digits, "89")
+			|| Starts(digits, "79")) {
 			return Seven(digits);
 		}
 	}
