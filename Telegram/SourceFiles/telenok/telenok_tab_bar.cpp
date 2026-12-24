@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_telenok_tab_bar.h"
+#include "styles/style_widgets.h"
 
 namespace Telenok {
 namespace {
@@ -299,7 +300,9 @@ void TabBar::paint(QPainter &p) {
 
 	PaintShadow(p, capsule);
 
-	const auto plate = st::windowBgOver->c;
+	// The iPhone's color of the pinned chats: the themes give it to the search
+	// field here, and it differs from a chat under the mouse.
+	const auto plate = st::filterInputInactiveBg->c;
 	const auto light = IsLight(plate);
 	const auto line = 1. / style::DevicePixelRatio();
 	const auto rim = QRectF(capsule).marginsRemoved(
