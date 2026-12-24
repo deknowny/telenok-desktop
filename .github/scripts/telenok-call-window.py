@@ -845,7 +845,7 @@ async def run(binary, sources, folder, out, mode="run"):
         await asyncio.sleep(1)
         await step("theme-day", "Day", close=3)
         await look("light")
-        await step("russian", "Profile", "Language", "Русский", close=3)
+        await step("russian", "Profile", "Language", "Русский, Russian", close=3)
         await step("russian-list")
         await step("russian-settings", "Профиль")
 
