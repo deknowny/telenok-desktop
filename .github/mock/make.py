@@ -42,12 +42,13 @@ CSS='''
 .m.o{align-self:flex-end;background:var(--bout);color:var(--bot)}.m.o i{color:var(--tout)}
 .m svg,.row svg.k{width:14px;height:12px;fill:none;stroke:currentColor;stroke-width:1.7;margin-top:4px}
 .row svg.k{position:absolute;right:50px;top:calc(var(--nt) + 0px);color:var(--sels)}
-.c{height:46px;background:var(--comp);display:flex;align-items:center;gap:2px;padding:0 6px;color:var(--sec);border-top:1px solid var(--line)}.c span{flex:1;padding-left:4px}
+.c{height:46px;background:var(--comp);display:flex;align-items:center;gap:2px;padding:0 6px;color:var(--sec);border-top:1px solid var(--line)}.c>span:not(.i){flex:1;padding-left:4px}
 .zone{position:absolute;left:0;right:0;bottom:0;background:var(--list)}
 .bar{position:absolute;display:flex;align-items:center;background:var(--bar);border-radius:99px;left:50%;transform:translateX(-50%);box-shadow:0 0 0 1px var(--barline)}
 .k1{display:grid;place-items:center;border-radius:99px}
 .chats{display:flex;align-items:center;border-radius:99px;background:var(--barsel);color:var(--acc);font-weight:600;white-space:nowrap}
 .chats em{font:600 12px/18px OS;border-radius:99px;text-align:center}
+.dim .av{filter:saturate(.78) brightness(.9)}
 .now .bar{height:64px;padding:4px;gap:4px;bottom:8px}.now .k1{width:56px;height:56px}.now .chats{height:56px;padding:0 18px;gap:8px;font-size:16px}
 .now .chats em{font-size:13px;line-height:22px;height:22px;padding:0 7px;background:var(--acc);color:#fff;margin-left:-2px}
 .now .bar .av{position:static;width:56px;height:56px;font-size:22px}
@@ -77,7 +78,7 @@ def window(v,th):
         bar=f'<div class="zone"><div class="bar">{inner}</div></div>' if v=='a' else f'<div class="zone">{inner}</div>'
     msgs=''.join(f'<div class="m{" o" if o else ""}"><span>{x}</span><i>{tm}{CK if o else ""}</i></div>' for o,x,tm in MS)
     b='<svg viewBox="0 0 36 24"><path d="%s"/></svg>'
-    return f'''<div class="win {v}" style="{var}"><div class="title">{b%"M13 15.5h10"}{b%"M13.5 7.5h9v9h-9z"}{b%"M13.5 7.5l9 9m0-9l-9 9"}</div>
+    return f'''<div class="win {v}{' dim' if not now and th=='dark' else ''}" style="{var}"><div class="title">{b%"M13 15.5h10"}{b%"M13.5 7.5h9v9h-9z"}{b%"M13.5 7.5l9 9m0-9l-9 9"}</div>
 <div class="left"><div class="lh">{ic("dialogs_dialogs_menu",32)}<div class="f">Поиск</div><svg viewBox="0 0 22 22"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.500v9A2.500 2.500 0 0 0 6.500 18h9a2.500 2.500 0 0 0 2.500-2.500V12M9 13l.6-2.700L16.500 3.500l2 2-6.900 6.900z"/></svg></div>{rows}{bar}</div>
 <div class="right"><div class="h"><div><b>Лена</b><span>в сети</span></div>{ic("top_bar_search",32)}{ic("top_bar_call",32)}{ic("top_bar_profile",32)}<svg width="24" height="32" fill="{t['ico']}"><circle cx="12" cy="10" r="1.700"/><circle cx="12" cy="16" r="1.700"/><circle cx="12" cy="22" r="1.700"/></svg></div>
 <div class="ms"><span class="svc">24 декабря</span>{msgs}</div><div class="c">{ic("chat_input_attach",40)}<span>Сообщение…</span>{ic("chat_input_smile_face",40)}{ic("chat_input_record",40)}</div></div></div>'''
