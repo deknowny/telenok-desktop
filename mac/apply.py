@@ -287,6 +287,7 @@ def icon():
     edit("packages/AuthUI/Sources/AuthUI/Loom/auth.phone.loom",
          ('Media("lottie:login_airplane")', 'Media("auth:telenok")', 1))
     edit("packages/AuthUI/Sources/AuthUI/AuthPhoneNumberLoomLibrary.swift",
+         ("import SwiftSignalKit\n", "import SwiftSignalKit\nimport Localization\n", 1),
          ("            \"appName\": .string(appName),\n",
           "            \"appName\": .string(appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? \"Телёнок\" : \"Telenok\"),\n", 1))
 
