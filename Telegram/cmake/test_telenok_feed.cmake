@@ -13,6 +13,8 @@ init_non_host_target(test_telenok_feed "(tests)")
 target_precompile_headers(test_telenok_feed PRIVATE ${src_loc}/tests/test_telenok_feed_pch.h)
 nice_target_sources(test_telenok_feed ${src_loc}
 PRIVATE
+    telenok/calls/telenok_call_invite_copy.cpp
+    telenok/calls/telenok_call_invite_copy.h
     telenok/calls/telenok_call_relay_rules.cpp
     telenok/calls/telenok_call_relay_rules.h
     telenok/feed/telenok_feed_api.cpp

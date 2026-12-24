@@ -4,6 +4,7 @@ This file is part of Telenok, a fork of Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
+#include "telenok/calls/telenok_call_invite_copy.h"
 #include "telenok/calls/telenok_call_relay_rules.h"
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
@@ -563,6 +564,78 @@ void CheckCallRelay() {
 	Expect(!channels.source(1) && next && next->first == 2, "a number is not used twice");
 }
 
+void CheckCallInviteCopy() {
+	using namespace Telenok::Calls;
+	const auto drawer = [](const char *title) -> QByteArray {
+		return QByteArray("{\"title\":\"") + title + "\",\"description\":\"d\","
+			"\"facts\":[\"a\",\"b\"],\"illustration\":\"telenok\","
+			"\"primary_button\":\"yes\",\"secondary_button\":\"no\"}";
+	};
+	const auto variant = [](
+			const char *id,
+			int weight,
+			QByteArray languages) -> QByteArray {
+		return QByteArray("{\"id\":\"") + id + "\",\"weight\":"
+			+ QByteArray::number(weight) + ",\"languages\":{" + languages + "}}";
+	};
+	const auto answer = [](QByteArray variants) -> QByteArray {
+		return QByteArray("{\"version\":1,\"variants\":[") + variants + "]}";
+	};
+	const QByteArray both = "\"en\":" + drawer("en") + ",\"ru\":" + drawer("ru");
+	const auto parsed = InviteCopies::Parse(answer(variant("one", 100, both)));
+	Expect(parsed.has_value(), "parsed");
+	if (parsed) {
+		const auto title = [&](const char *language) {
+			const auto copy = parsed->copy(42, QString::fromLatin1(language));
+			return copy ? copy->title : QString();
+		};
+		ExpectEq(title("ru"), u"ru"_q, "ru");
+		ExpectEq(title("ru-raw"), u"ru"_q, "ru-raw");
+		ExpectEq(title("uk"), u"ru"_q, "uk");
+		ExpectEq(title("en_GB"), u"en"_q, "en_GB");
+		ExpectEq(title("de"), u"en"_q, "de");
+		ExpectEq(parsed->copy(42, u"ru"_q)->body(), u"d\n\na\nb"_q, "body");
+	}
+
+	// The same account gets the same variant on every platform.
+	const auto split = InviteCopies::Parse(answer(
+		variant("a", 30, "\"en\":" + drawer("first"))
+			+ ","
+			+ variant("b", 70, "\"en\":" + drawer("second"))));
+	Expect(split.has_value(), "two variants");
+	if (split) {
+		ExpectEq(split->copy(2, u"en"_q)->title, u"first"_q, "low bucket");
+		ExpectEq(split->copy(1, u"en"_q)->title, u"second"_q, "high bucket");
+	}
+	const auto none = InviteCopies::Parse(answer(QByteArray()));
+	Expect(none && !none->copy(42, u"en"_q), "no variants: the bundled texts");
+
+	const QByteArray one = "\"en\":" + drawer("en");
+	for (const auto &bad : {
+		QByteArray(),
+		QByteArray("[]"),
+		answer(variant("a", 99, one)),
+		answer(variant("a", 50, one) + "," + variant("a", 50, one)),
+		answer(variant("a", 100, "\"en\":" + drawer(" "))),
+		answer(variant("a", 100, "\"en\":" + drawer("a\\u202eb"))),
+		answer(variant("a", 100, "\"en\":{}")),
+		answer(variant("a", 100, one).replace("telenok", "unknown")),
+		answer(variant("a", 100, one)).replace("\"b\"", "1"),
+	}) {
+		Expect(!InviteCopies::Parse(bad), QString::fromUtf8(bad));
+	}
+
+	for (const auto russian : { true, false }) {
+		Expect(InviteCopy::Bundled(russian).valid(), "bundled");
+	}
+	ExpectEq(InviteQuery(InviteInRussian(u"ru-raw"_q)), u"invite-app ru"_q, "ru query");
+	ExpectEq(InviteQuery(InviteInRussian(u"uk"_q)), u"invite-app en"_q, "uk query");
+	Expect(InviteFitsError(u"PARTICIPANT_VERSION_OUTDATED"_q), "outdated");
+	Expect(InviteFitsError(u"ERROR_INCOMPATIBLE"_q), "incompatible");
+	Expect(!InviteFitsError(u"USER_PRIVACY_RESTRICTED"_q), "privacy");
+	Expect(!InviteFitsError(u"ERROR_AUDIO_IO"_q), "audio");
+}
+
 // Types digit by digit into a field with `code`, as the screen does.
 [[nodiscard]] QString TypePhone(const QString &digits, QString code) {
 	auto number = QString();
@@ -706,6 +779,7 @@ void CheckPhonePastingInField() {
 		{ "api.comments", CheckComments },
 		{ "api.reports", CheckReports },
 		{ "calls.relay", CheckCallRelay },
+		{ "calls.invite", CheckCallInviteCopy },
 		{ "phone.typing", CheckPhoneTyping },
 		{ "phone.pasting", CheckPhonePasting },
 		{ "phone.field", CheckPhonePastingInField },
