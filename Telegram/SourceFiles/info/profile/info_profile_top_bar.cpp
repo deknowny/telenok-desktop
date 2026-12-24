@@ -421,9 +421,9 @@ TopBar::TopBar(
 	&& descriptor.source != Source::Preview
 	&& (_wrap.current() != Wrap::Side || !_peer->isNotificationsUser()))
 , _minForProgress([&] {
-	QWidget::setMinimumHeight(st::infoLayerTopBarHeight);
+	QWidget::setMinimumHeight(st::infoTopBarHeight);
 	QWidget::setMaximumHeight(_savedMessages
-		? st::infoLayerTopBarHeight
+		? st::infoTopBarHeight
 		: _hasActions
 		? st::infoProfileTopBarHeightMax
 		: st::infoProfileTopBarNoActionsHeightMax);
@@ -937,7 +937,7 @@ void TopBar::finalizeActions(
 	) | rpl::on_next([=](const QSize &size, int reserve) {
 		const auto ratio = float64(size.height())
 			/ (st::infoProfileTopBarActionButtonsHeight
-				+ st::infoLayerTopBarHeight);
+				+ st::infoTopBarHeight);
 		const auto h = st::infoProfileTopBarActionButtonSize;
 		const auto resultHeight = (ratio >= 1.)
 			? h
@@ -3160,9 +3160,7 @@ void TopBar::setupButtons(
 			this,
 			object_ptr<BackdropIconButton>(
 				this,
-				(isLayer
-					? st::infoLayerTopBarBlackBack
-					: st::infoTopBarBlackBack)),
+				st::infoTopBarBlackBack),
 			st::infoTopBarScale);
 		_back->QWidget::show();
 		_back->setDuration(0);
@@ -3179,9 +3177,7 @@ void TopBar::setupButtons(
 		} else {
 			_close = base::make_unique_q<BackdropIconButton>(
 				this,
-				(isLayer
-					? st::infoLayerTopBarBlackClose
-					: st::infoTopBarBlackClose));
+				st::infoTopBarBlackClose);
 			_close->setAccessibleName(tr::lng_sr_close_panel(tr::now));
 			_close->show();
 			_close->addClickHandler(isSide

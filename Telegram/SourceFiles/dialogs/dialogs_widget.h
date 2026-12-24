@@ -404,9 +404,7 @@ private:
 
 	// Telenok: calls, chats and the account over the bottom of the list.
 	std::unique_ptr<Telenok::TabBar> _tabBar;
-	Ui::RpWidget *_tabBarPlaceholder = nullptr;
-	rpl::variable<int> _tabBarHeight = 0;
-	int _tabBarHiddenAt = 0;
+	int _tabBarHeight = 0;
 	int _bottomSkip = 0;
 
 	Ui::Animations::Simple _scrollToAnimation;

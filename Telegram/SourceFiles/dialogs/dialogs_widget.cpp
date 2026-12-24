@@ -291,12 +291,10 @@ Widget::Widget(
 	}, lifetime());
 	rpl::combine(
 		_scroll->heightValue(),
-		_topBarSuggestionHeightChanged.events_starting_with(0),
-		_tabBarHeight.value()
-	) | rpl::on_next([=](int height, int topBarHeight, int tabBarHeight) {
+		_topBarSuggestionHeightChanged.events_starting_with(0)
+	) | rpl::on_next([=](int height, int topBarHeight) {
 		_innerList->setMinimumHeight(height);
-		_inner->setMinimumHeight(
-			std::max(height - topBarHeight - tabBarHeight, 0));
+		_inner->setMinimumHeight(std::max(height - topBarHeight, 0));
 		_inner->refresh();
 	}, _innerList->lifetime());
 	_scroll->widthValue() | rpl::on_next([=](int width) {
@@ -345,11 +343,7 @@ Widget::Widget(
 	_inner->mustScrollTo(
 	) | rpl::on_next([=](const Ui::ScrollToRequest &data) {
 		if (_scroll) {
-			// The row should not stay under the tab bar.
-			const auto till = (data.ymax > data.ymin)
-				? (data.ymax + _tabBarHeight.current())
-				: data.ymax;
-			_scroll->scrollToY(data.ymin, till);
+			_scroll->scrollToY(data.ymin, data.ymax);
 		}
 	}, lifetime());
 	_inner->dialogMoved(
@@ -1382,13 +1376,6 @@ void Widget::setupTabBar() {
 	if (!controller()->windowId().primary()) {
 		return;
 	}
-	_tabBarPlaceholder = _innerList->add(
-		object_ptr<Ui::RpWidget>(_innerList));
-	const auto placeholder = _tabBarPlaceholder;
-	placeholder->resize(placeholder->width(), 0);
-	placeholder->paintOn([=](QPainter &p) {
-		p.fillRect(placeholder->rect(), st::dialogsBg);
-	});
 	_tabBar = std::make_unique<Telenok::TabBar>(this, controller(), [=] {
 		scrollToDefaultChecked();
 	});
@@ -1419,27 +1406,21 @@ void Widget::updateTabBar() {
 	if (_connecting) {
 		_connecting->setBottomSkip(_bottomSkip + taken);
 	}
-	if (_showAnimation || _tabBarHeight.current() == taken) {
+	if (_showAnimation || _tabBarHeight == taken) {
 		return;
 	}
-	if (taken < _tabBarHeight.current()) {
-		_tabBarHiddenAt = _scroll->scrollTop();
-		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
-		_tabBarHeight = taken;
-	} else {
-		// Without the bar the list is shorter, so its end was moved down.
-		// With the bar back the last chat must not stay under it.
-		const auto was = base::take(_tabBarHiddenAt);
-		const auto now = _scroll->scrollTop();
-		const auto moved = (now < was) && (now >= _scroll->scrollTopMax());
-		_tabBarHeight = taken;
-		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
-		if (moved) {
-			_scroll->scrollToY(was);
-		}
+	// The end of the list stays in sight when the bar takes its place.
+	const auto top = _scroll->scrollTop();
+	const auto atEnd = (top > 0) && (top >= _scroll->scrollTopMax());
+	_tabBarHeight = taken;
+	if (_updateScrollGeometryCached) {
+		_updateScrollGeometryCached();
 	}
+	if (taken && atEnd) {
+		_scroll->scrollToY(_scroll->scrollTopMax());
+	}
+	listScrollUpdated();
 	updateScrollUpPosition();
-	controller()->floatPlayerAreaUpdated();
 }
 
 void Widget::setupMoreChatsBar() {
@@ -1587,9 +1568,7 @@ void Widget::updateScrollUpPosition() {
 	// _scrollToTop is a child widget of _scroll, not me.
 	auto top = anim::interpolate(
 		0,
-		(_scrollToTop->height()
-			+ st::connectingMargin.top()
-			+ _tabBarHeight.current()),
+		_scrollToTop->height() + st::connectingMargin.top(),
 		_scrollToTopShown.value(_scrollToTopIsShown ? 1. : 0.));
 	_scrollToTop->moveToRight(
 		st::historyToDownPosition.x(),
@@ -3072,8 +3051,7 @@ bool Widget::floatPlayerHandleWheelEvent(QEvent *e) {
 }
 
 QRect Widget::floatPlayerAvailableRect() {
-	return mapToGlobal(_scroll->geometry().marginsRemoved(
-		{ 0, 0, 0, _tabBarHeight.current() }));
+	return mapToGlobal(_scroll->geometry());
 }
 
 void Widget::slideFinished() {
@@ -4872,7 +4850,7 @@ void Widget::updateControlsGeometry() {
 	putBottomButton(_loadMoreChats);
 	_bottomSkip = bottomSkip;
 	if (_connecting) {
-		_connecting->setBottomSkip(bottomSkip + _tabBarHeight.current());
+		_connecting->setBottomSkip(bottomSkip + _tabBarHeight);
 	}
 	if (_layout != Layout::Child) {
 		controller()->setConnectingBottomSkip(bottomSkip);
@@ -4946,7 +4924,11 @@ void Widget::updateControlsGeometry() {
 		if (tabsSkip) {
 			_suggestions->setGeometry(0, scrollTop, scrollWidth, tabsSkip);
 		}
-		const auto scrollHeight = height() - scrollTop - tabsSkip - bottomSkip;
+		const auto scrollHeight = height()
+			- scrollTop
+			- tabsSkip
+			- bottomSkip
+			- _tabBarHeight;
 		const auto wasScrollHeight = _scroll->height();
 		_scroll->setGeometry(
 			0,

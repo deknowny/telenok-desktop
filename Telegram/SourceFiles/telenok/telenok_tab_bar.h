@@ -30,7 +30,7 @@ void SetTelegramTabBar(bool value);
 void SetTabBarCalls(bool shown);
 [[nodiscard]] rpl::producer<bool> TabBarCallsValue();
 
-// The capsule over the bottom of the chats list: calls, chats, the account.
+// The line under the chats list: calls, chats, the account.
 class TabBar final {
 public:
 	TabBar(
@@ -39,8 +39,8 @@ public:
 		Fn<void()> showChats);
 	~TabBar();
 
-	// Returns the height the list should leave free under its last chat,
-	// zero if the bar is hidden or the area is too narrow for it.
+	// Takes the bottom of the area and returns the height taken, zero if the
+	// bar is hidden or the area is too narrow for it.
 	int place(QRect area, bool shown);
 	void raise();
 
@@ -56,26 +56,21 @@ private:
 	};
 	struct Layout {
 		std::vector<Key> keys;
-		style::font font;
-		int width = 0;
-		bool expanded = false;
+		QRect pill;
+		bool title = false;
+		bool badge = false;
 	};
 
-	[[nodiscard]] Layout computeLayout(int available) const;
+	[[nodiscard]] Layout computeLayout(int width) const;
 	[[nodiscard]] QString chatsTitle() const;
-	[[nodiscard]] int badgeWidth() const;
 	void refreshBadge();
 	void relayout();
 	void paint(QPainter &p);
-	void paintChats(QPainter &p, QRect rect, QColor accent);
-	void paintBadge(QPainter &p, QRect rect);
+	void paintChats(QPainter &p);
 
 	const not_null<Window::SessionController*> _controller;
 
-	// Paints the capsule with its shadow and is transparent for the mouse.
-	const std::unique_ptr<Ui::RpWidget> _plate;
-	// Takes the mouse exactly over the capsule, passes the wheel to the list.
-	const std::unique_ptr<Ui::RpWidget> _mouse;
+	const std::unique_ptr<Ui::RpWidget> _bar;
 	Ui::AbstractButton *_calls = nullptr;
 	Ui::AbstractButton *_chats = nullptr;
 	Ui::AbstractButton *_profile = nullptr;
