@@ -85,6 +85,20 @@ PhoneWidget::PhoneWidget(
 	) | rpl::on_next([=](const QString &added) {
 		_phone->addedToNumber(added);
 	}, _phone->lifetime());
+	_code->numberPasted(
+	) | rpl::on_next([=](const QString &number) { // Telenok.
+		if (_correctingNumber) {
+			return;
+		}
+		_correctingNumber = true;
+		const auto guard = gsl::finally([&] {
+			_correctingNumber = false;
+		});
+		_phone->setFocus();
+		_phone->replaceNumber(number);
+		_changed = true;
+		hidePhoneError();
+	}, _phone->lifetime());
 	_code->spacePressed() | rpl::on_next([=] {
 		submit();
 	}, _code->lifetime());
@@ -167,28 +181,21 @@ void PhoneWidget::correctNumber() { // Telenok.
 	namespace Entry = Telenok::PhoneEntry;
 	const auto code = Entry::Digits(_code->getLastText());
 	const auto number = Entry::Digits(_phone->getLastText());
-	const auto pasted = _phone->takePasted();
-	const auto full = pasted
-		? Entry::AfterPasting(
-			pasted->text,
-			code,
-			pasted->number,
-			pasted->start,
-			pasted->end)
-		: Entry::AfterTyping(code, number);
-	if (!full || *full == code + number) {
+	const auto fields = Entry::AfterNumberEdit(
+		code,
+		number,
+		_phone->takePasted(),
+		[](const QString &full) {
+			return Countries::Instance().validPhoneCode(full);
+		});
+	if (!fields) {
 		return;
+	} else if (fields->code != code) {
+		_code->codeSelected(fields->code);
+		_country->onChooseCode(fields->code);
+		_phone->chooseCode(fields->code);
 	}
-	const auto same = !code.isEmpty() && full->startsWith(code);
-	const auto now = same
-		? code
-		: Countries::Instance().validPhoneCode(*full);
-	if (!same) {
-		_code->codeSelected(now);
-		_country->onChooseCode(now);
-		_phone->chooseCode(now);
-	}
-	_phone->replaceNumber(full->mid(now.size()));
+	_phone->replaceNumber(fields->number);
 }
 
 void PhoneWidget::phoneChanged() {
