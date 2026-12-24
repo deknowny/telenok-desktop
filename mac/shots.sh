@@ -41,6 +41,7 @@ defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool fa
 defaults write com.apple.systempreferences AttentionPrefBundleIDs 0
 killall WindowManager Dock Finder SystemUIServer ControlCenter 2>/dev/null; sleep 8
 
+swiftc -O -o "$RUNNER_TEMP/find-text" "$(dirname "$0")/stand/find-text.swift"
 # One app's screens: the first one, the QR code and the number, each in a light and in a dark system.
 screens() {
   local name="$1" bin="$2"
@@ -50,8 +51,8 @@ screens() {
   # «Продолжить на русском» at the window's bottom, where the app offers it.
   click bottom 23 10; shot "$name-2-qr-light"
   dark true; shot "$name-3-qr-dark"; dark false
-  # In Russian the link to the phone number stands lower than in English.
-  click middle 204 6; shot "$name-4-phone-light"
+  read -r x y <<< "$("$RUNNER_TEMP/find-text" "Вход по номеру телефона")"
+  echo "phone link ${x:-not found} ${y:-}"; [ -n "${x:-}" ] && cliclick "c:$x,$y"; sleep 6; shot "$name-4-phone-light"
   dark true; shot "$name-5-phone-dark"; dark false
   if kill -0 $pid 2>/dev/null; then echo "$name alive at the end"; else echo "$name exited"; tail -40 "$out/$name.log"; fi
   kill $pid 2>/dev/null; sleep 3
