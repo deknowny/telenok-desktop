@@ -9,10 +9,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QUrl>
 
 #include <algorithm>
+#include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
 #include <variant>
 #include <vector>
 
+#include <range/v3/all.hpp>
+
+#include "base/assertion.h"
 #include "base/basic_types.h"

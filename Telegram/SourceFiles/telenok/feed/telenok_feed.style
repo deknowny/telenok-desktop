@@ -28,6 +28,10 @@ telenokFeedWeek: FlatLabel(defaultFlatLabel) {
 	minWidth: 120px;
 }
 telenokFeedWeekPadding: margins(18px, 8px, 18px, 8px);
+telenokFeedMoreHeight: 48px;
+telenokFeedMorePill: 24px;
+telenokFeedMorePadding: 10px;
+telenokFeedMoreFont: font(13px semibold);
 telenokFeedEmptyWidth: 320px;
 telenokFeedEmptyPadding: margins(16px, 12px, 16px, 12px);
 telenokFeedServerAbout: FlatLabel(defaultFlatLabel) {

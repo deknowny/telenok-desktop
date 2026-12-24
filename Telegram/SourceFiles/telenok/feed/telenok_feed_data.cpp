@@ -6,7 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/feed/telenok_feed_data.h"
 
+#include "base/unixtime.h"
 #include "data/data_channel.h"
+#include "data/data_document.h"
+#include "data/data_media_types.h"
 #include "data/data_session.h"
 #include "data/data_types.h"
 #include "history/history.h"
@@ -18,15 +21,21 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 
 namespace Telenok::Feed {
 namespace {
 
-constexpr auto kChannelsPerPage = 10;
-constexpr auto kPostsPerChannel = 10;
+constexpr auto kDay = TimeId(86400);
+constexpr auto kRequestsAtOnce = 10;
+// The first request brings what a channel is judged by.
+constexpr auto kPostsPerRequest = kProfileMessages;
+constexpr auto kMaxPostsPerRequest = 100;
+constexpr auto kMaxPostsPerChannel = 1400;
 constexpr auto kMaxChannels = 200;
 constexpr auto kHiddenLimit = 1000;
 constexpr auto kHiddenPref = "telenok_feed_hidden";
+constexpr auto kModesPref = "telenok_feed_channels";
 
 [[nodiscard]] std::map<not_null<Main::Session*>, std::weak_ptr<Subscriptions>> &All() {
 	static auto result = std::map<
@@ -35,31 +44,69 @@ constexpr auto kHiddenPref = "telenok_feed_hidden";
 	return result;
 }
 
-// The channel's loaded posts as cards, an album one card.
-[[nodiscard]] std::vector<std::pair<TimeId, Post>> PostsOf(
+[[nodiscard]] StandaloneMedia MediaOf(not_null<HistoryItem*> item) {
+	using Media = StandaloneMedia;
+	const auto media = item->media();
+	if (!media) {
+		return Media::None;
+	} else if (media->webpage()) {
+		return Media::WebPage;
+	} else if (media->poll()) {
+		return Media::Poll;
+	} else if (media->photo()) {
+		return Media::Photo;
+	}
+	const auto document = media->document();
+	if (!document) {
+		return Media::Other;
+	} else if (document->sticker()) {
+		return Media::Sticker;
+	} else if (document->isVideoMessage()) {
+		return Media::Round;
+	} else if (document->isVoiceMessage()) {
+		return Media::Voice;
+	} else if (document->isAnimation()) {
+		return Media::Gif;
+	} else if (document->isVideoFile()) {
+		return Media::Video;
+	} else if (document->isSong()) {
+		return Media::Audio;
+	}
+	return Media::File;
+}
+
+[[nodiscard]] StandalonePost StandaloneFromItem(not_null<HistoryItem*> item) {
+	const auto &text = item->originalText();
+	const auto reply = item->replyTo().messageId;
+	return {
+		.id = item->id.bare,
+		.date = item->date(),
+		.groupedId = item->groupId().value,
+		.text = text.text,
+		.media = MediaOf(item),
+		.replyInChannel = reply.msg && (reply.peer == item->history()->peer->id),
+		.linkEntity = ranges::any_of(text.entities, [](const auto &entity) {
+			return (entity.type() == EntityType::Url)
+				|| (entity.type() == EntityType::CustomUrl);
+		}),
+		.buttons = (item->inlineReplyMarkup() != nullptr),
+		.viaBot = (item->viaBot() != nullptr),
+	};
+}
+
+// The channel's messages loaded by its chat, newest first.
+[[nodiscard]] std::vector<MsgId> LoadedPosts(
 		not_null<ChannelData*> channel,
 		int limit) {
-	auto result = std::vector<std::pair<TimeId, Post>>();
+	auto result = std::vector<MsgId>();
 	const auto history = channel->owner().history(channel);
-	auto group = MessageGroupId();
 	for (auto i = history->blocks.rbegin(); i != history->blocks.rend(); ++i) {
 		const auto &messages = (*i)->messages;
 		for (auto j = messages.rbegin(); j != messages.rend(); ++j) {
-			const auto item = (*j)->data();
-			if (!item->isRegular() || item->isService()) {
-				continue;
-			}
-			const auto groupId = item->groupId();
-			if (groupId && groupId == group && !result.empty()) {
-				auto &ids = result.back().second;
-				ids.insert(ids.begin(), item->fullId());
-				continue;
-			}
 			if (int(result.size()) >= limit) {
 				return result;
 			}
-			group = groupId;
-			result.emplace_back(item->date(), Post{ item->fullId() });
+			result.push_back((*j)->data()->id);
 		}
 	}
 	return result;
@@ -70,6 +117,7 @@ constexpr auto kHiddenPref = "telenok_feed_hidden";
 Subscriptions::Subscriptions(not_null<Main::Session*> session)
 : _session(session)
 , _api(&session->mtp()) {
+	loadModes();
 }
 
 std::shared_ptr<Subscriptions> Subscriptions::For(
@@ -104,80 +152,139 @@ void Subscriptions::refresh() {
 	_started = true;
 	_refreshing = true;
 	_api.requestCancellingDiscard();
-	_channels.clear();
-	_next = 0;
+	_sources.clear();
+	_queue.clear();
 	_pending = 0;
-	_posts.clear();
+	_depth = 0;
 	loadMore();
 }
 
 void Subscriptions::loadMore() {
-	if (_pending) {
+	if (_pending || !_queue.empty()) {
 		return;
 	}
-	if (_channels.empty() && !_next) {
-		_channels = FollowedChannels(_session, kMaxChannels);
+	if (!_depth) {
+		for (const auto channel : FollowedChannels(_session, kMaxChannels)) {
+			_sources.push_back({ .channel = channel });
+		}
+		_depth = base::unixtime::now() - kDay;
+	} else if (const auto from = frontier()) {
+		_depth = std::min(_depth, from) - kDay;
 	}
-	const auto till = std::min(
-		_next + kChannelsPerPage,
-		int(_channels.size()));
-	if (_next >= till) {
-		push();
-		return;
+	for (auto i = 0; i != int(_sources.size()); ++i) {
+		if (needsMore(_sources[i])) {
+			_queue.push_back(i);
+		}
 	}
-	const auto from = _next;
-	_next = till;
-	_pending = till - from;
+	sendRequests();
 	push();
-	for (auto i = from; i != till; ++i) {
-		const auto channel = _channels[i];
-		_api.request(MTPmessages_GetHistory(
-			channel->input(),
-			MTP_int(0), // offset_id
-			MTP_int(0), // offset_date
-			MTP_int(0), // add_offset
-			MTP_int(kPostsPerChannel),
-			MTP_int(0), // max_id
-			MTP_int(0), // min_id
-			MTP_long(0) // hash
-		)).done([=](const MTPmessages_Messages &result) {
-			_session->data().processExistingMessages(channel, result);
-			auto ids = std::vector<MsgId>();
-			result.match([&](const MTPDmessages_messagesNotModified &) {
-			}, [&](const auto &data) {
-				for (const auto &message : data.vmessages().v) {
-					ids.push_back(IdFromMessage(message));
-				}
-			});
-			auto group = MessageGroupId();
-			for (const auto id : ranges::views::reverse(ids)) {
-				const auto item = _session->data().message(channel->id, id);
-				if (!item || !item->isRegular() || item->isService()) {
-					continue;
-				}
-				const auto groupId = item->groupId();
-				if (groupId && groupId == group && !_posts.empty()) {
-					_posts.back().push_back(item->fullId());
-				} else {
-					group = groupId;
-					_posts.push_back({ item->fullId() });
-				}
-			}
-			--_pending;
-			push();
-		}).fail([=] {
-			for (const auto &[date, post] : PostsOf(channel, kPostsPerChannel)) {
-				_posts.push_back(post);
-			}
-			--_pending;
-			push();
-		}).send();
+}
+
+bool Subscriptions::needsMore(const Source &source) const {
+	return !source.exhausted && (!source.oldest || source.oldest > _depth);
+}
+
+// Posts older than this wait: a channel that holds some may have newer ones
+// it has not read. Zero when every channel is read to its end.
+TimeId Subscriptions::frontier() const {
+	auto result = TimeId();
+	for (const auto &source : _sources) {
+		if (!source.exhausted) {
+			result = std::max(result, source.oldest
+				? source.oldest
+				: source.channel->owner().history(
+					source.channel)->chatListTimeId());
+		}
+	}
+	return result;
+}
+
+void Subscriptions::sendRequests() {
+	while (_pending < kRequestsAtOnce && !_queue.empty()) {
+		const auto index = _queue.front();
+		_queue.pop_front();
+		++_pending;
+		request(index);
 	}
 }
 
+void Subscriptions::request(int index) {
+	const auto &source = _sources[index];
+	const auto channel = source.channel;
+	// A frequent channel is read in growing pages, so a day of a news agency
+	// takes a few requests.
+	const auto limit = std::clamp(
+		int(source.posts.size()),
+		kPostsPerRequest,
+		kMaxPostsPerRequest);
+	_api.request(MTPmessages_GetHistory(
+		channel->input(),
+		MTP_int(source.posts.empty()
+			? 0
+			: int(source.posts.back().id)), // offset_id
+		MTP_int(0), // offset_date
+		MTP_int(0), // add_offset
+		MTP_int(limit),
+		MTP_int(0), // max_id
+		MTP_int(0), // min_id
+		MTP_long(0) // hash
+	)).done([=](const MTPmessages_Messages &result) {
+		_session->data().processExistingMessages(channel, result);
+		auto ids = std::vector<MsgId>();
+		result.match([&](const MTPDmessages_messagesNotModified &) {
+		}, [&](const auto &data) {
+			for (const auto &message : data.vmessages().v) {
+				ids.push_back(IdFromMessage(message));
+			}
+		});
+		received(index, ids, int(ids.size()) < limit);
+	}).fail([=] {
+		// What is loaded already, when nothing was read before.
+		received(
+			index,
+			(_sources[index].posts.empty()
+				? LoadedPosts(channel, kPostsPerRequest)
+				: std::vector<MsgId>()),
+			true);
+	}).send();
+}
+
+void Subscriptions::received(
+		int index,
+		const std::vector<MsgId> &ids,
+		bool last) {
+	auto &source = _sources[index];
+	const auto was = source.posts.size();
+	for (const auto id : ids) {
+		const auto item = _session->data().message(source.channel->id, id);
+		if (!item
+			|| !item->isRegular()
+			|| (!source.posts.empty() && id.bare >= source.posts.back().id)) {
+			continue;
+		}
+		source.oldest = item->date();
+		const auto judged = (source.read++ < kProfileMessages);
+		if (!item->isService()) {
+			source.judged += judged ? 1 : 0;
+			source.posts.push_back(StandaloneFromItem(item));
+		}
+	}
+	source.exhausted = last
+		|| (source.posts.size() == was)
+		|| (int(source.posts.size()) >= kMaxPostsPerChannel);
+	source.hidden = StandaloneHidden(source.posts, source.judged);
+	--_pending;
+	if (needsMore(source)) {
+		_queue.push_front(index);
+	}
+	sendRequests();
+	push();
+}
+
 void Subscriptions::push() {
+	const auto loading = (_pending > 0) || !_queue.empty();
 	if (_refreshing) {
-		if (_pending > 0) {
+		if (loading) {
 			auto state = _state.current();
 			state.loading = true;
 			_state = std::move(state);
@@ -185,19 +292,87 @@ void Subscriptions::push() {
 		}
 		_refreshing = false;
 	}
-	const auto dateOf = [&](const Post &post) {
-		const auto item = _session->data().message(post.front());
-		return item ? item->date() : TimeId();
-	};
-	auto posts = _posts;
-	ranges::stable_sort(posts, [&](const Post &a, const Post &b) {
-		return dateOf(a) > dateOf(b);
-	});
+	const auto from = frontier();
+	auto dated = std::vector<std::pair<int64, Post>>();
+	for (const auto &source : _sources) {
+		const auto mode = this->mode(source.channel);
+		if (mode == ChannelMode::Hidden) {
+			continue;
+		}
+		auto group = uint64();
+		for (const auto &post : source.posts) {
+			if (post.date < from) {
+				break;
+			} else if (mode == ChannelMode::Auto
+				&& source.hidden.contains(post.id)) {
+				group = 0;
+				continue;
+			}
+			const auto id = FullMsgId(source.channel->id, MsgId(post.id));
+			if (post.groupedId && post.groupedId == group) {
+				auto &ids = dated.back().second;
+				ids.insert(begin(ids), id);
+				continue;
+			}
+			group = post.groupedId;
+			dated.emplace_back(post.date, Post{ id });
+		}
+	}
+	ranges::stable_sort(
+		dated,
+		ranges::greater(),
+		&std::pair<int64, Post>::first);
+	auto posts = std::vector<Post>();
+	posts.reserve(dated.size());
+	for (auto &[date, post] : dated) {
+		posts.push_back(std::move(post));
+	}
 	_state = FeedState{
 		.posts = std::move(posts),
-		.loading = (_pending > 0),
-		.exhausted = (_next >= int(_channels.size())) && !_pending,
+		.loading = loading,
+		.exhausted = !loading && !from,
 	};
+}
+
+ChannelMode Subscriptions::mode(not_null<ChannelData*> channel) const {
+	const auto i = _modes.find(channel->id);
+	return (i != end(_modes)) ? i->second : ChannelMode::Auto;
+}
+
+void Subscriptions::setMode(
+		not_null<ChannelData*> channel,
+		ChannelMode mode) {
+	if (mode == ChannelMode::Auto) {
+		_modes.remove(channel->id);
+	} else {
+		_modes[channel->id] = mode;
+	}
+	saveModes();
+	if (_started) {
+		push();
+	}
+}
+
+void Subscriptions::loadModes() {
+	const auto stored = _session->local().readPref<QByteArray>(kModesPref);
+	const auto object = QJsonDocument::fromJson(stored).object();
+	for (auto i = object.begin(); i != object.end(); ++i) {
+		if (const auto id = i.key().toULongLong(); id && i.value().isBool()) {
+			_modes.emplace(
+				PeerId(PeerIdHelper(id)),
+				i.value().toBool() ? ChannelMode::All : ChannelMode::Hidden);
+		}
+	}
+}
+
+void Subscriptions::saveModes() {
+	auto object = QJsonObject();
+	for (const auto &[id, mode] : _modes) {
+		object.insert(QString::number(id.value), (mode == ChannelMode::All));
+	}
+	_session->local().writePref<QByteArray>(
+		kModesPref,
+		QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
 FeedData::FeedData(not_null<Main::Session*> session)

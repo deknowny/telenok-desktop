@@ -106,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_premium.h"
 #include "settings/settings_common.h"
 #include "support/support_helper.h"
+#include "telenok/feed/telenok_feed_channel_mode.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/feature_list.h"
 #include "ui/controls/userpic_button.h"
@@ -136,6 +137,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 #include "styles/style_credits.h"
 #include "styles/style_layers.h"
+#include "styles/style_media_player.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_premium.h"
 #include "styles/style_share_box.h"
@@ -317,6 +319,7 @@ private:
 	void addNewWindow(bool addSeparator = true);
 	void addUngroup();
 	void addToggleFolder();
+	void addTelenokFeed();
 	void addToggleUnreadMark();
 	void addToggleArchive();
 	void addClearHistory();
@@ -923,6 +926,25 @@ void Filler::addDeleteChat() {
 		.icon = &st::menuIconDeleteAttention,
 		.isAttention = true,
 	});
+}
+
+// Telenok (OD-409): the channel in the feed, and the way back for a hidden one.
+void Filler::addTelenokFeed() {
+	const auto channel = _peer->asBroadcast();
+	if (_topic || _sublist || !channel || !channel->amIn()) {
+		return;
+	}
+	for (const auto &action : Telenok::Feed::ChannelModeActions(channel)) {
+		_addAction({
+			.text = action.text,
+			.handler = action.handler,
+			.icon = (action.chosen
+				? &st::mediaPlayerMenuCheck
+				: action.show
+				? &st::menuIconUnarchive
+				: &st::menuIconArchive),
+		});
+	}
 }
 
 void Filler::addLeaveChat() {
@@ -2015,6 +2037,7 @@ void Filler::fillProfileActions() {
 	addExportChat();
 	addToggleNoForwards();
 	addToggleFolder();
+	addTelenokFeed();
 	addBlockUser();
 	addBanFromChannel();
 	addReport();

@@ -22,6 +22,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "telenok/feed/telenok_feed_card.h"
+#include "telenok/feed/telenok_feed_channel_mode.h"
+#include "telenok/feed/telenok_feed_standalone.h"
+#include "ui/abstract_button.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/layers/show.h"
 #include "ui/painter.h"
@@ -33,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 #include "styles/style_chat.h"
+#include "styles/style_media_player.h"
 #include "styles/style_telenok_feed.h"
 #include "styles/style_widgets.h"
 
@@ -46,6 +50,44 @@ constexpr auto kPreloadScreens = 2;
 [[nodiscard]] FullMsgId EntryKey(const Post &post) {
 	return post.empty() ? FullMsgId() : post.front();
 }
+
+// Past three posts in a row of one channel the rest is behind this: a service
+// pill over the wallpaper, the whole row takes the click.
+class MoreRow final : public Ui::AbstractButton {
+public:
+	MoreRow(QWidget *parent, int count)
+	: AbstractButton(parent)
+	, _text(tr::lng_telenok_feed_more_from_channel(
+		tr::now,
+		lt_amount,
+		QString::number(count))) {
+		setAccessibleName(_text);
+		resize(width(), st::telenokFeedMoreHeight);
+	}
+
+private:
+	void paintEvent(QPaintEvent *e) override {
+		auto p = QPainter(this);
+		PainterHighQualityEnabler hq(p);
+		const auto &font = st::telenokFeedMoreFont;
+		const auto w = font->width(_text) + 2 * st::telenokFeedMorePadding;
+		const auto h = st::telenokFeedMorePill;
+		const auto pill = QRect((width() - w) / 2, (height() - h) / 2, w, h);
+		p.setPen(Qt::NoPen);
+		p.setBrush(isOver() ? st::msgServiceBgSelected : st::msgServiceBg);
+		p.drawRoundedRect(pill, h / 2., h / 2.);
+		p.setFont(font);
+		p.setPen(st::msgServiceFg);
+		p.drawText(pill, _text, style::al_center);
+	}
+
+	void onStateChanged(State was, StateChangeSource source) override {
+		update();
+	}
+
+	const QString _text;
+
+};
 
 } // namespace
 
@@ -123,11 +165,26 @@ void FeedList::refreshEntries() {
 		if (entry.card) {
 			old.emplace(key, entry.card);
 		}
+		delete entry.more.data();
 	}
-	auto entries = std::vector<Entry>();
+	auto posts = std::vector<Post>();
+	auto channels = std::vector<uint64>();
 	for (const auto &post : state.posts) {
 		if (!itemsOf(post).empty()) {
-			entries.push_back({ .post = post });
+			posts.push_back(post);
+			channels.push_back(EntryKey(post).peer.value);
+		}
+	}
+	auto entries = std::vector<Entry>();
+	const auto runs = FeedRuns(channels, [&](int index) {
+		return _openedRuns.contains(EntryKey(posts[index]));
+	});
+	for (const auto &run : runs) {
+		for (auto i = run.from; i != run.till; ++i) {
+			entries.push_back({ .post = posts[i] });
+		}
+		if (run.folded > 0) {
+			addMore(entries.back(), EntryKey(posts[run.till]), run.folded);
 		}
 	}
 	for (auto i = 0; i != int(entries.size()); ++i) {
@@ -157,6 +214,19 @@ void FeedList::refreshEntries() {
 	}
 	layoutContent();
 	update();
+}
+
+void FeedList::addMore(Entry &entry, FullMsgId first, int count) {
+	const auto row = Ui::CreateChild<MoreRow>(_content.data(), count);
+	row->setClickedCallback([=] {
+		_openedRuns.emplace(first);
+		// The row is deleted with the entries, not inside its own click.
+		crl::on_main(this, [=] {
+			refreshEntries();
+		});
+	});
+	row->show();
+	entry.more = row;
 }
 
 void FeedList::addCallbacks(not_null<PostCard*> card, int index) {
@@ -270,6 +340,15 @@ void FeedList::showMenu(int index, QPoint global) {
 			leaveChannel(channel, ids);
 		});
 	}
+	if (channel && channel->amIn()) {
+		// The reader over the feed's own choice, as in the channel's profile.
+		for (const auto &action : ChannelModeActions(channel)) {
+			_menu->addAction(
+				action.text,
+				action.handler,
+				action.chosen ? &st::mediaPlayerMenuCheck : nullptr);
+		}
+	}
 	_menu->addAction(tr::lng_telenok_feed_not_interested(tr::now), [=] {
 		data->hide(ids);
 		show->showToast(tr::lng_telenok_feed_hidden(tr::now));
@@ -305,6 +384,10 @@ void FeedList::layoutContent() {
 			}
 			card->moveToLeft(0, top);
 			top += card->height();
+		}
+		if (const auto more = entry.more.data()) {
+			more->setGeometry(0, top, width, more->height());
+			top += more->height();
 		}
 	}
 	_content->resize(width, top + st::telenokCardGap);
