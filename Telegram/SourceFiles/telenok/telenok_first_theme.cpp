@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_wall_paper.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
+#include "storage/localstorage.h"
+#include "telenok/telenok_look.h"
 #include "window/themes/window_theme.h"
 #include "window/themes/window_themes_embedded.h"
 
@@ -21,6 +23,7 @@ namespace {
 // .github/scripts/telenok-rum-highlight.py with the same colors.
 constexpr auto kTheme = ":/gui/rum-highlight.tdesktop-theme"_cs;
 constexpr auto kDayTheme = ":/gui/rum-highlight-day.tdesktop-theme"_cs;
+constexpr auto kDarkFirstPref = "telenok_dark_first";
 
 // The app is as installed: its stock look, day or night after the system.
 [[nodiscard]] bool NothingChosen() {
@@ -41,9 +44,67 @@ constexpr auto kDayTheme = ":/gui/rum-highlight-day.tdesktop-theme"_cs;
 		&& (!night || settings.systemDarkMode().value_or(false));
 }
 
+// The one of the current mode, day or night.
+void ChangeCurrentTheme(bool telegram) {
+	using namespace Window::Theme;
+
+	const auto background = Background();
+	const auto object = background->themeObject();
+	const auto night = IsNightMode();
+	const auto ours = night ? kTheme.utf16() : kDayTheme.utf16();
+	const auto stock = night ? NightThemePath() : QString();
+	if (object.cloud.id
+		|| object.pathAbsolute != (telegram ? ours : stock)) {
+		return;
+	}
+	const auto type = night ? EmbeddedType::Night : EmbeddedType::Default;
+	if (!telegram && Core::App().settings().themesAccentColors().get(type)) {
+		return;
+	}
+	const auto paper = background->paper();
+	const auto tile = background->tile();
+	const auto keepPaper = IsNonDefaultBackground();
+	auto image = keepPaper ? background->originalImage() : QImage();
+	ApplyDefaultWithPath(telegram ? stock : ours);
+	KeepApplied();
+	if (keepPaper) {
+		background->set(paper, std::move(image));
+		background->setTile(tile);
+	}
+}
+
 } // namespace
 
+void ChangeLookTheme(bool telegram) {
+	using namespace Window::Theme;
+
+	if (Background()->editingTheme()) {
+		return;
+	}
+	auto &settings = Core::App().settings();
+	const auto system = settings.systemDarkModeEnabled();
+	settings.setSystemDarkModeEnabled(false);
+	ChangeCurrentTheme(telegram);
+	Local::sync(); // The other theme is read from the disk.
+	ToggleNightMode();
+	KeepApplied();
+	ChangeCurrentTheme(telegram);
+	Local::sync();
+	ToggleNightMode();
+	KeepApplied();
+
+	// Telegram follows the system until somebody turns that off, and here it
+	// was turned off by our first theme.
+	const auto ours = settings.readPref<bool>(kDarkFirstPref);
+	settings.setSystemDarkModeEnabled(telegram
+		? (system || ours)
+		: (system && !ours));
+}
+
 void PutOnFirstTheme() {
+	if (TelegramLook()) {
+		return;
+	}
 	using namespace Window::Theme;
 
 	for (const auto &[index, account] : Core::App().domain().accounts()) {
@@ -58,6 +119,7 @@ void PutOnFirstTheme() {
 
 	// The dark one is always the first, so it doesn't follow the system.
 	Core::App().settings().setSystemDarkModeEnabled(false);
+	Core::App().settings().writePref<bool>(kDarkFirstPref, true);
 
 	// The day one is kept for the time the night mode is turned off.
 	if (IsNightMode()) {

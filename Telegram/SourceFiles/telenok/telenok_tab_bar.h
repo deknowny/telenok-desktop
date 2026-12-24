@@ -30,7 +30,7 @@ void SetTelegramTabBar(bool value);
 void SetTabBarCalls(bool shown);
 [[nodiscard]] rpl::producer<bool> TabBarCallsValue();
 
-// The line under the chats list: calls, chats, the account.
+// The capsule over the bottom of the chats list: calls, chats, the account.
 class TabBar final {
 public:
 	TabBar(
@@ -39,10 +39,13 @@ public:
 		Fn<void()> showChats);
 	~TabBar();
 
-	// Takes the bottom of the area and returns the height taken, zero if the
-	// bar is hidden or the area is too narrow for it.
+	// Returns the height the list should leave free under its last chat,
+	// zero if the bar is hidden or the area is too narrow for it.
 	int place(QRect area, bool shown);
 	void raise();
+
+	// How much the list goes out under the bar, from 0 to 1.
+	void setFade(float64 value);
 
 private:
 	enum class Tab {
@@ -56,21 +59,27 @@ private:
 	};
 	struct Layout {
 		std::vector<Key> keys;
-		QRect pill;
-		bool title = false;
-		bool badge = false;
+		int width = 0;
+		bool expanded = false;
 	};
 
-	[[nodiscard]] Layout computeLayout(int width) const;
+	[[nodiscard]] Layout computeLayout(int available) const;
 	[[nodiscard]] QString chatsTitle() const;
+	[[nodiscard]] int badgeWidth() const;
 	void refreshBadge();
 	void relayout();
+	void prepareShadow(QSize capsule, QColor color, bool light);
 	void paint(QPainter &p);
-	void paintChats(QPainter &p);
+	void paintChats(QPainter &p, QRect rect, QColor accent);
+	void paintBadge(QPainter &p, QRect rect);
 
 	const not_null<Window::SessionController*> _controller;
 
-	const std::unique_ptr<Ui::RpWidget> _bar;
+	// Paints the end of the list, the capsule and its shadow and is
+	// transparent for the mouse.
+	const std::unique_ptr<Ui::RpWidget> _plate;
+	// Takes the mouse exactly over the capsule, passes the wheel to the list.
+	const std::unique_ptr<Ui::RpWidget> _mouse;
 	Ui::AbstractButton *_calls = nullptr;
 	Ui::AbstractButton *_chats = nullptr;
 	Ui::AbstractButton *_profile = nullptr;
@@ -79,6 +88,10 @@ private:
 	bool _shown = false;
 	Layout _layout;
 	QString _badge;
+	float64 _fade = 0.;
+	QImage _shadow;
+	QSize _shadowSize;
+	QColor _shadowColor;
 	Ui::PeerUserpicView _userpic;
 
 };
