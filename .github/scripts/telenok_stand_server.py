@@ -423,7 +423,7 @@ class Telegram:
         name = "?"
         try:
             query = self.schema.read(Reader(body))
-            while isinstance(query, dict) and "query" in query:
+            while isinstance(query.get("query"), dict):
                 query = query["query"]
             name = query["_"]
             method = getattr(self, "on_" + name.replace(".", "_"), None)
