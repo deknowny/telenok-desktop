@@ -139,8 +139,31 @@ jobs:
           sparse-checkout: |
             .github/scripts
             Telegram/SourceFiles/mtproto
+            Telegram/Resources/art
+
+      - name: Stored build.
+        if: startsWith(inputs.app, 'builds/')
+        env:
+          BUILD: ${{ inputs.app }}
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: |
+          set -euo pipefail
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
+          mkdir -p app
+          ls "$RUNNER_TEMP/build"
+          if [ -f "$RUNNER_TEMP/build/Telenok-linux-x64.tar.gz" ]; then
+            tar -xzf "$RUNNER_TEMP/build/Telenok-linux-x64.tar.gz" -C app Telenok
+          else
+            cat "$RUNNER_TEMP/build/Telenok-linux-x64.tar.gz".part-* | tar -xz -C app Telenok
+          fi
 
       - name: Built app.
+        if: ${{ !startsWith(inputs.app, 'builds/') }}
         uses: actions/cache/restore@v6
         with:
           path: app
@@ -161,7 +184,8 @@ jobs:
         if: matrix.what == 'showcase'
         run: |
           sudo apt-get install -qq -y --no-install-recommends gnome-shell gnome-shell-extension-ubuntu-dock ubuntu-wallpapers \
-            yaru-theme-gnome-shell yaru-theme-icon yaru-theme-gtk gnome-text-editor nautilus fonts-ubuntu gsettings-ubuntu-schemas > /dev/null
+            yaru-theme-gnome-shell yaru-theme-icon yaru-theme-gtk gnome-text-editor nautilus fonts-ubuntu gsettings-ubuntu-schemas \
+            language-pack-ru language-pack-gnome-ru language-pack-gnome-ru-base x11-utils > /dev/null
           ls /usr/share/backgrounds
 
       - name: Machine of the stand.
@@ -191,9 +215,13 @@ jobs:
             gsettings set org.gnome.desktop.interface color-scheme prefer-dark
             gsettings set org.gnome.desktop.interface enable-animations false
             gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
+            export LANG=ru_RU.UTF-8 LANGUAGE=ru
+            mkdir -p ~/.local/share/applications ~/Документы ~/Загрузки ~/Изображения ~/Музыка ~/Видео
+            printf '[Desktop Entry]\nType=Application\nName=Телёнок\nExec=/opt/src/app/Telenok\nIcon=/opt/src/Telegram/Resources/art/icon256.png\nStartupWMClass=Telenok\n' > ~/.local/share/applications/telenok-stand.desktop
+            gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop']"
             gnome-shell --x11 --sm-disable > /opt/out/gnome.log 2>&1 &
             sleep 20
-            nautilus /usr/share > /dev/null 2>&1 &
+            nautilus ~ > /dev/null 2>&1 &
             sleep 6
             import -window root /opt/out/00-gnome.png || true
           else

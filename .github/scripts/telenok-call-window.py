@@ -1097,13 +1097,41 @@ async def run(binary, sources, folder, out, mode="run"):
         screen.tree(a)
         await press("Лена")
         # The stand reads the screen as a screen reader does, people have no such line over the chats.
-        try:
-            await press("Отключить", "Disable", seconds=6)
-        except Failed:
-            pass
-        subprocess.run(["xdotool", "mousemove", "1900", "1060"], check=False)
-        await asyncio.sleep(2)
-        screen.shot("russian-chat")
+        subprocess.run("xprop -id $(xdotool getactivewindow) WM_CLASS; xdotool getactivewindow getwindowgeometry",
+                       shell=True, check=False, timeout=10)
+        place = subprocess.run(["xdotool", "getactivewindow", "getwindowgeometry", "--shell"], capture_output=True,
+                               text=True, check=False).stdout
+        at = {one.split("=")[0]: int(one.split("=")[1]) for one in place.split() if one[:2] in ("X=", "Y=", "WI", "HE")}
+        print("window", at, flush=True)
+
+        async def click(x, y):
+            subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
+            await asyncio.sleep(2)
+
+        async def away():
+            subprocess.run(["xdotool", "mousemove", "1900", "700"], check=False)
+            await asyncio.sleep(2)
+
+        # A shadow of the window may be a part of it.
+        edge = (at["WIDTH"] - 1120) // 2 if at["WIDTH"] > 1120 else 0
+        left, top, right = at["X"] + edge, at["Y"] + edge, at["X"] + at["WIDTH"] - edge
+        await click(right - 40, top + 24 + 18)
+        await away()
+        screen.shot("no-reader-line")
+        if named(a, "Поделиться контактом"):
+            for one in ("Закрыть", "Close"):
+                if named(a, one):
+                    await press(one)
+                    break
+            else:
+                await click(right - 27, top + 24 + 27)
+        await away()
+        screen.shot("dark")
+        await click(left + 25, top + 24 + 25)
+        await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
+        subprocess.run(["xdotool", "key", "Escape"], check=False)
+        await away()
+        screen.shot("light")
 
     if mode == "numbers":
         telegram.waiting = []
