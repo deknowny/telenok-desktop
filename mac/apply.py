@@ -4,6 +4,7 @@
     apply.py <checkout>        applies everything; fails when upstream's text is not what it expects
     apply.py <checkout> --key  writes TELENOK_API_ID / TELENOK_API_HASH from the environment, prints neither
 """
+import json
 import os
 import pathlib
 import re
@@ -226,6 +227,15 @@ def icon():
         subprocess.run(["sips", "-z", str(size), str(size), str(HERE / "icon-1024.png"), "--out", str(file)],
                        check=True, capture_output=True)
         print("icon", file.name, size)
+    # The menu bar: one colour, drawn by the system for a light and a dark bar; a vector, so sharp at any scale.
+    status = assets / "StatusIcon.imageset"
+    for file in status.iterdir():
+        file.unlink()
+    shutil.copy(HERE / "status.svg", status / "StatusIcon.svg")
+    (status / "Contents.json").write_text(json.dumps({
+        "images": [{"idiom": "universal", "filename": "StatusIcon.svg"}], "info": {"version": 1, "author": "xcode"},
+        "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"}}, indent=2))
+    print("icon", "StatusIcon.svg")
     # The plane in the middle of the login QR code is an animation: the app's icon instead.
     edit("packages/AuthUI/Sources/AuthUI/Auth_Token.swift",
          ("    fileprivate let logoView = LottiePlayerView(frame: NSMakeRect(0, 0, 40, 40))",

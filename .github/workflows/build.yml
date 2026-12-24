@@ -2,6 +2,7 @@ name: telenok-mac
 on:
   push:
     branches: [claude-mac-upstream-build]
+    paths: [mac/apply.py, mac/build-store.sh, "mac/*.png", "mac/*.svg", mac/icon.json, .github/workflows/build.yml]
 permissions:
   contents: read
 jobs:
@@ -78,18 +79,7 @@ jobs:
         run: |
           APP="$PWD/dd/Build/Products/Debug/Telenok.app"
           codesign --force --deep --sign - "$APP" 2>&1 | tail -2
-          "$APP/Contents/MacOS/Telenok" > run.log 2>&1 &
-          PID=$!
-          sleep 25
-          screencapture -x shot-25s.png || true
-          sleep 20
-          screencapture -x shot-45s.png || true
-          # "Log in by phone number"; nothing is typed there.
-          brew install cliclick >/dev/null 2>&1 && cliclick c:449,578 && sleep 5 && screencapture -x shot-phone.png || true
-          if kill -0 $PID 2>/dev/null; then echo "alive after 45 s"; else echo "exited"; tail -40 run.log; fi
-          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
-          cp ~/Library/Logs/DiagnosticReports/Telenok* . 2>/dev/null || true
-          kill $PID 2>/dev/null || true
+          bash telenok/mac/shots.sh "$APP" shots
       # The app itself has the key inside: only to the private repository, as Windows does.
       - name: Store the build privately
         env:
@@ -107,7 +97,5 @@ jobs:
           name: logs
           path: |
             frameworks.log
-            run.log
+            shots
             submodules.txt
-            shot-*.png
-            Telenok*.ips
