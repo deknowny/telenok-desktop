@@ -4,8 +4,9 @@
 # https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 # The feed protocol (telenok/feed/, without the session parts), the rules of
-# the calls relay (telenok/calls/), the sign-in's phone field,
-# the open files limit and their checks, built apart from the app: cmake --build out --target test_telenok_feed.
+# the calls relay (telenok/calls/), the sign-in's phone field, the open files
+# limit and their checks, built apart from the app:
+# cmake --build out --target test_telenok_feed.
 
 add_executable(test_telenok_feed)
 init_non_host_target(test_telenok_feed "(tests)")

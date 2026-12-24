@@ -1187,8 +1187,9 @@ void AccountsList::rebuild() {
 		anim::type::instant);
 
 	// Telenok: a settings page is put into its scroll area only after it is
-	// constructed, and the reordering needs that scroll area.
-	crl::on_main(_outer.get(), [=] {
+	// constructed, and the reordering needs that scroll area. The next rebuild
+	// may come first and delete this list.
+	crl::on_main(inner, [=] {
 		setupReorder(inner);
 	});
 }
