@@ -202,7 +202,16 @@ def menu():
          ("        #if APP_STORE\n        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = "
           "menu.item(withTag: 1000) {\n            menu.removeItem(sparkleItem)\n        }\n        #endif\n",
           "        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = menu.item(withTag: 1000) {\n"
-          "            menu.removeItem(sparkleItem)\n        }\n", 1))
+          "            menu.removeItem(sparkleItem)\n        }\n"
+          # AppKit draws a title once: without this the bar stays in the language of the start.
+          "        telenokMenuLanguage = languageSignal.start(next: { _ in\n"
+          "            func refresh(_ menu: NSMenu) {\n                menu.title = menu.title\n"
+          "                for item in menu.items {\n                    item.title = item.title\n"
+          "                    if let submenu = item.submenu, submenu !== NSApp.servicesMenu {\n"
+          "                        refresh(submenu)\n                    }\n                }\n            }\n"
+          "            if let menu = NSApp.mainMenu {\n                refresh(menu)\n            }\n        })\n", 1),
+         ("    override func awakeFromNib() {\n",
+          "    private var telenokMenuLanguage: Disposable?\n\n    override func awakeFromNib() {\n", 1))
     # A titled item asks Telegram's translation by its identifier each time, over any title set: ours go first there.
     ours = {"1Xt-HY-uBw": ("Telenok", "Телёнок"), "uQy-DD-JDr": ("Telenok", "Телёнок"),
             "5kV-Vb-QxS": ("About Telenok", "О программе «Телёнок»"), "Cag-YX-WT6": ("Hide Telenok", "Скрыть Телёнок"),
