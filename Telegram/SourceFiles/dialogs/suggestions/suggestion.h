@@ -31,6 +31,7 @@ struct Context {
 	Fn<not_null<TopBarSuggestionContent*>()> ensureContent;
 	Fn<not_null<Window::SessionController*>()> findController;
 	Fn<rpl::producer<float64>()> childListShown;
+	Fn<bool()> telenokConnecting;
 };
 
 struct ActivateArgs {
@@ -50,6 +51,7 @@ enum class Priority : int {
 	CustomPromo      = 7,
 	GiftAuctions     = 8,
 	UnreviewedAuth   = 9,
+	TelenokConnecting = 10,
 };
 
 struct Spec {
@@ -68,6 +70,7 @@ struct Spec {
 [[nodiscard]] Spec MakeLowCreditsSubsSpec();
 [[nodiscard]] Spec MakePremiumGraceSpec();
 [[nodiscard]] Spec MakePremiumOfferSpec();
+[[nodiscard]] Spec MakeTelenokConnectingSpec();
 [[nodiscard]] Spec MakeUnreviewedAuthSpec();
 [[nodiscard]] Spec MakeUserpicSetupSpec();
 

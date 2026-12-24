@@ -1110,10 +1110,9 @@ void Widget::setupTopBarSuggestions() {
 		) | rpl::on_next([=] {
 			updateForceDisplayWide();
 		}, lifetime());
-		(owner->chatsListLoaded(nullptr)
-			? rpl::single<Data::Folder*>(nullptr)
-			: owner->chatsListLoadedEvents()
-		) | rpl::filter(_1 == nullptr) | rpl::map([=] {
+		// Telenok: TopBarSuggestionValue() waits for the chats itself, the
+		// notice about connecting is for the time before them.
+		rpl::single(rpl::empty) | rpl::map([=] {
 			auto on = rpl::combine(
 				_chatsFilterForTopBarSuggestion.value(),
 				_openedFolderOrForum.value(),

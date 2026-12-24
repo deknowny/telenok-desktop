@@ -9485,6 +9485,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_telenok_calls_relay_never" = "Never";
 "lng_telenok_calls_relay_about" = "Auto: a call goes through Telenok's relay, or directly when the relay is unavailable. Always: only through the relay. Calls stay end-to-end encrypted.";
 "lng_telenok_calls_relay_unavailable" = "Could not connect through the relay.";
+"lng_telenok_connecting_title" = "Telenok is butting through";
+"lng_telenok_connecting_about" = "Trying ways to connect";
 "lng_telenok_bubble_tails" = "Message tails";
 "lng_telenok_feed" = "Feed";
 "lng_telenok_feed_refresh" = "Refresh";
