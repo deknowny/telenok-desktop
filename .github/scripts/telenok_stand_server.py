@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 DC = 2
 BOT = 9051442554  # @telenokapp: the app takes the invitation from this one only.
+CROWD = 2000001
 VECTOR, TRUE, FALSE = 0x1CB5C415, 0x997275B5, 0xBC799737
 RPC_RESULT, RPC_ERROR, GZIP, CONTAINER = 0xF35C6D01, 0x2144CA19, 0x3072CFA1, 0x73F1F8DC
 
@@ -243,6 +244,7 @@ class Telegram:
         self.invitation = "given"  # Or "refused", "late", "another".
         self.asked = None
         self.sent, self.pts = [], 1
+        self.crowd = []  # Names of more people, each with a chat, for screenshots.
 
     def event(self, name, **more):
         self.events.append({"at": round(time.time(), 3), "event": name, **more})
@@ -465,7 +467,13 @@ class Telegram:
     def other(self, person):
         return self.people[1 - self.people.index(person)]
 
+    def known(self, person):
+        return CROWD <= person < CROWD + len(self.crowd)
+
     def user(self, person, viewer):
+        if self.known(person):
+            return {"_": "user", "id": person, "access_hash": 9, "first_name": self.crowd[person - CROWD],
+                    "status": {"_": "userStatusRecently"}}
         if person not in self.people:
             return {"_": "user", "id": person, "access_hash": 7, "bot": True, "first_name": "Stand Bot",
                     "username": "telenokapp", "bot_info_version": 1}
@@ -475,7 +483,28 @@ class Telegram:
                 "phone": "9990%d" % person, "status": {"_": "userStatusOnline", "expires": int(time.time()) + 3600}}
 
     def users(self, person):
-        return [self.user(one, person) for one in self.people + ([BOT] if self.sent else [])]
+        return [self.user(one, person) for one in self.people + ([BOT] if self.sent else [])
+                + [CROWD + i for i in range(len(self.crowd))]]
+
+    def crowd_message(self, i):
+        return {"_": "message", "id": 1000 + i, "from_id": self.peer(CROWD + i), "peer_id": self.peer(CROWD + i),
+                "date": int(time.time()) - 3600 * (i + 1), "message": "Message number %d in this chat" % (i + 1)}
+
+    def crowd_dialog(self, i):
+        unread = 3 if i % 4 == 0 else 0
+        return {"_": "dialog", "peer": self.peer(CROWD + i), "top_message": 1000 + i, "unread_count": unread,
+                "read_inbox_max_id": 0 if unread else 1000 + i, "read_outbox_max_id": 1000 + i}
+
+    def talk(self, person):
+        """Messages both ways, the newest first."""
+        lines = ["Did you see the new version?", "Yes, it looks the same as on the phone now",
+                 "The bar at the bottom too?", "Calls, chats and my picture", "Good. And the button near the search?",
+                 "It opens a new chat, a group or a channel", "Then I will move my things to the computer today",
+                 "Write me when you are there"]
+        now = int(time.time())
+        return [{**self.text(person), "id": 1 + i, "out": (i % 2 == 1) == (person == self.people[0]),
+                 "from_id": self.peer(self.people[0 if i % 2 else 1]), "date": now - 500 + 30 * i,
+                 "message": line} for i, line in enumerate(lines)][::-1]
 
     def updates(self, person, *updates):
         return {"_": "updates", "updates": list(updates), "users": self.users(person), "chats": [],
@@ -500,6 +529,8 @@ class Telegram:
                  "message": "Stand invitation %d" % (number - 1)} for number, sender, date in self.sent]
 
     def last(self, person):
+        if self.crowd:
+            return self.talk(person)[0]
         return self.invited(person)[-1] if self.sent else self.text(person)
 
     def dialog(self, person):
@@ -579,8 +610,11 @@ class Telegram:
 
     def on_messages_getDialogs(self, session, query):
         person = self.me(session)
-        return {"_": "messages.dialogs", "dialogs": [] if query.get("folder_id") else [self.dialog(person)],
-                "messages": [self.last(person)], "users": self.users(person)}
+        crowd = range(len(self.crowd))
+        return {"_": "messages.dialogs", "dialogs": [] if query.get("folder_id") else
+                [self.dialog(person)] + [self.crowd_dialog(i) for i in crowd],
+                "messages": [self.last(person)] + [self.crowd_message(i) for i in crowd],
+                "users": self.users(person)}
 
     def on_messages_getPinnedDialogs(self, session, query):
         return {"_": "messages.peerDialogs", "users": self.users(self.me(session)), "state": self.state()}
@@ -592,7 +626,12 @@ class Telegram:
 
     def on_messages_getHistory(self, session, query):
         person = self.me(session)
-        known = self.target(person, query["peer"]) == self.other(person) and not query["max_id"]
+        whom = self.target(person, query["peer"])
+        if self.crowd:
+            messages = ([] if query["max_id"] else self.talk(person) if whom == self.other(person)
+                        else [self.crowd_message(whom - CROWD)] if self.known(whom) else [])
+            return {"_": "messages.messages", "messages": messages, "users": self.users(person)}
+        known = whom == self.other(person) and not query["max_id"]
         return {"_": "messages.messages", "messages": self.invited(person)[::-1] + [self.text(person)] if known else [],
                 "users": self.users(person)}
 

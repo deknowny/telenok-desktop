@@ -473,9 +473,9 @@ async def run(binary, sources, folder, out, invite=False):
     async def enter(app, left):
         count = len(telegram.events)
         await app.start(left)
-        await screen.wait(app, "Log in by QR code", 60)
+        await screen.wait(app, "Start Messaging", 60)
         screen.shot("start-" + app.name)
-        await screen.click(app, "Log in by QR code")
+        await screen.click(app, "Start Messaging")
         await event("entered", 30, count)
         await asyncio.sleep(4)
         window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(app.process.pid)],
@@ -653,15 +653,79 @@ async def run(binary, sources, folder, out, invite=False):
             if person not in entered:
                 wrong.append("%d never got a relay token" % person)
 
+    def key(*names):
+        subprocess.run(["xdotool", "key", "--delay", "150", *names], check=False, timeout=10)
+
+    def size(width, height):
+        window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(a.process.pid)],
+                                capture_output=True, text=True, check=False).stdout.split()
+        for one in window:
+            subprocess.run(["xdotool", "windowsize", "--sync", one, str(width), str(height)], check=False, timeout=10)
+
+    def wheel(x, y, times, button=5):
+        subprocess.run(["xdotool", "mousemove", str(x), str(y), "click", "--repeat", str(times), "--delay", "40",
+                        str(button)], check=False)
+
+    async def step(name, *actions, close=0):
+        """Presses the texts one after another and takes a picture; a failure doesn't stop the next steps."""
+        try:
+            for one in actions:
+                await screen.click(a, one, 8)
+                await asyncio.sleep(1.5)
+        except Failed as error:
+            wrong.append("%s: %s" % (name, error))
+        screen.shot(name)
+        screen.tree(a)
+        for _ in range(close):
+            key("Escape")
+            await asyncio.sleep(0.7)
+
+    async def look(theme):
+        await step(theme + "-list")
+        await step(theme + "-chat", "Stand B")
+        await step(theme + "-compose", "New Message", close=1)
+        await step(theme + "-new-chat", "New Message", "New Chat", close=1)
+        await step(theme + "-calls", "Calls", close=1)
+        await step(theme + "-profile", "Profile", close=2)
+        wheel(150, 450, 40)
+        await asyncio.sleep(1)
+        await step(theme + "-list-end")
+        await step(theme + "-list-top", "Chats")
+        await step(theme + "-search", "Search", close=1)
+        size(380, 700)
+        await asyncio.sleep(1)
+        key("Escape")
+        await asyncio.sleep(1)
+        await step(theme + "-one-column")
+        size(900, 700)
+        await asyncio.sleep(1)
+
+    async def pictures():
+        await look("dark")
+        await step("languages", "Profile", "Language", close=3)
+        await step("settings", "Profile", "Chat Settings")
+        wheel(470, 450, 6)
+        await asyncio.sleep(1)
+        await step("settings-tails-off")
+        await step("settings-tails-on", "Message tails")
+        await step("settings-no-calls", "Show Calls Tab")
+        await step("settings-telegram-bar", "Telegram Tab Bar", close=3)
+        await step("telegram-bar-list")
+        await step("settings-back", "Main menu", "Settings", "Chat Settings")
+        wheel(470, 450, 6)
+        await asyncio.sleep(1)
+        await step("settings-restored", "Telegram Tab Bar", "Show Calls Tab")
+        wheel(470, 450, 40, 4)
+        await asyncio.sleep(1)
+        await step("theme-day", "Day", close=3)
+        await look("light")
+
+    telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
+                      "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
         await enter(a, 0)
-        await enter(b, 960)
-        await screen.click(a, "Stand B")
-        await asyncio.sleep(2)
-        screen.shot("chat")
-        screen.tree(a)
-        await (invitations() if invite else relayed())
-        for app in (a, b):
+        await pictures()
+        for app in (a,):
             if app.process.poll() is not None:
                 wrong.append("%s ended with %s" % (app.name, app.process.returncode))
     except Failed as error:
