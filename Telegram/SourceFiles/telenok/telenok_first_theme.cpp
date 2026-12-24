@@ -25,6 +25,10 @@ constexpr auto kTheme = ":/gui/rum-highlight.tdesktop-theme"_cs;
 constexpr auto kDayTheme = ":/gui/rum-highlight-day.tdesktop-theme"_cs;
 constexpr auto kDarkFirstPref = "telenok_dark_first";
 
+// Whether the night follows the system, for each of the two looks.
+constexpr auto kSystemDarkPref = "telenok_system_dark";
+constexpr auto kSystemDarkTelegramPref = "telenok_system_dark_telegram";
+
 // The app is as installed: its stock look, day or night after the system.
 [[nodiscard]] bool NothingChosen() {
 	using namespace Window::Theme;
@@ -83,6 +87,9 @@ void ChangeLookTheme(bool telegram) {
 	}
 	auto &settings = Core::App().settings();
 	const auto system = settings.systemDarkModeEnabled();
+	const auto untouched = settings.readPref<bool>(kDarkFirstPref)
+		&& IsNightMode()
+		&& (Background()->themeObject().pathAbsolute == kTheme.utf16());
 	settings.setSystemDarkModeEnabled(false);
 	ChangeCurrentTheme(telegram);
 	Local::sync(); // The other theme is read from the disk.
@@ -93,12 +100,14 @@ void ChangeLookTheme(bool telegram) {
 	ToggleNightMode();
 	KeepApplied();
 
-	// Telegram follows the system until somebody turns that off, and here it
-	// was turned off by our first theme.
-	const auto ours = settings.readPref<bool>(kDarkFirstPref);
-	settings.setSystemDarkModeEnabled(telegram
-		? (system || ours)
-		: (system && !ours));
+	// Each look gets back what was chosen in it. Telegram follows the system
+	// at first, and here it was our first theme that has turned that off.
+	settings.writePref<bool>(
+		telegram ? kSystemDarkPref : kSystemDarkTelegramPref,
+		system);
+	settings.setSystemDarkModeEnabled(settings.readPref<bool>(
+		telegram ? kSystemDarkTelegramPref : kSystemDarkPref,
+		telegram ? (system || untouched) : system));
 }
 
 void PutOnFirstTheme() {
