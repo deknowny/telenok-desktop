@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 350
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
-      REF: ec221d8560
+      REF: 46a3378ec0
     steps:
       - name: Toolchain and disk
         run: |
@@ -39,8 +39,8 @@ jobs:
           cd src
           plutil -lint Telegram-Mac/Info.plist Telegram.xcodeproj/project.pbxproj
           for f in packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift packages/Localization/Sources/Localization/LocalizableExtension.swift \
-            packages/AuthUI/Sources/AuthUI/Auth_Token.swift packages/AuthUI/Sources/AuthUI/AuthController.swift \
-            packages/TGUIKit/Sources/System.swift packages/TGUIKit/Sources/LiquidGlassView.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
+            packages/AuthUI/Sources/AuthUI/AuthLoomMedia.swift packages/AuthUI/Sources/AuthUI/AuthLoomLibrary.swift Telegram-Mac/app/MMMenuItem.swift \
+            packages/LoomNative/Sources/LoomNative/Support/System.swift packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
             swiftc -frontend -parse "$f"
           done
           git grep -n -i -E "appcenter|MSCrashes" -- Telegram-Mac/app packages/*/Sources | head -5 || true
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: src/core-xprojects/*/build
-          key: frameworks-ec221d8560
+          key: frameworks-46a3378ec0
       - name: Native libraries
         run: |
           cd src
@@ -65,7 +65,7 @@ jobs:
         continue-on-error: true
         with:
           path: src/core-xprojects/*/build
-          key: frameworks-ec221d8560
+          key: frameworks-46a3378ec0
       - name: App
         run: |
           cd src
@@ -79,7 +79,7 @@ jobs:
         run: |
           APP="$PWD/dd/Build/Products/Debug/Telenok.app"
           codesign --force --deep --sign - "$APP" 2>&1 | tail -2
-          PLATES=1 bash telenok/mac/shots.sh "$APP" shots
+          PLATES=1 BLUE=1 NATIVE=1 bash telenok/mac/shots.sh "$APP" shots
       # The app itself has the key inside: only to the private repository, as Windows does.
       - name: Store the build privately
         env:
@@ -91,6 +91,9 @@ jobs:
           # The checkout's https rewrite would send the deploy key's push to https.
           git config --global --unset-all url."https://github.com/".insteadOf
           bash telenok/mac/build-store.sh mac out
+      # The rewrite to https is off since the step above.
+      - name: Chats on the stand
+        run: bash telenok/mac/stand/all.sh "$PWD/dd/Build/Products/Debug/Telenok.app" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

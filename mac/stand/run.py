@@ -142,7 +142,16 @@ async def run(app, scheme, prime, russian, out, name):
         for what in ("set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
             await asyncio.to_thread(script, window + what)
         await asyncio.sleep(4)
+        place = await asyncio.to_thread(script, window + "get (position of window 1) & (size of window 1)")
+        print(name, "window", place, flush=True)
+        if len(place.split(", ")) == 4:  # The tips a new account gets have a cross in the window's corner.
+            x, y, wide, _ = map(int, place.split(", "))
+            subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + 32), "m:5,500"], check=False)
+            await asyncio.sleep(3)
         await shot("chats-2-list")
+        await dark(True)
+        await shot("chats-2-list-dark")
+        await dark(False)
         opened = await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
         subprocess.run(["cliclick", "m:5,500"], check=False)

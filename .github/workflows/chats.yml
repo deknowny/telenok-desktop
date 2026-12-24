@@ -36,22 +36,8 @@ jobs:
           ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
       - name: Chats
         run: |
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q cryptography==46.0.3
-          D=https://raw.githubusercontent.com/telegramdesktop/tdesktop
-          api() { curl -fsSL -m 60 -o "$2" "$D/$1/Telegram/SourceFiles/mtproto/scheme/api.tl"; }
-          api a6df181ac4 api-233.tl; api 38dc2f5bb8 api-235.tl
-          curl -fsSL -m 60 -o prime.cpp "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
-          curl -fsSL -m 60 -o ru.strings https://translations.telegram.org/ru/macos/export
-          curl -fsSL -m 180 -o native.dmg https://telegram.org/dl/macos
-          mount="$(hdiutil attach -nobrowse -readonly native.dmg | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
-          ditto "$mount/Telegram.app" "$RUNNER_TEMP/native/Telegram.app"; hdiutil detach "$mount" >/dev/null
-          swiftc -O -o "$RUNNER_TEMP/find-text" mac/stand/find-text.swift
           set +e; source mac/desktop.sh shots; set -e
-          code=0
-          "$RUNNER_TEMP/py/bin/python" mac/stand/run.py "$RUNNER_TEMP/app/Telenok.app" api-233.tl prime.cpp ru.strings shots telenok || code=1
-          TELENOK_PLATES=1 "$RUNNER_TEMP/py/bin/python" mac/stand/run.py "$RUNNER_TEMP/app/Telenok.app" api-233.tl prime.cpp ru.strings shots plates || code=1
-          "$RUNNER_TEMP/py/bin/python" mac/stand/run.py "$RUNNER_TEMP/native/Telegram.app" api-235.tl prime.cpp ru.strings shots native || true
-          exit $code
+          bash mac/stand/all.sh "$RUNNER_TEMP/app/Telenok.app" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns a checkout of Telegram-macOS 13.2 (ec221d8560) into Telenok: name, icon, theme, bubbles, plates, no Telegram updates.
+"""Turns a checkout of Telegram-macOS 13.5.0 (46a3378ec0) into Telenok: name, icon, accent, no Telegram updates.
 
     apply.py <checkout>        applies everything; fails when upstream's text is not what it expects
     apply.py <checkout> --key  writes TELENOK_API_ID / TELENOK_API_HASH from the environment, prints neither
@@ -44,7 +44,7 @@ def key():
     print("key written")
 
 
-# --- Theme: Rum Highlight, the same colours as in Telenok Desktop (telenok-rum-highlight.py). ---
+# --- Theme. ---
 
 # Telegram's own light and dark themes, following the system, as upstream has them. Ours is only the accent: its blue
 # (and the green of the classic outgoing bubbles) becomes soft violet, backgrounds and greys stay.
@@ -68,10 +68,14 @@ def theme():
         end = text.index("\n)\n", start)
         body = text[start:end]
         for old, new in colours.items():
-            body, count = re.subn("NSColor\\(0x%s" % old, "NSColor(0x" + new, body, flags=re.I)
+            body, count = re.subn("NSColor\\(0x%s" % old, "NSColor(telenokAccent(0x%s, 0x%s)" % (old, new), body, flags=re.I)
             if not count:
                 sys.exit("%s: no colour %s in upstream" % (name, old))
         text = text[:start] + body + text[end:]
+    # TELENOK_BLUE=1 starts the app with Telegram's own accent, for the screens laid side by side.
+    text += ("\nprivate let telenokBlue: Bool = ProcessInfo.processInfo.environment[\"TELENOK_BLUE\"] != nil\n"
+             "private func telenokAccent(_ telegram: UInt32, _ telenok: UInt32) -> UInt32 {\n"
+             "    return telenokBlue ? telegram : telenok\n}\n")
     file.write_text(text)
     print("edited", path)
 
@@ -105,10 +109,9 @@ RUSSIAN = {
 def name():
     swift = lambda one: '"%s"' % one.replace('"', '\\"')
     edit("packages/Localization/Sources/Localization/LocalizableExtension.swift",
-         ("    if format == \"UndefinedKey\" {\n        return format\n    }\n\n    let ranges = extractArgumentRanges(format)",
-          "    if format == \"UndefinedKey\" {\n        return format\n    }\n"
-          "    format = telenokNamed(key: key, format, language: language.baseLanguageCode)\n\n"
-          "    let ranges = extractArgumentRanges(format)", 1),
+         ("    let result = applyArguments(format, args, capture: capture)\n",
+          "    format = telenokNamed(key: key, format, language: language.baseLanguageCode)\n"
+          "    let result = applyArguments(format, args, capture: capture)\n", 1),
          ("    let format: String = resolveFormat(", "    var format: String = resolveFormat(", 1),
          ("public func translate(key: String, _ args: [CVarArg]) -> String {",
           "// Telenok: the strings where Telegram's text names this app. Telegram as the network and the account stays.\n"
@@ -159,38 +162,9 @@ def name():
          ("\" \" + name + \" +", "\" \" + shownName + \" +", 1),
          ("            return self.name\n", "            return self.shownName\n", 2),
          ("+ \" \" + self.name\n", "+ \" \" + self.shownName\n", 1))
-    edit("packages/PhoneInputUI/Sources/PhoneInputUI/Auth_PhoneInput.swift",
-         ("            return lhs.name < rhs.name\n",
-          "            return lhs.shownName.localizedStandardCompare(rhs.shownName) == .orderedAscending\n", 1))
 
 
 # The menu bar as upstream has it, then Telenok's English where it differs, then Russian.
-MENU = [
-    ("About Telegram", "About Telenok", "О программе «Телёнок»"), ("Preferences…", None, "Настройки…"),
-    ("Services", None, "Службы"), ("Quick Switcher", None, "Быстрый переход"), ("Hide", None, "Скрыть"),
-    ("Hide Telegram", "Hide Telenok", "Скрыть Телёнок"), ("Hide Others", None, "Скрыть остальные"),
-    ("Show All", None, "Показать все"), ("Quit Telegram", "Quit Telenok", "Завершить Телёнок"),
-    ("Edit", None, "Правка"), ("Undo", None, "Отменить"), ("Redo", None, "Повторить"), ("Find", None, "Найти"),
-    ("Cut", None, "Вырезать"), ("Copy", None, "Скопировать"), ("Paste", None, "Вставить"),
-    ("Paste and Match Style", None, "Вставить без форматирования"), ("Delete", None, "Удалить"),
-    ("Select All", None, "Выбрать все"), ("Spelling and Grammar", None, "Правописание и грамматика"),
-    ("Spelling", None, "Правописание"), ("Show Spelling and Grammar", None, "Показать правописание и грамматику"),
-    ("Check Document Now", None, "Проверить документ"),
-    ("Check Spelling While Typing", None, "Проверять правописание при вводе"),
-    ("Check Grammar With Spelling", None, "Проверять грамматику вместе с правописанием"),
-    ("Correct Spelling Automatically", None, "Исправлять ошибки автоматически"),
-    ("Substitutions", None, "Замены"), ("Show Substitutions", None, "Показать замены"),
-    ("Smart Copy/Paste", None, "Умное копирование и вставка"), ("Smart Quotes", None, "Умные кавычки"),
-    ("Smart Dashes", None, "Умные тире"), ("Smart Links", None, "Умные ссылки"),
-    ("Data Detectors", None, "Распознавание данных"), ("Text Replacement", None, "Замена текста"),
-    ("Transformations", None, "Преобразования"), ("Make Upper Case", None, "Сделать прописными"),
-    ("Make Lower Case", None, "Сделать строчными"), ("Capitalize", None, "Начинать с прописных"),
-    ("View", None, "Вид"), ("Enter Full Screen", None, "Перейти в полноэкранный режим"),
-    ("Window", None, "Окно"), ("Minimize", None, "Свернуть"), ("Zoom", None, "Изменить масштаб"),
-    ("Bring All to Front", None, "Все окна на передний план"),
-]
-
-
 def russian():
     """A Mac in Russian opens Telenok in Russian: upstream starts in English and only offers the translation, which it
     has to download first. The sign-in screens' official Russian text is inside, the rest comes by itself."""
@@ -202,56 +176,33 @@ def russian():
           "// Telenok: until a language is chosen or downloaded, a Mac in Russian has the sign-in screens in Russian.\n"
           "private let telenokStarter: [String: String] = [\n%s\n]\n"
           "private let telenokSystemRussian: Bool = Locale.preferredLanguages.first?.hasPrefix(\"ru\") ?? false\n"
+          "private let telenokStarterLanguage = Language(languageCode: telenokSystemRussian ? \"ru\" : \"en\", "
+          "customPluralizationCode: nil, strings: telenokSystemRussian ? telenokStarter : [:])\n"
           "private let _appCurrentLanguage:Atomic<TelegramLocalization> = Atomic(value: TelegramLocalization("
-          "primaryLanguage: Language(languageCode: telenokSystemRussian ? \"ru\" : \"en\", customPluralizationCode: nil, "
-          "strings: telenokSystemRussian ? telenokStarter : [:]), "
+          "primaryLanguage: telenokStarterLanguage, "
           "secondaryLanguage: nil, localizedName: telenokSystemRussian ? \"Русский\" : \"English\"))\n"
           "/// Only the sign-in screens are in Russian yet: the whole translation is still to be downloaded.\n"
           "public var telenokNeedsRussian: Bool {\n"
-          "    return telenokSystemRussian && appCurrentLanguage.primaryLanguage.strings.count == telenokStarter.count\n}\n"
+          "    return telenokSystemRussian && appCurrentLanguage.primaryLanguage === telenokStarterLanguage\n}\n"
           % "\n".join("    %s: %s," % (json.dumps(one, ensure_ascii=False), json.dumps(words[one], ensure_ascii=False))
                       for one in sorted(words)), 1))
-    edit("packages/AuthUI/Sources/AuthUI/AuthController.swift",
+    edit("packages/AuthUI/Sources/AuthUI/AuthLoomLibrary.swift",
          ("        if otherAccountPhoneNumbers.1.isEmpty {\n            suggestedLanguageDisposable.set(",
           "        if telenokNeedsRussian {\n"
-          "            _ = engine.localization.downloadAndApplyLocalization(accountManager: sharedContext.accountManager, "
-          "languageCode: \"ru\").start()\n"
+          "            suggestedLanguageDisposable.set(engine.localization.downloadAndApplyLocalization(accountManager: "
+          "sharedContext.accountManager, languageCode: \"ru\").start())\n"
           "        } else if otherAccountPhoneNumbers.1.isEmpty {\n            suggestedLanguageDisposable.set(", 1))
 
 
 def menu():
-    """Upstream's menu bar is English in every language and names Telegram; it follows the app's language here."""
+    """The menu bar follows the app's language by itself; the name in it and the check for updates are ours to change."""
     swift = lambda one: '"%s"' % one
-    file = "Telegram-Mac/app/AppDelegate.swift"
-    edit(file,
-         ("                    applyUILocalization(localization)\n",
-          "                    applyUILocalization(localization)\n                    telenokLocalizeMenu()\n", 2),
-         ("                            applyUILocalization(settings)\n",
-          "                            applyUILocalization(settings)\n                            telenokLocalizeMenu()\n", 1),
-         # Updates come from us, so Telegram's own check is not in the menu.
+    # Updates come from us, so Telegram's own check is not in the menu.
+    edit("Telegram-Mac/app/AppDelegate.swift",
          ("        #if APP_STORE\n        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = "
-          "menu.item(withTag: 1000) {\n            menu.removeItem(sparkleItem)\n        }\n        #endif\n"
-          "        installServicesMenu()\n",
+          "menu.item(withTag: 1000) {\n            menu.removeItem(sparkleItem)\n        }\n        #endif\n",
           "        if let menu = NSApp.mainMenu?.item(at: 0)?.submenu, let sparkleItem = menu.item(withTag: 1000) {\n"
-          "            menu.removeItem(sparkleItem)\n        }\n"
-          "        installServicesMenu()\n        telenokLocalizeMenu()\n", 1),
-         ("private func updateDeviceModel(_ network: Network, _ deviceModel: String) {",
-          "// Telenok: upstream's title, ours in English, ours in Russian.\n"
-          "private let telenokMenu: [(String, String, String)] = [\n%s\n]\n\n"
-          "private func telenokLocalizeMenu() {\n"
-          "    let russian = appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\")\n"
-          "    func title(_ value: String) -> String {\n"
-          "        guard let entry = telenokMenu.first(where: { $0.0 == value || $0.1 == value || $0.2 == value }) else {\n"
-          "            return value\n        }\n"
-          "        return russian ? entry.2 : entry.1\n    }\n"
-          "    func apply(_ menu: NSMenu) {\n"
-          "        menu.title = title(menu.title)\n"
-          "        for item in menu.items {\n"
-          "            item.title = title(item.title)\n"
-          "            if let submenu = item.submenu {\n                apply(submenu)\n            }\n        }\n    }\n"
-          "    DispatchQueue.main.async {\n        if let menu = NSApp.mainMenu {\n            apply(menu)\n        }\n    }\n}\n\n"
-          "private func updateDeviceModel(_ network: Network, _ deviceModel: String) {"
-          % ",\n".join("    (%s, %s, %s)" % (swift(one), swift(two or one), swift(three)) for one, two, three in MENU), 1))
+          "            menu.removeItem(sparkleItem)\n        }\n", 1))
     # A titled item asks Telegram's translation by its identifier each time, over any title set: ours go first there.
     ours = {"1Xt-HY-uBw": ("Telenok", "Телёнок"), "uQy-DD-JDr": ("Telenok", "Телёнок"),
             "5kV-Vb-QxS": ("About Telenok", "О программе «Телёнок»"), "Cag-YX-WT6": ("Hide Telenok", "Скрыть Телёнок"),
@@ -311,31 +262,25 @@ def icon():
         "images": [{"idiom": "universal", "filename": "StatusIcon.svg"}], "info": {"version": 1, "author": "xcode"},
         "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"}}, indent=2))
     print("icon", "StatusIcon.svg")
-    # The plane in the middle of the login QR code is an animation: the app's icon instead.
-    edit("packages/AuthUI/Sources/AuthUI/Auth_Token.swift",
-         ("    fileprivate let logoView = LottiePlayerView(frame: NSMakeRect(0, 0, 40, 40))",
-          "    fileprivate let logoView = NSImageView(frame: NSMakeRect(0, 0, 44, 44))", 1),
-         ("            if let data = LocalAnimatedSticker.login_airplane.data {\n"
-          "                let colors:[LottieColor] = []\n"
-          "                self.logoView.set(LottieAnimation(compressed: data, key: .init(key: .bundle(\"login_airplane\"), "
-          "size: NSMakeSize(40, 40), backingScale: Int(System.backingScale), fitzModifier: nil), playPolicy: .loop, "
-          "colors: colors))\n            }",
-          "            self.logoView.image = NSApp.applicationIconImage", 1),
-         ("            self.logoView.set(nil)", "            self.logoView.image = nil", 1))
-    # The same plane, large, over the phone number, and the app's name under it.
-    edit("packages/AuthUI/Sources/AuthUI/Auth_PhoneNumber.swift",
-         ("    private let logo:LottiePlayerView = LottiePlayerView(frame: Auth_Insets.logoSize.bounds)",
-          "    private let logo = NSImageView(frame: Auth_Insets.logoSize.bounds)", 1),
-         ("            if let data = LocalAnimatedSticker.login_airplane.data {\n"
-          "                let colors:[LottieColor] = []\n"
-          "                self.logo.set(LottieAnimation(compressed: data, key: .init(key: .bundle(\"login_airplane\"), "
-          "size: Auth_Insets.logoSize, backingScale: Int(System.backingScale), fitzModifier: nil), playPolicy: .loop, "
-          "colors: colors))\n            }",
-          "            self.logo.imageScaling = .scaleProportionallyUpOrDown\n"
-          "            self.logo.image = NSImage(named: NSImage.applicationIconName)", 1),
-         ("            self.logo.set(nil)", "            self.logo.image = nil", 1),
-         (".initialize(string: appName, color:",
-          ".initialize(string: appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? \"Телёнок\" : \"Telenok\", color:", 1))
+    # The plane in the middle of the login QR code and over the phone number is an animation: the app's icon instead.
+    edit("packages/AuthUI/Sources/AuthUI/AuthLoomMedia.swift",
+         ("        case \"auth:qr-airplane\": return AuthAnimationLayer(sticker: .login_airplane, policy: .loop, "
+          "followsTheme: false, colors: { [] })\n",
+          "        case \"auth:qr-airplane\", \"auth:telenok\": return TelenokIconLayer()\n", 1),
+         ("private final class AuthAnimationLayer: LoomHostedLayer {\n",
+          "private final class TelenokIconLayer: LoomHostedLayer {\n    let layer = CALayer()\n    let playsMedia = false\n\n"
+          "    init() {\n        layer.contentsGravity = .resizeAspect\n        layer.actions = [\"contents\": NSNull()]\n    }\n\n"
+          "    func update(_ element: Element, size: CGSize, scale: CGFloat, space: CGColorSpace, theme: LoomTheme) {\n"
+          "        guard size.width > 0, size.height > 0, layer.contents == nil else { return }\n"
+          "        var rect = CGRect(x: 0, y: 0, width: size.width * scale, height: size.height * scale)\n"
+          "        layer.contents = NSApp.applicationIconImage.cgImage(forProposedRect: &rect, context: nil, hints: nil)\n    }\n\n"
+          "    func setPlayable(_ playable: Bool) {\n    }\n}\n\n"
+          "private final class AuthAnimationLayer: LoomHostedLayer {\n", 1))
+    edit("packages/AuthUI/Sources/AuthUI/Loom/auth.phone.loom",
+         ('Media("lottie:login_airplane")', 'Media("auth:telenok")', 1))
+    edit("packages/AuthUI/Sources/AuthUI/AuthPhoneNumberLoomLibrary.swift",
+         ("            \"appName\": .string(appName),\n",
+          "            \"appName\": .string(appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? \"Телёнок\" : \"Telenok\"),\n", 1))
 
 
 def updates():
@@ -353,14 +298,14 @@ def updates():
 def plates():
     """Glass stays as in Telegram. Plates (OD-506) are what a Mac with glass shows once its owner turns the glass off;
     TELENOK_PLATES=1 starts the app that way, for the screens laid side by side."""
-    edit("packages/TGUIKit/Sources/System.swift",
+    edit("packages/LoomNative/Sources/LoomNative/Support/System.swift",
          ("    public static let liquidGlassAvailable: Bool = {\n",
           "    public static let telenokPlates: Bool = ProcessInfo.processInfo.environment[\"TELENOK_PLATES\"] != nil\n"
           "    public static let liquidGlassAvailable: Bool = {\n        if telenokPlates {\n            return false\n        }\n", 1))
-    edit("packages/TGUIKit/Sources/LiquidGlassView.swift",
+    edit("packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift",
          # forceBlur asks for a blur by name (over photos and video): it stays a blur. So does a Mac without glass.
-         ("            if newState.blurEnabled {\n",
-          "            if newState.blurEnabled && (forceBlur || !(System.telenokPlates || System.liquidGlassAvailable)) {\n", 1),
+         ("            } else if newState.blurEnabled {\n",
+          "            } else if newState.blurEnabled && (forceBlur || !(System.telenokPlates || System.liquidGlassAvailable)) {\n", 1),
          ("                solid.backgroundColor = presentation.colors.background\n",
           "                solid.backgroundColor = LiquidGlassView.plate(presentation.colors)\n", 1),
          ("            solid.layer?.backgroundColor = palette.background.cgColor\n",

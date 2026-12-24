@@ -58,6 +58,8 @@ screens() {
 }
 screens telenok "$app/Contents/MacOS/Telenok"
 cp ~/Library/Logs/DiagnosticReports/Telenok* "$out/" 2>/dev/null
+# The same app in Telegram's own blue.
+[ -n "${BLUE:-}" ] && { export TELENOK_BLUE=1; screens telenok-blue "$app/Contents/MacOS/Telenok"; unset TELENOK_BLUE; }
 # The same app with plates in place of the glass, for builds that know the switch.
 [ -n "${PLATES:-}" ] && { export TELENOK_PLATES=1; screens telenok-plates "$app/Contents/MacOS/Telenok"; unset TELENOK_PLATES; }
 
