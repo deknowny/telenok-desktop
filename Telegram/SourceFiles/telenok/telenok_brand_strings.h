@@ -29,4 +29,8 @@ void ForEachBrandValue(
 	const QString &languageId,
 	Fn<void(const QByteArray &key, const QByteArray &value)> callback);
 
+// Telenok's own texts are in English and in Russian, as on iOS only these two
+// are in the language list and are suggested.
+[[nodiscard]] bool LanguageOffered(const QString &languageId);
+
 } // namespace Telenok

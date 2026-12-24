@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_common.h"
 #include "spellcheck/spellcheck_types.h"
 #include "storage/localstorage.h"
+#include "telenok/telenok_brand_strings.h"
 #include "ui/accessible/ui_accessible_item.h"
 #include "ui/boxes/choose_language_box.h"
 #include "ui/boxes/confirm_box.h"
@@ -271,6 +272,10 @@ std::pair<Languages, Languages> PrepareLists() {
 	const auto current = Lang::LanguageIdOrDefault(Lang::Id());
 	auto official = Lang::CurrentCloudManager().languageList();
 	auto recent = Local::readRecentLanguages();
+	recent.erase(ranges::remove_if(recent, [&](const Language &language) {
+		return (language.id != current)
+			&& !Telenok::LanguageOffered(language.id); // Telenok.
+	}), end(recent));
 	ranges::stable_partition(recent, [&](const Language &language) {
 		return (language.id == current);
 	});

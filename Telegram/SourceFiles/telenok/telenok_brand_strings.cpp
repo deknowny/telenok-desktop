@@ -167,4 +167,8 @@ void ForEachBrandValue(
 	}
 }
 
+bool LanguageOffered(const QString &languageId) {
+	return (languageId == u"en"_q) || (languageId == u"ru"_q);
+}
+
 } // namespace Telenok

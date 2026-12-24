@@ -7,6 +7,7 @@
 # appear. Screens (best effort, every step is attempted; the whole screen):
 #   01-start           first screen: the guest feed (log-in card, the feed)
 #   02-settings        the log-in column's menu button: language, connection/proxy
+#   02-settings-language  the language list: English and Russian only
 #   03-settings-closed after Escape
 #   04-next            Enter: the QR login screen
 #   05-phone           a second start, "Log in by phone number" of the guest screen
@@ -66,6 +67,11 @@ shot 01-start
 click 29 59                         # under the title bar: the log-in column's menu button
 sleep 3
 shot 02-settings
+click 349 146                       # "Language"
+sleep 6
+shot 02-settings-language
+xdotool key --window "$WIN" Escape
+sleep 2
 xdotool key --window "$WIN" Escape
 sleep 2
 shot 03-settings-closed
