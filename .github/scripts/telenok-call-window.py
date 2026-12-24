@@ -1115,23 +1115,64 @@ async def run(binary, sources, folder, out, mode="run"):
         # A shadow of the window may be a part of it.
         edge = (at["WIDTH"] - 1120) // 2 if at["WIDTH"] > 1120 else 0
         left, top, right = at["X"] + edge, at["Y"] + edge, at["X"] + at["WIDTH"] - edge
-        await click(right - 40, top + 24 + 18)
+        await click(right - 50, top + 50)
+        await press("Отключить", "Disable")
         await away()
         screen.shot("no-reader-line")
         if named(a, "Поделиться контактом"):
-            for one in ("Закрыть", "Close"):
-                if named(a, one):
-                    await press(one)
-                    break
-            else:
-                await click(right - 27, top + 24 + 27)
+            await click(right - 36, top + 59)
         await away()
         screen.shot("dark")
-        await click(left + 25, top + 24 + 25)
-        await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
-        subprocess.run(["xdotool", "key", "Escape"], check=False)
+
+        async def end_of_list(name):
+            wheel(left + 200, top + 400, 30)
+            await away()
+            screen.shot(name)
+            wheel(left + 200, top + 400, 30, button=4)
+
+        async def night():
+            await click(left + 36, top + 59)
+            await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
+            subprocess.run(["xdotool", "key", "Escape"], check=False)
+            await away()
+
+        async def chat_settings(name):
+            await press("Профиль", "Настройки")
+            await press(telegram.russian["lng_settings_section_chat_settings"]["value"])
+            await away()
+            screen.shot(name)
+
+        await end_of_list("end-dark")
+        await chat_settings("settings-dark")
+        subprocess.run(["xdotool", "key", "--delay", "500", "Escape", "Escape"], check=False)
+        await asyncio.sleep(1)
+        await night()
+        await press("Лена")
         await away()
         screen.shot("light")
+        await end_of_list("end-light")
+        await chat_settings("settings-light")
+        old = a.process.pid
+        await press("Как в Telegram")
+        screen.shot("restart")
+        await press(telegram.russian["lng_settings_restart_now"]["value"], "Restart")
+        for _ in range(60):
+            found = subprocess.run(["pgrep", "-x", a.binary.name], capture_output=True, text=True,
+                                   check=False).stdout.split()
+            fresh = [int(one) for one in found if int(one) != old]
+            if fresh and a.process.poll() is not None:
+                a.process = Restarted(fresh[-1])
+                a.processes.append(a.process)
+                break
+            await asyncio.sleep(0.5)
+        else:
+            raise Failed("no restart after the change of the look")
+        await asyncio.sleep(8)
+        await press("Лена")
+        await away()
+        screen.shot("telegram-light")
+        await night()
+        screen.shot("telegram-dark")
 
     if mode == "numbers":
         telegram.waiting = []
