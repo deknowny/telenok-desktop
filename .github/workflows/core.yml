@@ -16,11 +16,19 @@ jobs:
           curl -fsSL -o flatc https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/ec221d8560/scripts/flatc
           chmod +x flatc
           xcrun swiftc --version
+      - name: Generate the API from the public schema
+        run: |
+          mkdir -p "$PWD/api/Tests"
+          O="$PWD/api"
+          S="$PWD/ios/submodules/TelegramApi/swift_scheme.tl"
+          cd ios/build-system/SwiftTL
+          swift run -c release SwiftTL "$S" "$O" --swift-file-count=44 --schema-data-output="$O" --fixtures-output="$O/Tests/SchemaFixtures.swift" 2>&1 | tail -5
+          ls "$O" | wc -l
       - name: Compile core for macOS
         run: |
           set -o pipefail
           python3 core/graph.py ios graph.json //submodules/MTProtoRustEngine:MTHellEngine //submodules/TelegramVoip:TelegramVoip > graph.txt
-          python3 core/compile.py ios graph.json out ./flatc | tee summary.txt
+          python3 core/compile.py ios graph.json out ./flatc api | tee summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

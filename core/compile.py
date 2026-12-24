@@ -1,6 +1,6 @@
 """Compile the core modules of the public telenok-ios snapshot for macOS, module by module. Headers only, no closed library."""
 import json,os,re,subprocess,sys,time,collections
-R=os.path.abspath(sys.argv[1]); T=json.load(open(sys.argv[2])); O=os.path.abspath(sys.argv[3]); FLATC=os.path.abspath(sys.argv[4])
+R=os.path.abspath(sys.argv[1]); T=json.load(open(sys.argv[2])); O=os.path.abspath(sys.argv[3]); FLATC=os.path.abspath(sys.argv[4]); API=os.path.abspath(sys.argv[5])
 os.makedirs(O+'/mod',exist_ok=True); os.makedirs(O+'/log',exist_ok=True)
 mm=[]
 for ffi in ('MTHellEngineFFI','MTHellMediaFFI','MTHellCallsFFI','MTHellTde2eFFI'):
@@ -26,6 +26,9 @@ inc=['-I',O+'/mod','-Xcc','-fmodule-map-file='+O+'/module.modulemap','-Xcc','-fm
 rows=[]
 for m in order:
     t=by[m]; src=flat if m=='TlkFlatCodec' else [R+'/'+f for f in t['swift']]
+    if m=='Palinunob': src+=[API+'/'+f for f in sorted(os.listdir(API)) if f.endswith('.swift')]
+    # As the snapshot's own Package.swift for macOS does.
+    if m=='Vokibup': src=[f for f in src if not f.endswith(('/IpcGroupCallContext.swift','/OngoingCallContext.swift'))]
     if not src: continue
     log=f'{O}/log/{m}.log'; t0=time.time()
     base=['xcrun','swiftc','-swift-version','5','-parse-as-library','-target','arm64-apple-macosx13.0','-module-name',m,'-Onone','-wmo','-num-threads','3',*[x for c in t['copts'] if c.startswith('-D') for x in [c]],*['-D'+d for d in t['defines']],*inc]
@@ -38,6 +41,6 @@ for m in order:
     errs=sorted(set(re.findall(r'^(/\S.*?\.swift:\d+:\d+: error: .*)$',txt,re.M)))
     rows.append((m,len(src),p.returncode,len(errs),round(time.time()-t0)))
     print(f'{"OK  " if not p.returncode else "FAIL"} {m:26} files {len(src):4} errors {len(errs):4} {rows[-1][4]}s module={"yes" if os.path.exists(f"{O}/mod/{m}.swiftmodule") else "NO"}',flush=True)
-    for e in errs[:12]: print('     ',e.replace(R+'/',''))
+    for e in errs[:60]: print('     ',e.replace(R+'/',''))
     if p.returncode and not errs: print('      '+txt[-600:])
 print('TOTAL',sum(1 for r in rows if not r[2]),'of',len(rows),'modules compile for macOS')
