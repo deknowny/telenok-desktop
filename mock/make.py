@@ -33,7 +33,9 @@ CSS = """
 .i{display:block;flex:none;background:var(--c,var(--ico));-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
 .new{position:absolute;right:9px;top:9px}
 .s{position:absolute;top:50px;left:10px;right:10px;height:30px;border-radius:15px;box-shadow:inset 0 0 0 1px var(--line);color:var(--sec);display:flex;align-items:center;justify-content:center;gap:7px}
-.rows{position:absolute;top:90px;left:0;right:0}
+.rows{position:absolute;top:90px;left:0;right:0}.wf .rows{top:124px}
+.fo{position:absolute;top:88px;left:10px;right:0;height:30px;display:flex;gap:2px;overflow:hidden;color:var(--sec);font-weight:500;white-space:nowrap}.fo span{flex:none;display:flex;align-items:center;gap:5px;height:28px;border-radius:14px;padding:0 9px}.fo .on{background:var(--tsel);color:var(--acc)}
+.fo em{font:500 11px/16px -apple-system,Inter,sans-serif;background:var(--ub);color:var(--uf);border-radius:8px;padding:0 5px}.fo em.mu{background:var(--mb);color:#fff}
 .row{position:relative;height:70px}.row:after{content:"";position:absolute;left:70px;right:0;bottom:0;height:1px;background:var(--line)}
 .av{border-radius:50%;color:#fff;font-weight:600;display:grid;place-items:center;flex:none}.calm .av{filter:saturate(.8) brightness(.93)}.light .av{filter:none}
 .row .av{position:absolute;left:10px;top:10px;width:50px;height:50px;font-size:20px}
@@ -74,7 +76,8 @@ def rows():
         k = " sel" if i == 0 else ""
         o += f'<div class="row{k}{" hb" if b else ""}">{av(l,c)}<span class="n">{n}</span><span class="x">{x}</span><span class="d">{t}</span>' + (f'<span class="b{" mu" if n=="Работа" else ""}">{b}</span>' if b else "") + "</div>"
     return f'<div class="rows">{o}</div>'
-def desk(v, th):
+FO = '<div class="fo"><span class="on">Все<em>12</em></span><span>Семья<em>3</em></span><span>Работа<em class="mu">6</em></span><span>Каналы</span><span>Учёба</span></div>'
+def desk(v, th, fo=False):
     t = T["now" if v == "now" else th]; px = 92 if v == "3" else 8; cls = f'{"" if v=="now" else "calm"} {th}'
     st = ";".join(f"--{k}:{x}" for k, x in t.items()) + f";--px:{px}px"
     tabs = {"now": 'four', "1": 'four', "2": "low", "3": "side"}[v]
@@ -86,8 +89,8 @@ def desk(v, th):
     rail = f'<div class="rail"><span class="on">{ic("chats",42,"var(--acc)",28)}<span>Чаты</span><span class="tb">12</span></span><span>{ic("calls",42,"",28)}<span>Звонки</span></span><span>{ic("contacts",42,"",28)}<span>Контакты</span></span><span class="end">{av("В","v")}<span>Профиль</span></span></div>' if v == "3" else ""
     lights = "".join(f'<span class="tl" style="left:{x}px;background:{c}"></span>' for x, c in ((18 if v != "3" else 17, "#ff5f57"), (41 if v != "3" else 39, "#febc2e"), (64 if v != "3" else 61, "#28c840")))
     ms = "".join(f'<div class="m{" o" if o else ""}">{x}<i>{t2}{CK if o else ""}</i></div>' for o, x, t2 in MS)
-    return f'''<div class="desk {cls}" style="{st}"><div class="sh"></div><div class="win">{rail}{lights}<div class="pane {tabs}"><div class="t">Чаты</div><div class="new">{ic("new",30,"var(--acc)")}</div>
-<div class="s">{ic("search",12,"var(--sec)")}Поиск (⌘K)</div>{rows()}{bar}</div>
+    return f'''<div class="desk {cls}" style="{st}"><div class="sh"></div><div class="win">{rail}{lights}<div class="pane {tabs}{" wf" if fo else ""}"><div class="t">Чаты</div><div class="new">{ic("new",30,"var(--acc)")}</div>
+<div class="s">{ic("search",12,"var(--sec)")}Поиск (⌘K)</div>{FO if fo else ""}{rows()}{bar}</div>
 <div class="r"><div class="pl hd">{av("Л","g")}<div><b>Лена</b><i>в сети</i></div></div><div class="pl ac">{ic("call",30,"var(--pt)")}{ic("find",30,"var(--pt)")}{ic("more",30,"var(--pt)")}</div>
 <div class="ms"><span class="sv">Сегодня</span>{ms}</div><div class="pl cp at">{ic("attach",28)}</div><div class="pl cp in">Написать сообщение…{ic("emoji",28)}</div><div class="pl cp mi">{ic("voice",28)}</div></div></div></div>'''
 CAP = {"now": ("Сейчас", "первая сборка"), "1": ("1. Родной вид Telegram", "только наши цвета и имя"), "2": ("2. Низкая плашка", "звонки, чаты и профиль, мягкая тень"), "3": ("3. Разделы слева", "список чатов на всю высоту")}
@@ -99,4 +102,6 @@ for th in ("dark", "light"):
         (D / f"desk-{v}-{th}.html").write_text(page(desk(v, th))); JOBS.append((f"desk-{v}-{th}", 1600, 900, 2))
     (D / f"list-{th}.html").write_text(page(f'<div class="sheet{" li" if th=="light" else ""}">' + "".join(f'<div class="cap">{CAP[v][0]} <span>· {CAP[v][1]} · макет</span></div>{desk(v,th)}' for v in vs) + "</div>"))
     JOBS.append((f"list-{th}", 1600, 976 * len(vs), 1))
+for th in ("dark", "light"):
+    (D / f"desk-3-folders-{th}.html").write_text(page(desk("3", th, True))); JOBS.append((f"desk-3-folders-{th}", 1600, 900, 2))
 (D / "jobs.txt").write_text("\n".join(" ".join(map(str, j)) for j in JOBS))
