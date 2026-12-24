@@ -20,6 +20,7 @@ namespace {
 // The cloud theme has only a file for iOS, so Desktop has its own, made by
 // .github/scripts/telenok-rum-highlight.py with the same colors.
 constexpr auto kTheme = ":/gui/rum-highlight.tdesktop-theme"_cs;
+constexpr auto kDayTheme = ":/gui/rum-highlight-day.tdesktop-theme"_cs;
 
 // The app is as installed: its stock look, day or night after the system.
 [[nodiscard]] bool NothingChosen() {
@@ -55,13 +56,17 @@ void PutOnFirstTheme() {
 	}
 	const auto path = kTheme.utf16();
 
-	// The theme is one for day and night, so it doesn't follow the system.
+	// The dark one is always the first, so it doesn't follow the system.
 	Core::App().settings().setSystemDarkModeEnabled(false);
+
+	// The day one is kept for the time the night mode is turned off.
 	if (IsNightMode()) {
-		ApplyDefaultWithPath(path);
+		ToggleNightMode(kDayTheme.utf16());
 	} else {
-		ToggleNightMode(path);
+		ApplyDefaultWithPath(kDayTheme.utf16());
 	}
+	KeepApplied();
+	ToggleNightMode(path);
 	KeepApplied();
 	if (Background()->themeObject().pathAbsolute != path) {
 		LOG(("Theme Error: could not put on '%1'.").arg(path));

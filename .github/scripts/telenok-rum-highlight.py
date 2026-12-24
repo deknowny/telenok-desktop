@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Makes Telegram/Resources/rum-highlight.tdesktop-theme: the owner's «Rum Highlight» for Desktop (OD-426).
+"""Makes Telegram/Resources/rum-highlight.tdesktop-theme: the owner's «Rum Highlight» for Desktop (OD-426),
+and rum-highlight-day.tdesktop-theme, the same look for the day.
 
 The cloud theme has a file for iOS only, so its colours are here by hand, under Desktop's names. The rest comes from the
 night base: its blue greys become plain greys, its blue accents become the theme's accent.
 
-    telenok-rum-highlight.py          writes the theme
-    telenok-rum-highlight.py --check  fails when the file is not what this script writes
+    telenok-rum-highlight.py          writes the themes
+    telenok-rum-highlight.py --check  fails when a file is not what this script writes
 """
 import binascii
 import colorsys
@@ -18,7 +19,6 @@ import zipfile
 import zlib
 
 RESOURCES = pathlib.Path(__file__).resolve().parents[2] / "Telegram/Resources"
-BASE, THEME = RESOURCES / "night-custom-base.tdesktop-theme", RESOURCES / "rum-highlight.tdesktop-theme"
 
 ACCENT = "67648c"
 LINK = "b4b0dc"  # The accent as a text: ACCENT itself is too dark to read.
@@ -116,6 +116,81 @@ COLORS = {
 }
 
 
+# The day. Its accent is darker, to be read as a text over white.
+DAY_ACCENT = "5b5788"
+DAY_CHAT = "ffffff"
+DAY_LIST = "f7f7f9"
+DAY_FIELD = "ececf0"
+DAY_TEXT = "1f1f24"
+DAY_GREY = "666670"
+DAY_CHOSEN = "e7e7ed"
+DAY_LINE = "e6e6eb"
+DAY_IN = "f0f0f4"
+DAY_OUT = "e4e2f2"
+DAY_BADGE = "6a66a0"
+
+DAY_COLORS = {
+    # The window and its lists.
+    "windowFg": DAY_TEXT, "windowFgOver": DAY_TEXT, "windowBoldFg": DAY_TEXT, "windowBoldFgOver": DAY_TEXT,
+    "windowSubTextFg": DAY_GREY, "windowSubTextFgOver": DAY_GREY, "windowActiveTextFg": DAY_ACCENT,
+    "windowBgActive": DAY_BADGE, "windowBgOver": "f2f2f5", "windowBgRipple": DAY_LINE, "shadowFg": DAY_LINE,
+    "titleBg": DAY_LIST, "titleBgActive": DAY_LIST, "titleButtonBgActive": DAY_LIST,
+    "titleButtonCloseBgActive": DAY_LIST, "titleFg": DAY_GREY, "titleFgActive": DAY_TEXT,
+    "boxTitleFg": DAY_TEXT, "boxTitleAdditionalFg": DAY_GREY, "boxDividerBg": DAY_LIST,
+    "menuIconFg": DAY_GREY, "menuIconFgOver": DAY_TEXT, "emojiIconFg": DAY_GREY, "emojiPanCategories": DAY_LIST,
+    "placeholderFg": DAY_GREY, "placeholderFgActive": DAY_GREY,
+    "filterInputInactiveBg": DAY_FIELD, "filterInputActiveBg": DAY_FIELD, "filterInputBorderFg": DAY_FIELD,
+    "contactsStatusFg": DAY_GREY, "contactsStatusFgOver": DAY_GREY, "contactsStatusFgOnline": DAY_ACCENT,
+    "sideBarBg": "ededf1", "sideBarBgActive": "dfdfe6", "sideBarBgRipple": "d5d5dd",
+    "sideBarTextFg": DAY_GREY, "sideBarIconFg": DAY_GREY,
+    "sideBarTextFgActive": DAY_ACCENT, "sideBarIconFgActive": DAY_ACCENT,
+    "sideBarBadgeBg": DAY_BADGE, "sideBarBadgeBgMuted": "70707a",
+    # The list of chats.
+    "dialogsBg": DAY_LIST, "dialogsBgOver": "efeff3", "dialogsRippleBg": DAY_LINE,
+    "dialogsBgActive": DAY_CHOSEN, "dialogsRippleBgActive": "dcdce4",
+    "dialogsNameFg": DAY_TEXT, "dialogsNameFgOver": DAY_TEXT, "dialogsNameFgActive": DAY_TEXT,
+    "dialogsTextFg": DAY_GREY, "dialogsTextFgOver": DAY_GREY, "dialogsTextFgActive": "5f5f69",
+    "dialogsDateFg": DAY_GREY, "dialogsDateFgOver": DAY_GREY, "dialogsDateFgActive": "5f5f69",
+    "dialogsTextFgService": DAY_ACCENT, "dialogsTextFgServiceOver": DAY_ACCENT,
+    "dialogsTextFgServiceActive": DAY_ACCENT, "dialogsArchiveFg": DAY_GREY, "dialogsArchiveFgOver": DAY_GREY,
+    "dialogsDraftFg": "c23b2b", "dialogsDraftFgActive": "b93628",
+    "dialogsMenuIconFg": DAY_GREY, "dialogsMenuIconFgOver": DAY_TEXT,
+    "dialogsUnreadBg": DAY_BADGE, "dialogsUnreadBgOver": DAY_BADGE, "dialogsUnreadBgActive": DAY_BADGE,
+    # One color of the text is for both badges, so the muted one can't be light.
+    "dialogsUnreadBgMuted": "70707a", "dialogsUnreadBgMutedOver": "70707a", "dialogsUnreadBgMutedActive": "70707a",
+    "dialogsUnreadFg": "ffffff", "dialogsUnreadFgOver": "ffffff", "dialogsUnreadFgActive": "ffffff",
+    "dialogsSentIconFg": DAY_ACCENT, "dialogsSentIconFgOver": DAY_ACCENT, "dialogsSentIconFgActive": DAY_ACCENT,
+    "dialogsSendingIconFg": DAY_GREY, "dialogsSendingIconFgActive": DAY_GREY,
+    "dialogsOnlineBadgeFg": "3f9a48", "dialogsOnlineBadgeFgActive": "3f9a48",
+    "dialogsVerifiedIconBgActive": DAY_BADGE, "dialogsVerifiedIconFgActive": "ffffff",
+    # A chat.
+    "historyTextInFg": DAY_TEXT, "historyTextOutFg": DAY_TEXT,
+    "msgInBg": DAY_IN, "msgInBgSelected": "d3d0e6", "msgOutBg": DAY_OUT, "msgOutBgSelected": "ccc8e4",
+    "msgInShadow": "00000000", "msgInShadowSelected": "00000000",
+    "msgOutShadow": "00000000", "msgOutShadowSelected": "00000000",
+    "msgInDateFg": DAY_GREY, "msgInDateFgSelected": DAY_TEXT,
+    "msgOutDateFg": "5b5875", "msgOutDateFgSelected": DAY_TEXT,
+    "msgServiceBg": "f4f4f7", "msgServiceFg": "5f5f69", "msgServiceBgSelected": "d3d0e6",
+    "historyLinkInFg": DAY_ACCENT, "historyLinkOutFg": DAY_ACCENT,
+    "historyUnreadBarBg": DAY_LIST, "historyUnreadBarFg": DAY_GREY,
+    "historyScrollBarBg": "00000040", "historyScrollBarBgOver": "0000005c",
+    "historyScrollBg": "0000000f", "historyScrollBgOver": "00000018",
+}
+
+
+def day(name, value):
+    """A colour of the day base in this theme: blue and the green of what is sent become the accent."""
+    if not value.startswith("#") or KEPT.match(name) or name.startswith(("mediaview", "call", "groupCall")):
+        return value
+    hue, light, saturation = colorsys.rgb_to_hls(*(int(value[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    sent = 60 <= hue * 360 < 170 and ("Out" in name or name.startswith("history"))
+    if saturation < 0.05 or not (sent or 185 <= hue * 360 <= 225):
+        return value
+    accent = colorsys.rgb_to_hls(*(int(DAY_ACCENT[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    red, green, blue = colorsys.hls_to_rgb(accent[0], max(light - 0.06, accent[1]), min(saturation, 0.3))
+    return "#%02x%02x%02x" % tuple(round(one * 255) for one in (red, green, blue)) + value[7:]
+
+
 def mapped(name, value):
     """A colour of the night base in this theme: no blue left."""
     if not value.startswith("#") or KEPT.match(name):
@@ -132,10 +207,10 @@ def mapped(name, value):
     return "#" + "".join("%02x" % min(255, round(one * more)) for one in accent) + alpha
 
 
-def palette():
-    with zipfile.ZipFile(BASE) as base:
+def palette(base_name, colors, mapped):
+    with zipfile.ZipFile(RESOURCES / base_name) as base:
         text = base.read("colors.tdesktop-theme").decode()
-    left = dict(COLORS)
+    left = dict(colors)
     lines = ["// Rum Highlight. Made by .github/scripts/telenok-rum-highlight.py, not by hand."]
     for name, value in re.findall(r"^(\w+): ([^;]+);", text, re.M):
         lines.append("%s: %s;" % (name, "#" + left.pop(name) if name in left else mapped(name, value)))
@@ -144,30 +219,38 @@ def palette():
     return "\n".join(lines) + "\n"
 
 
-def plain(side=64):
+def plain(color, side=64):
     """The wallpaper: one colour."""
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", binascii.crc32(kind + data))
-    rows = zlib.compress((b"\0" + bytes.fromhex(CHAT) * side) * side, 9)
+    rows = zlib.compress((b"\0" + bytes.fromhex(color) * side) * side, 9)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", rows) + chunk(b"IEND", b""))
 
 
-def files():
-    return {"colors.tdesktop-theme": palette().encode(), "background.png": plain()}
+THEMES = {
+    "rum-highlight.tdesktop-theme": ("night-custom-base.tdesktop-theme", COLORS, mapped, CHAT),
+    "rum-highlight-day.tdesktop-theme": ("day-custom-base.tdesktop-theme", DAY_COLORS, day, DAY_CHAT),
+}
 
 
-def write():
+def files(name):
+    base, colors, mapper, chat = THEMES[name]
+    return {"colors.tdesktop-theme": palette(base, colors, mapper).encode(), "background.png": plain(chat)}
+
+
+def write(name):
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as theme:
-        for name, content in files().items():
-            theme.writestr(zipfile.ZipInfo(name, (2026, 12, 24, 0, 0, 0)), content, zipfile.ZIP_DEFLATED)
-    THEME.write_bytes(data.getvalue())
+        for one, content in files(name).items():
+            theme.writestr(zipfile.ZipInfo(one, (2026, 12, 24, 0, 0, 0)), content, zipfile.ZIP_DEFLATED)
+    (RESOURCES / name).write_bytes(data.getvalue())
 
 
-if sys.argv[1:] == ["--check"]:
-    with zipfile.ZipFile(THEME) as theme:
-        if {name: theme.read(name) for name in theme.namelist()} != files():
-            sys.exit("rum-highlight.tdesktop-theme is not what telenok-rum-highlight.py writes")
-else:
-    write()
+for name in THEMES:
+    if sys.argv[1:] == ["--check"]:
+        with zipfile.ZipFile(RESOURCES / name) as theme:
+            if {one: theme.read(one) for one in theme.namelist()} != files(name):
+                sys.exit(name + " is not what telenok-rum-highlight.py writes")
+    else:
+        write(name)

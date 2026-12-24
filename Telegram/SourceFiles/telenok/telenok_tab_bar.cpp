@@ -190,7 +190,7 @@ TabBar::Layout TabBar::computeLayout(int width) const {
 				: 0)
 			+ (result.badge
 				? (st::telenokTabBarBadgeSkip
-					+ st::normalFont->width(_badge))
+					+ st::semiboldFont->width(_badge))
 				: 0);
 	};
 	if (pill() > key.width()) {
@@ -304,8 +304,8 @@ void TabBar::paintChats(QPainter &p) {
 	}
 	if (_layout.badge) {
 		left += st::telenokTabBarBadgeSkip;
-		p.setPen(st::windowSubTextFg);
-		text(st::normalFont, _badge);
+		p.setPen(accent);
+		text(st::semiboldFont, _badge);
 	} else if (!_badge.isEmpty()) {
 		// No place for the count, only a sign that there is something.
 		const auto size = int(st::telenokTabBarBadge);
