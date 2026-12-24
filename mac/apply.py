@@ -82,7 +82,7 @@ def theme():
 
 # --- Name. ---
 
-ENGLISH = """Login.QR.Title Login.New.PhoneNumber 1Xt-HY-uBw.title 4sb-4s-VLi.title 5kV-Vb-QxS.title Cag-YX-WT6.title uQy-DD-JDr.title
+ENGLISH = """Login.New.PhoneNumber 1Xt-HY-uBw.title 4sb-4s-VLi.title 5kV-Vb-QxS.title Cag-YX-WT6.title uQy-DD-JDr.title
 StorageUsage.TelegramUsage.Text StorageUsage.TelegramUsage.Empty StorageUsage.Calculating Passcode.TurnOnDescription
 ShareExtension.Unauthorized.Description FastSettings.LockTelegram Passcode.SettingsViewController.LockTelegram
 RequestAcces.Error.HaveNotAccess.Call RequestAcces.Error.HaveNotAccess.VideoMessages
@@ -95,7 +95,6 @@ CrashRecovery.CheckingDetail CrashRecovery.Description CrashRecovery.Failed Cras
 CrashRecovery.Quit CrashRecovery.ResetInfo CrashRecovery.Title CrashRecovery.UpToDateDetail CrashRecovery.Update
 CrashReport.CardTitle LiteMode.Key.liquidGlass.Title""".split()
 RUSSIAN = {
-    "Login.QR.Title": "Вход в Телёнок по QR-коду",
     "Login.New.PhoneNumber": "Введите номер вашего Telegram.\\nКод придёт туда, а не в СМС",
     "1Xt-HY-uBw.title": "Телёнок", "uQy-DD-JDr.title": "Телёнок",
     "4sb-4s-VLi.title": "Завершить Телёнок", "5kV-Vb-QxS.title": "О приложении Телёнок",

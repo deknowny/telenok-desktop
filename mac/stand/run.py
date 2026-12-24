@@ -42,7 +42,32 @@ def strings(path):
     return result
 
 
+# Minutes ago, whose (True is the account's own), the text; the fifth answers the third.
+TALK = ((52, False, "Привет! Вы в субботу на каток идёте?"), (51, True, "Привет! Идём, если не растает"),
+        (50, False, "Обещают минус четыре, так что лёд будет"),
+        (49, False, "Коньки можно взять там, но лучше приехать к открытию: днём очередь"),
+        (44, True, "Отлично, тогда к одиннадцати"), (43, True, "Возьму термос с чаем и мандарины"),
+        (41, False, "А я испеку печенье, с корицей или с апельсином?"), (38, True, "С корицей, конечно"),
+        (37, False, "Договорились 🙂"), (19, False, "Созвонимся вечером? Расскажу про билеты"),
+        (12, True, "Давай в восемь, я наберу"))
+
+
 class Telegram(telenok_stand_showcase.Telegram):
+    began = int(time.time())
+
+    def talk(self, person):
+        lines = [{**self.text(person), "id": 1 + i, "out": mine == (person == self.people[0]),
+                  "from_id": self.peer(self.people[0 if mine else 1]), "date": self.began - 60 * ago, "message": text}
+                 for i, (ago, mine, text) in enumerate(TALK)]
+        lines[4]["reply_to"] = {"_": "messageReplyHeader", "reply_to_msg_id": 3}
+        return lines[::-1]
+
+    def dialog(self, person):
+        return {**super().dialog(person), "read_inbox_max_id": len(TALK), "read_outbox_max_id": len(TALK)}
+
+    def crowd_message(self, i):
+        return {**super().crowd_message(i), "date": self.began - 1500 * (i + 1)}
+
     def on_messages_getHistory(self, session, query):
         """This client bounds what it asks for by max_id, where the desktop's leaves it out."""
         result = super().on_messages_getHistory(session, {**query, "max_id": 0})
