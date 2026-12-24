@@ -21,9 +21,9 @@ namespace Telenok::PhoneEntry {
 [[nodiscard]] QString Digits(const QString &text);
 
 // Whether the country stays whatever number without a code comes: the person
-// chose it (not the app), or it has local numbers of 11 digits that begin with
-// 79 and 89 (Brazil, Indonesia). In the others such a number is a Russian
-// abroad. `known`: the code is a country's.
+// chose it, not the app. `known`: the code is a country's. Where the app
+// guessed it, 11 digits that begin with 79 or 89 are a Russian abroad, except
+// for the real mobiles of Brazil and Indonesia.
 [[nodiscard]] bool KeepsCountry(
 	bool chosen,
 	bool known,
