@@ -162,7 +162,7 @@ class App:
         self.pulse = "unix:%s/pulse.sock" % self.folder
         self.processes = []
         self.process = None
-        self.options = []
+        self.options, self.lang = [], "C.UTF-8"
 
     def spawn(self, *command, env=None, log=None):
         with (self.out / (log or "tools.log")).open("ab") as file:
@@ -199,7 +199,7 @@ class App:
             "prlimit", "--nofile=1024:", str(self.binary), *more, *self.options, "-debug", "-noupdate",
             "-workdir", str(data) + "/",
             env={"PULSE_SERVER": self.pulse, "ALSOFT_DRIVERS": "pulse", "QT_QPA_PLATFORM": "xcb",
-                 "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "HOME": str(self.folder), "LANG": "C.UTF-8",
+                 "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "HOME": str(self.folder), "LANG": self.lang,
                  "TZ": "UTC"},
             log="app-%s.log" % self.name)
         if not more:
@@ -1073,15 +1073,21 @@ async def run(binary, sources, folder, out, mode="run"):
             subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
             await asyncio.sleep(3)
 
-        a.options = ["-scale", "150"]
+        a.options, a.lang = ["-scale", "150"], "ru_RU.UTF-8"
         await a.start(0)
-        await press(telegram.russian["lng_switch_to_this"]["value"], seconds=60)
+        link, begin = (telegram.russian[one]["value"] for one in ("lng_switch_to_this", "lng_start_msgs"))
+        for _ in range(60):  # It may start in Russian by itself.
+            if named(a, begin):
+                break
+            if named(a, link):
+                await press(link)
+            await asyncio.sleep(1)
         screen.shot("start")
         since = len(telegram.events)
-        await press(telegram.russian["lng_start_msgs"]["value"], "Начать общение", "Start Messaging")
+        await press(begin, "Start Messaging")
         await event("entered", 30, since)
         await asyncio.sleep(4)
-        size(1560, 980)
+        size(1340, 980)
         window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(a.process.pid)],
                                 capture_output=True, text=True, check=False).stdout.split()
         for one in window:

@@ -28,7 +28,7 @@ def load(name):
 
 def larger_screen():
     """1920x1080 when the machine's screen can."""
-    script = ("Set-DisplayResolution -Width 1920 -Height 1080 -Force")
+    script = ("Set-DisplayResolution -Width 1920 -Height 1080 -Force; Set-Culture ru-RU")
     subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=60)
     time.sleep(3)
     user = ctypes.windll.user32
@@ -73,9 +73,15 @@ async def run(exe, sources, folder, out, russian):
         raise enter.Failed("the app does not show %s" % " / ".join(texts))
 
     try:
-        await press(telegram.russian["lng_switch_to_this"]["value"], seconds=90)
+        link, begin = (telegram.russian[one]["value"] for one in ("lng_switch_to_this", "lng_start_msgs"))
+        for _ in range(60):  # It may start in Russian by itself.
+            if await asyncio.to_thread(screen.place, begin):
+                break
+            if await asyncio.to_thread(screen.place, link):
+                await press(link)
+            await asyncio.sleep(1)
         await asyncio.to_thread(screen.shot, "start")
-        await press(telegram.russian["lng_start_msgs"]["value"], "Начать общение", "Start Messaging")
+        await press(begin, "Start Messaging")
         end = time.monotonic() + 40
         while not any(one["event"] == "entered" for one in telegram.events):
             if time.monotonic() > end:
@@ -83,7 +89,7 @@ async def run(exe, sources, folder, out, russian):
             await asyncio.sleep(0.3)
         await asyncio.sleep(5)
         window = await asyncio.to_thread(screen.window)
-        area = (60, 30, 1560, 980) if large else (10, 10, 1004, 700)
+        area = (60, 30, 1340, 980) if large else (10, 10, 1004, 700)
         ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, *area, 0x0004)
         await asyncio.sleep(3)
         await asyncio.to_thread(screen.shot, "chats")

@@ -7,6 +7,13 @@ name: Telenok call window.
 
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: A JSON list of the scenarios
+        required: false
+      app:
+        description: The key of an app built before on this branch, no build then
+        required: false
   push:
     branches: [claude-desktop-call-window, claude-desktop-invite-rules]
 
@@ -19,6 +26,7 @@ env:
 
 jobs:
   app:
+    if: ${{ !inputs.app }}
     name: App, Linux
     runs-on: ubuntu-latest
     timeout-minutes: 360
@@ -116,9 +124,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - what: showcase
-            command: showcase
+        what: ${{ fromJSON(inputs.what || '["accounts", "wheel", "numbers"]') }}
+    if: ${{ !cancelled() && (inputs.app || needs.app.result == 'success') }}
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -137,7 +144,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: app
-          key: ${{ needs.app.outputs.key }}
+          key: ${{ inputs.app || needs.app.outputs.key }}
           fail-on-cache-miss: true
 
       - name: Desktop.
@@ -152,6 +159,7 @@ jobs:
 
       - name: Machine of the stand.
         run: |
+          sudo locale-gen ru_RU.UTF-8 > /dev/null
           sudo useradd --create-home stand
           sudo --preserve-env=GITHUB_ACTIONS /usr/bin/python3 .github/scripts/telenok-call-window.py \
             prepare /opt/stand stand
@@ -171,7 +179,7 @@ jobs:
           sleep 2
           openbox > /opt/out/openbox.log 2>&1 &
           exec /usr/bin/python3 /opt/src/.github/scripts/telenok-call-window.py \
-            ${{ matrix.command }} /opt/src/app/Telenok /opt/src /opt/stand /opt/out
+            ${{ matrix.what }} /opt/src/app/Telenok /opt/src /opt/stand /opt/out
           END
           # sudo here keeps the runner's own XDG folders, closed to the other user.
           sudo -u stand -H env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
