@@ -201,6 +201,8 @@ async def run(exe, sources, folder, out, russian):
         await away()
         await asyncio.to_thread(screen.shot, "telegram-light")
         await night()
+        await press("Лена")  # Escape has closed the chat too.
+        await away()
         await asyncio.to_thread(screen.shot, "telegram-dark")
 
     try:
