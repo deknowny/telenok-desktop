@@ -299,12 +299,21 @@ class Screen:
                 return app.left + (left + right) // 4, (top * 2 + int(part[0][9])) // 4
         return None
 
-    async def wait(self, app, text, seconds=20):
+    def says(self, app, text):
+        """The words may be a part of a longer text: the paragraphs of a sheet are one label. Not for clicks."""
+        wanted = " %s " % " ".join(re.findall(r"\w+", text.lower()))
+        for _, role, name, box, showing in self.nodes(app.process.pid):
+            if showing and box.width > 0 and role in ("label", "list item") and wanted in (
+                    " %s " % " ".join(re.findall(r"\w+", name.lower()))):
+                return box.x + box.width // 2, box.y + box.height // 2
+        return self.read(app, text)
+
+    async def wait(self, app, text, seconds=20, find=None):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             if app.process.poll() is not None:
                 raise Failed("%s ended with %s" % (app.name, app.process.returncode))
-            place = self.place(app, text)
+            place = (find or self.place)(app, text)
             if place:
                 return place
             await asyncio.sleep(0.3)
@@ -586,7 +595,7 @@ async def run(binary, sources, folder, out, mode="run"):
         screen.shot("offered")
         screen.tree(a)
         for text in ("Stand title", "Stand description", "First fact", "Second fact"):
-            if not screen.place(a, text):
+            if not screen.says(a, text):
                 wrong.append("the invitation does not show «%s»" % text)
         counted("shown, not pressed", since, 0, 0)
         await screen.click(a, close)
@@ -601,7 +610,7 @@ async def run(binary, sources, folder, out, mode="run"):
         screen.shot("sent-by-two-quick-presses")
         counted("two quick presses", since, 1, 1)
         for app in (a, b):
-            if not screen.place(app, "Stand invitation 1") and not screen.read(app, "invitation 1"):
+            if not screen.says(app, "Stand invitation 1"):
                 wrong.append("%s does not see the invitation in the chat" % app.name)
 
         since = await refused("CALL_PROTOCOL_LAYER_INVALID")
@@ -621,7 +630,7 @@ async def run(binary, sources, folder, out, mode="run"):
             await asyncio.sleep(1)
             await screen.click(a, button)
             await event("invitation asked", 15, since)
-            await screen.wait(a, "send the invitation", 20)
+            await screen.wait(a, "send the invitation", 20, screen.says)
             screen.shot("failed-" + answer)
             await screen.click(a, "OK")
             await asyncio.sleep(6 if answer == "late" else 2)
@@ -632,7 +641,7 @@ async def run(binary, sources, folder, out, mode="run"):
         since = await refused("PARTICIPANT_VERSION_OUTDATED")
         await asyncio.sleep(1)
         await screen.click(a, button)
-        await screen.wait(a, "send the invitation", 20)
+        await screen.wait(a, "send the invitation", 20, screen.says)
         screen.shot("failed-look-alike")
         await screen.click(a, "OK")
         await asyncio.sleep(2)
