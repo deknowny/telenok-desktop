@@ -326,6 +326,29 @@ def plates():
           "    private var usesGlass: Bool {\n", 1))
 
 
+def card():
+    """The list of chats is a rounded card over the window's background, as in 13.3.0; 13.5.0 put it flush to the edge."""
+    edit("Telegram-Mac/app/ApplicationContext.swift",
+         ("        } else {\n            leftController.insets = NSEdgeInsets()\n        }\n",
+          "        } else {\n            leftController.insets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 0)\n        }\n", 1),
+         ("        appliedChromeMode = mode\n",
+          "        appliedChromeMode = mode\n        leftController.genericView.compactCorners = mode == .compact\n", 1))
+    edit("Telegram-Mac/app/MainViewController.swift",
+         ("    private var backdrop: MainShellBackdrop?\n",
+          "    private var backdrop: MainShellBackdrop?\n\n"
+          "    /// Telenok: the card's corners; none in a window of one column.\n"
+          "    var compactCorners: Bool = false {\n        didSet {\n            applyCornerRadius()\n        }\n    }\n\n"
+          "    private func applyCornerRadius() {\n"
+          "        let radius = MainShellLoomLibrary.shellCornerRadius(compact: compactCorners)\n"
+          "        contentView.layer?.cornerRadius = radius\n"
+          "        backdrop?.update(cornerRadius: radius)\n    }\n", 1),
+         ("        backdrop.update(cornerRadius: 0)\n", "        applyCornerRadius()\n", 1),
+         ("        contentView.layer?.masksToBounds = true\n        addSubview(contentView)\n",
+          "        contentView.layer?.masksToBounds = true\n        addSubview(contentView)\n        applyCornerRadius()\n", 1),
+         ("makeMainShellBackdrop(context: context, cornerRadius: 0)",
+          "makeMainShellBackdrop(context: context, cornerRadius: MainShellLoomLibrary.shellCornerRadius(compact: false))", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -338,3 +361,4 @@ if __name__ == "__main__":
         icon()
         updates()
         plates()
+        card()

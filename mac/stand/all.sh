@@ -28,6 +28,9 @@ run() {
 # The App Store has 13.3.0 yet, and that is the look people know.
 curl -fsSL -m 180 -o "$work/133.zip" https://osx.telegram.org/updates/Telegram-13.3.0.283611.app.zip
 mkdir -p "$work/133"; ditto -x -k "$work/133.zip" "$work/133"
+# Nothing updates itself from here on: everything needed is already taken.
+echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
+sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
 # Its sign-in screens come before the stand takes Telegram's addresses.
 # On a copy: with a network the app updates itself in place, and the stand would then show another version.
 version() { defaults read "$1/Contents/Info" CFBundleShortVersionString; }

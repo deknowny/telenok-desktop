@@ -174,6 +174,16 @@ async def run(app, scheme, prime, russian, out, name):
 
     async def shot(what):
         await asyncio.to_thread(subprocess.run, ["screencapture", "-x", str(out / ("%s-%s.png" % (name, what)))])
+        # The version as the system wrote it down when this very process started.
+        told = await asyncio.to_thread(subprocess.run, ["lsappinfo", "info", str(process.pid)], capture_output=True, text=True)
+        build = re.search(r'Version="([^"]+)"', told.stdout)
+        path = re.search(r'bundle path="([^"]+)"', told.stdout)
+        short = await asyncio.to_thread(subprocess.run, ["defaults", "read", (path[1] if path else "") + "/Contents/Info",
+                                        "CFBundleShortVersionString"], capture_output=True, text=True)
+        line = "%s-%s.png %s build %s" % (name, what, short.stdout.strip() or "?", build[1] if build else "?")
+        print("version", line, flush=True)
+        with (out / "versions.txt").open("a") as versions:
+            print(line, file=versions)
 
     async def dark(on):
         await asyncio.to_thread(script, 'tell application "System Events" to tell appearance preferences to set dark mode to %s'
