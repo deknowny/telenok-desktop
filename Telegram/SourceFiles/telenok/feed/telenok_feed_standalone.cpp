@@ -20,6 +20,13 @@ constexpr auto kReplyMaxChars = 140;
 constexpr auto kTailGap = 3600;
 constexpr auto kBoilerplateShare = 0.4;
 constexpr auto kAutopostShare = 0.6;
+
+// An autoposter is told by its posts of the last 30 days before the newest
+// one, when there are at least 8 of them: a channel silent for years that
+// came back as an autoposter kept its old posts' share.
+constexpr auto kAutopostSeconds = 30 * 86400;
+constexpr auto kAutopostRecentPosts = 8;
+
 constexpr auto kRunLimit = 3;
 
 // <w>, <W>, <d>, <s>, <S> and <e> (the end of a word) are spelled out, as in
@@ -167,8 +174,6 @@ struct Profile {
 	auto result = Profile();
 	const auto n = int(cards.size());
 	auto counts = std::map<QString, int>();
-	auto buttons = 0;
-	auto viaBot = 0;
 	auto first = std::numeric_limits<int64>::max();
 	auto last = std::numeric_limits<int64>::min();
 	for (const auto &card : cards) {
@@ -179,8 +184,6 @@ struct Profile {
 		for (const auto &line : own) {
 			++counts[line];
 		}
-		buttons += card.first.buttons ? 1 : 0;
-		viaBot += card.first.viaBot ? 1 : 0;
 		first = std::min(first, card.first.date);
 		last = std::max(last, card.first.date);
 	}
@@ -191,8 +194,24 @@ struct Profile {
 				result.boilerplate.insert(line);
 			}
 		}
-		result.autoposter = (double(buttons) / n >= kAutopostShare)
-			|| (double(viaBot) / n >= kAutopostShare);
+		const auto autoposts = [&](int64 since) {
+			auto judged = 0;
+			auto buttons = 0;
+			auto viaBot = 0;
+			for (const auto &card : cards) {
+				if (card.first.date >= since) {
+					++judged;
+					buttons += card.first.buttons ? 1 : 0;
+					viaBot += card.first.viaBot ? 1 : 0;
+				}
+			}
+			const auto share = double(std::max(buttons, viaBot)) / judged;
+			return std::pair(judged, share >= kAutopostShare);
+		};
+		const auto recent = autoposts(last - kAutopostSeconds);
+		result.autoposter = (recent.first >= kAutopostRecentPosts)
+			? recent.second
+			: autoposts(first).second;
 	}
 	const auto days = (n > 1) ? ((last - first) / 86400.) : 0.;
 	result.wire = (n >= 10)

@@ -588,7 +588,7 @@ void CheckStandalone() {
 	auto file = QFile(QString::fromUtf8(TELENOK_FEED_FILTER_FIXTURES));
 	Expect(file.open(QIODevice::ReadOnly), "fixtures");
 	const auto channels = QJsonDocument::fromJson(file.readAll()).array();
-	ExpectEq(int(channels.size()), 3, "channels");
+	ExpectEq(int(channels.size()), 6, "channels");
 	auto count = 0;
 	for (const auto &entry : channels) {
 		const auto channel = entry.toObject();
@@ -631,7 +631,7 @@ void CheckStandalone() {
 		}
 		ExpectEq(actual.size(), expected.size(), name + " hidden");
 	}
-	ExpectEq(count, 31, "posts");
+	ExpectEq(count, 80, "posts");
 }
 
 // An autoposter's hidden posts came back once older pages, without buttons,
