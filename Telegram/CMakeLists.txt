@@ -2234,6 +2234,8 @@ PRIVATE
     telenok/telenok_connecting_notice.h
     telenok/telenok_first_theme.cpp
     telenok/telenok_first_theme.h
+    telenok/telenok_licenses_box.cpp
+    telenok/telenok_licenses_box.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
     telenok/telenok_look.cpp
