@@ -68,4 +68,16 @@ if [ -n "${NATIVE:-}" ] && curl -fsSL --max-time 180 https://telegram.org/dl/mac
   echo "native $(defaults read /Applications/Telegram.app/Contents/Info CFBundleShortVersionString)"
   screens native /Applications/Telegram.app/Contents/MacOS/Telegram
 fi
+# Telegram Desktop for the Mac is another program with a look of its own; its first screen leads on by Return.
+if [ -n "${NATIVE:-}" ] && curl -fsSL --max-time 180 https://telegram.org/dl/desktop/mac -o "$HOME/desktop.dmg"; then
+  mount="$(hdiutil attach -nobrowse -readonly "$HOME/desktop.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
+  mkdir -p "$HOME/desktop"; ditto "$mount/Telegram.app" "$HOME/desktop/Telegram.app"; hdiutil detach "$mount" >/dev/null
+  echo "desktop $(defaults read "$HOME/desktop/Telegram.app/Contents/Info" CFBundleShortVersionString)"
+  "$HOME/desktop/Telegram.app/Contents/MacOS/Telegram" -AppleLanguages '(ru)' -AppleLocale ru_RU > "$out/desktop.log" 2>&1 &
+  pid=$!
+  sleep 15; window "set frontmost to true"; sleep 2; shot desktop-1-first
+  osascript -e 'tell application "System Events" to key code 36'; sleep 8; shot desktop-2-qr-light
+  dark true; shot desktop-3-qr-dark; dark false
+  kill $pid 2>/dev/null
+fi
 exit 0
