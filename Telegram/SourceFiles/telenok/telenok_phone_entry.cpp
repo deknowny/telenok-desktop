@@ -45,14 +45,27 @@ constexpr auto kLongerThanLocal = 12;
 	return text.startsWith(QLatin1String(with));
 }
 
-// Eleven local digits that begin with 79 or 89 are usual there: +55 79 9...
-// is Sergipe and +55 89 9... is Piaui, +62 is written 89... without its zero.
-[[nodiscard]] bool LocalLooksRussian(const QString &code) {
-	return (code == QLatin1String("55")) || (code == QLatin1String("62"));
-}
-
 [[nodiscard]] QString Seven(const QString &digits) {
 	return QChar('7') + digits.mid(1);
+}
+
+// Eleven digits without a code, 8 912... or 7 912...
+[[nodiscard]] bool IsRussianMobile(const QString &digits) {
+	return (digits.size() == 11)
+		&& (Starts(digits, "89") || Starts(digits, "79"));
+}
+
+// Those of them that are real mobiles of the country. Brazil: the area codes
+// 79 and 89, then the 9 of the mobiles. Indonesia: 895 to 899, the only 89x
+// in use.
+[[nodiscard]] bool IsLocal(const QString &code, const QString &digits) {
+	if (code == QLatin1String("55")) {
+		return Starts(digits, "799") || Starts(digits, "899");
+	}
+	return (code == QLatin1String("62"))
+		&& Starts(digits, "89")
+		&& (digits.size() > 2)
+		&& (digits[2] >= QChar('5'));
 }
 
 [[nodiscard]] bool HasTrunkPrefix(const QString &number) {
@@ -103,7 +116,7 @@ constexpr auto kLongerThanLocal = 12;
 }
 
 // The full number after pasting into the code's field.
-[[nodiscard]] QString PastedInCode(const Insertion &pasted) {
+[[nodiscard]] QString PastedInCode(const Insertion &pasted, bool kept) {
 	const auto &code = pasted.number;
 	const auto digits = Digits(pasted.text);
 	if (StartsWithPlus(pasted.text)) {
@@ -126,7 +139,10 @@ constexpr auto kLongerThanLocal = 12;
 			code,
 			QString(),
 			0,
-			0).value_or(code + digits);
+			0,
+			kept).value_or(code + digits);
+	} else if (!kept && IsRussianMobile(digits) && !IsLocal(code, digits)) {
+		return Seven(digits);
 	}
 	// Local numbers may begin with the digits of the code: +55 55 9....
 	return (digits.startsWith(code) && digits.size() >= kLongerThanLocal)
@@ -148,9 +164,26 @@ QString Digits(const QString &text) {
 	return result;
 }
 
+bool KeepsCountry(bool chosen, bool known, const QString &code) {
+	return known
+		&& (code != QLatin1String("7"))
+		&& chosen;
+}
+
+bool NamesCountry(const QString &text) {
+	const auto digits = Digits(text);
+	return !digits.isEmpty()
+		&& (StartsWithPlus(text)
+			|| (Starts(digits, "00") && digits.size() > 9));
+}
+
 std::optional<QString> AfterTyping(
 		const QString &code,
-		const QString &number) {
+		const QString &number,
+		bool kept) {
+	if (kept) {
+		return std::nullopt;
+	}
 	const auto full = code + number;
 	// +89... is no country: the number was typed with the trunk 8 over an
 	// erased code.
@@ -177,7 +210,8 @@ std::optional<QString> AfterPasting(
 		const QString &code,
 		const QString &number,
 		int start,
-		int end) {
+		int end,
+		bool kept) {
 	const auto digits = Digits(text);
 	if (digits.isEmpty()) {
 		return std::nullopt;
@@ -186,13 +220,11 @@ std::optional<QString> AfterPasting(
 	} else if (Starts(digits, "00") && digits.size() > 9) {
 		return Corrected(digits.mid(2));
 	}
-	if (digits.size() == 11) {
+	if (digits.size() == 11 && !kept && !IsLocal(code, digits)) {
 		const auto trunk = Starts(digits, "8") || Starts(digits, "7");
 		const auto shared = (code == QLatin1String("7"))
 			|| (code == QLatin1String("1"));
-		if ((shared && trunk)
-			|| (!LocalLooksRussian(code)
-				&& (Starts(digits, "89") || Starts(digits, "79")))) {
+		if ((shared && trunk) || IsRussianMobile(digits)) {
 			return Seven(digits);
 		}
 	}
@@ -214,7 +246,7 @@ std::optional<QString> AfterPasting(
 	const auto from = std::clamp(start, 0, size);
 	const auto till = std::clamp(end, from, size);
 	const auto joined = number.left(from) + digits + number.mid(till);
-	return AfterTyping(code, joined).value_or(code + joined);
+	return AfterTyping(code, joined, kept).value_or(code + joined);
 }
 
 std::optional<Insertion> FindPasted(
@@ -244,21 +276,23 @@ std::optional<Fields> AfterNumberEdit(
 		const QString &code,
 		const QString &number,
 		const std::optional<Insertion> &pasted,
-		const CodeOf &codeOf) {
+		const CodeOf &codeOf,
+		bool chosen) {
+	const auto known = !code.isEmpty() && (codeOf(code) == code);
+	const auto kept = KeepsCountry(chosen, known, code);
 	const auto full = pasted
 		? AfterPasting(
 			pasted->text,
 			code,
 			pasted->number,
 			pasted->start,
-			pasted->end)
-		: AfterTyping(code, number);
+			pasted->end,
+			kept)
+		: AfterTyping(code, number, kept);
 	if (!full || *full == code + number) {
 		return std::nullopt;
 	}
-	const auto same = !code.isEmpty()
-		&& full->startsWith(code)
-		&& (codeOf(code) == code);
+	const auto same = known && full->startsWith(code);
 	const auto now = same ? code : codeOf(*full);
 	return Fields{ now, full->mid(now.size()) };
 }
@@ -268,12 +302,17 @@ std::optional<Fields> AfterCodeEdit(
 		const QString &now,
 		int cursor,
 		int selected,
-		const CodeOf &codeOf) {
+		const CodeOf &codeOf,
+		bool chosen) {
 	const auto pasted = FindPasted(was, now, cursor, selected);
 	if (!pasted || Digits(pasted->text).size() <= kMaxCode) {
 		return std::nullopt;
 	}
-	const auto full = PastedInCode(*pasted);
+	const auto &old = pasted->number;
+	const auto known = !old.isEmpty() && (codeOf(old) == old);
+	const auto full = PastedInCode(
+		*pasted,
+		KeepsCountry(chosen, known, old));
 	if (full.size() < kShortestFullNumber) {
 		return std::nullopt;
 	}
