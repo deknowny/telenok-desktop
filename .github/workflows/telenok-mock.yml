@@ -1,0 +1,21 @@
+name: Telenok mock.
+
+on:
+  push:
+    branches: [claude-desktop-mock]
+
+permissions:
+  contents: read
+
+jobs:
+  mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cd .github/mock && python3 make.py && python3 shoot.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mock
+          path: .github/mock/out/
+          retention-days: 7
