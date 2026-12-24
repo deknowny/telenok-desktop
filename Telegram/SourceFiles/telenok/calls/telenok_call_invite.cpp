@@ -57,6 +57,22 @@ void Show(not_null<UserData*> user, object_ptr<Ui::BoxContent> box) {
 		: InviteCopy::Bundled(InviteInRussian(language));
 }
 
+[[nodiscard]] object_ptr<Ui::BoxContent> InviteBox(
+		const InviteCopy &copy,
+		const QString &reason,
+		Fn<void()> send) {
+	return Ui::MakeConfirmBox({
+		.text = reason + u"\n\n"_q + copy.body(),
+		.confirmed = [=](Fn<void()> close) {
+			close();
+			send();
+		},
+		.confirmText = copy.primaryButton,
+		.cancelText = copy.secondaryButton,
+		.title = copy.title,
+	});
+}
+
 void SendInvite(not_null<UserData*> user) {
 	const auto session = &user->session();
 	const auto api = &session->api();
@@ -180,19 +196,19 @@ bool OfferInvite(
 	}
 	const auto copy = CurrentCopy(user->session().userId().bare);
 	const auto weak = base::make_weak(&user->session());
-	Show(user, Ui::MakeConfirmBox({
-		.text = reason + u"\n\n"_q + copy.body(),
-		.confirmed = [=](Fn<void()> close) {
-			close();
-			if (weak) {
-				SendInvite(user);
-			}
-		},
-		.confirmText = copy.primaryButton,
-		.cancelText = copy.secondaryButton,
-		.title = copy.title,
+	Show(user, InviteBox(copy, reason, [=] {
+		if (weak) {
+			SendInvite(user);
+		}
 	}));
 	return true;
+}
+
+void ShowInviteDemo() {
+	Ui::show(InviteBox(
+		InviteCopy::Bundled(InviteInRussian(Lang::Id())),
+		tr::lng_call_error_outdated(tr::now, lt_user, u"Anna"_q),
+		[] {}));
 }
 
 } // namespace Telenok::Calls

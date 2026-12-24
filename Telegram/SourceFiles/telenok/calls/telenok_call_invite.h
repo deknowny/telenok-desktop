@@ -25,4 +25,8 @@ void RefreshInviteCopy();
 	const QString &error,
 	const QString &reason);
 
+// The same sheet without a call, for the CI screenshots: the button only
+// closes it.
+void ShowInviteDemo();
+
 } // namespace Telenok::Calls
