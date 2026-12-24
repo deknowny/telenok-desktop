@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "telenok/feed/telenok_feed_button.h" // Telenok: «Лента».
 #include "telenok/feed/telenok_feed_shown.h"
+#include "telenok/telenok_compose_button.h"
+#include "telenok/telenok_tab_bar.h"
 
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
@@ -289,10 +291,12 @@ Widget::Widget(
 	}, lifetime());
 	rpl::combine(
 		_scroll->heightValue(),
-		_topBarSuggestionHeightChanged.events_starting_with(0)
-	) | rpl::on_next([=](int height, int topBarHeight) {
+		_topBarSuggestionHeightChanged.events_starting_with(0),
+		_tabBarHeight.value()
+	) | rpl::on_next([=](int height, int topBarHeight, int tabBarHeight) {
 		_innerList->setMinimumHeight(height);
-		_inner->setMinimumHeight(height - topBarHeight);
+		_inner->setMinimumHeight(
+			std::max(height - topBarHeight - tabBarHeight, 0));
 		_inner->refresh();
 	}, _innerList->lifetime());
 	_scroll->widthValue() | rpl::on_next([=](int width) {
@@ -341,7 +345,11 @@ Widget::Widget(
 	_inner->mustScrollTo(
 	) | rpl::on_next([=](const Ui::ScrollToRequest &data) {
 		if (_scroll) {
-			_scroll->scrollToY(data.ymin, data.ymax);
+			// The row should not stay under the tab bar.
+			const auto till = (data.ymax > data.ymin)
+				? (data.ymax + _tabBarHeight.current())
+				: data.ymax;
+			_scroll->scrollToY(data.ymin, till);
 		}
 	}, lifetime());
 	_inner->dialogMoved(
@@ -658,6 +666,7 @@ Widget::Widget(
 
 		setupMoreChatsBar();
 		setupDownloadBar();
+		setupTabBar();
 	}
 	setupSwipeBack();
 
@@ -1366,6 +1375,64 @@ void Widget::updateCommunityAddChatButton() {
 	pinToBottom();
 }
 
+void Widget::setupTabBar() {
+	_compose = Telenok::CreateComposeButton(_searchControls, controller());
+	_compose->show();
+
+	if (!controller()->windowId().primary()) {
+		return;
+	}
+	_tabBarPlaceholder = _innerList->add(
+		object_ptr<Ui::RpWidget>(_innerList));
+	const auto placeholder = _tabBarPlaceholder;
+	placeholder->resize(placeholder->width(), 0);
+	placeholder->paintOn([=](QPainter &p) {
+		p.fillRect(placeholder->rect(), st::dialogsBg);
+	});
+	_tabBar = std::make_unique<Telenok::TabBar>(this, controller(), [=] {
+		scrollToDefaultChecked();
+	});
+	trackScroll(_tabBar->mouseArea());
+
+	rpl::merge(
+		Telenok::TelegramTabBarValue() | rpl::to_empty,
+		Telenok::TabBarCallsValue() | rpl::to_empty
+	) | rpl::on_next([=] {
+		updateTabBar();
+	}, lifetime());
+}
+
+void Widget::updateTabBar() {
+	if (!_tabBar) {
+		return;
+	}
+	const auto shown = !Telenok::TelegramTabBar()
+		&& !_showAnimation
+		&& !_openedFolder
+		&& !_openedForum
+		&& !_openedCommunity
+		&& !_childList
+		&& !suggestionsCoverList()
+		&& !searchHidesTopBarContent();
+	const auto taken = _tabBar->place(
+		QRect(0, 0, width(), height() - _bottomSkip),
+		shown);
+	if (_connecting) {
+		_connecting->setBottomSkip(_bottomSkip + taken);
+	}
+	if (_showAnimation || _tabBarHeight.current() == taken) {
+		return;
+	}
+	if (taken < _tabBarHeight.current()) {
+		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
+		_tabBarHeight = taken;
+	} else {
+		_tabBarHeight = taken;
+		_tabBarPlaceholder->resize(_tabBarPlaceholder->width(), taken);
+	}
+	updateScrollUpPosition();
+}
+
 void Widget::setupMoreChatsBar() {
 	if (_layout == Layout::Child) {
 		return;
@@ -1511,7 +1578,9 @@ void Widget::updateScrollUpPosition() {
 	// _scrollToTop is a child widget of _scroll, not me.
 	auto top = anim::interpolate(
 		0,
-		_scrollToTop->height() + st::connectingMargin.top(),
+		(_scrollToTop->height()
+			+ st::connectingMargin.top()
+			+ _tabBarHeight.current()),
 		_scrollToTopShown.value(_scrollToTopIsShown ? 1. : 0.));
 	_scrollToTop->moveToRight(
 		st::historyToDownPosition.x(),
@@ -2590,6 +2659,9 @@ void Widget::startChatsFilterSlide(
 		animation->paintContents(p);
 	});
 	canvas->show();
+	if (_tabBar) {
+		_tabBar->raise();
+	}
 	if (_connecting) {
 		_connecting->raise();
 	}
@@ -2941,6 +3013,9 @@ void Widget::startSlideAnimation(
 		suggestions->setVisible(false);
 	}
 	_scroll->hide();
+	if (_tabBar) {
+		_tabBar->place(QRect(), false);
+	}
 	if (_stories) {
 		_stories->setToggledHidden(true, false);
 	}
@@ -4614,6 +4689,7 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 		!storyHiddenInstant && !hiddenAnimated,
 		storyHiddenInstant ? anim::type::instant : animated);
 	updateTopBarActionsPosition();
+	updateTabBar();
 }
 
 void Widget::updateLoadMoreChatsVisibility() {
@@ -4683,8 +4759,9 @@ void Widget::updateControlsGeometry() {
 		? st::dialogsFilterSkip
 		: (st::dialogsFilterPadding.x() + _mainMenu.toggle->width()))
 		+ st::dialogsFilterPadding.x();
-	const auto filterRight = st::dialogsFilterSkip
-		+ st::dialogsFilterPadding.x();
+	const auto filterRight = _compose
+		? (_compose->width() + 2 * st::dialogsFilterSkip)
+		: (st::dialogsFilterSkip + st::dialogsFilterPadding.x());
 	const auto filterWidth = std::max(ratiow, smallw)
 		- filterLeft
 		- filterRight;
@@ -4724,6 +4801,12 @@ void Widget::updateControlsGeometry() {
 	_searchForNarrowLayout->moveToLeft(
 		searchLeft,
 		st::dialogsFilterPadding.y());
+
+	if (_compose) {
+		_compose->moveToLeft(
+			filterLeft + filterWidth + st::dialogsFilterSkip,
+			(filterAreaHeight - _compose->height()) / 2);
+	}
 
 	auto right = filterLeft + filterWidth;
 	_cancelSearch->moveToLeft(right - _cancelSearch->width(), _search->y());
@@ -4777,8 +4860,9 @@ void Widget::updateControlsGeometry() {
 	putBottomButton(_updateTelegram);
 	putBottomButton(_downloadBar);
 	putBottomButton(_loadMoreChats);
+	_bottomSkip = bottomSkip;
 	if (_connecting) {
-		_connecting->setBottomSkip(bottomSkip);
+		_connecting->setBottomSkip(bottomSkip + _tabBarHeight.current());
 	}
 	if (_layout != Layout::Child) {
 		controller()->setConnectingBottomSkip(bottomSkip);
@@ -4886,6 +4970,7 @@ void Widget::updateControlsGeometry() {
 	if (_scrollToTopIsShown) {
 		updateScrollUpPosition();
 	}
+	updateTabBar();
 
 	if (_childList) {
 		const auto childw = std::max(_narrowWidth, width() - scrollWidth);
