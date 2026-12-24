@@ -1035,6 +1035,19 @@ void CheckPhonePasting() {
 	ExpectEq(PastePhone(u"+49 1511 2345678"_q, u"7"_q), german, "+49");
 	ExpectEq(PastePhone(german, u"49"_q), german, "49, full");
 	ExpectEq(PastePhone(u"15112345678"_q, u"49"_q), german, "49, local");
+	// Local numbers of Brazil and Indonesia that look like Russian ones.
+	ExpectEq(
+		PastePhone(u"79 91234-5678"_q, u"55"_q),
+		u"5579912345678"_q,
+		"55, local 79");
+	ExpectEq(
+		PastePhone(u"89 91234-5678"_q, u"55"_q),
+		u"5589912345678"_q,
+		"55, local 89");
+	ExpectEq(
+		PastePhone(u"896-1234-5678"_q, u"62"_q),
+		u"6289612345678"_q,
+		"62, local 89");
 	ExpectEq(
 		PastePhone(u"2025550123"_q, u"1"_q),
 		u"12025550123"_q,
