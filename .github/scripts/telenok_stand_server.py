@@ -635,6 +635,24 @@ class Telegram:
         return {"_": "messages.messages", "messages": self.invited(person)[::-1] + [self.text(person)] if known else [],
                 "users": self.users(person)}
 
+    def on_account_getNotifySettings(self, session, query):
+        return {"_": "peerNotifySettings", "mute_until": 0}
+
+    def on_langpack_getLanguages(self, session, query):
+        """One more than the app offers."""
+        return [{"_": "langPackLanguage", "official": True, "name": name, "native_name": native, "lang_code": code,
+                 "plural_code": code, "strings_count": 1, "translated_count": 1, "translations_url": "stand"}
+                for name, native, code in (("English", "English", "en"), ("Russian", "Русский", "ru"),
+                                           ("German", "Deutsch", "de"))]
+
+    def on_langpack_getLangPack(self, session, query):
+        return {"_": "langPackDifference", "lang_code": query["lang_code"], "from_version": 0, "version": 1,
+                "strings": []}
+
+    def on_langpack_getDifference(self, session, query):
+        return {"_": "langPackDifference", "lang_code": query["lang_code"], "from_version": query["from_version"],
+                "version": 1, "strings": []}
+
     def on_messages_getPeerSettings(self, session, query):
         return {"_": "messages.peerSettings", "settings": {"_": "peerSettings"},
                 "users": self.users(self.me(session))}

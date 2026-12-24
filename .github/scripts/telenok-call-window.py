@@ -276,7 +276,7 @@ class Screen:
 
     def place(self, app, text):
         for _, role, name, box, showing in self.nodes(app.process.pid):
-            if showing and box.width > 0 and name.strip().lower() == text.lower():
+            if role != "list" and showing and box.width > 0 and name.strip().lower() == text.lower():
                 return box.x + box.width // 2, box.y + box.height // 2
         return self.read(app, text)
 
@@ -841,6 +841,9 @@ async def run(binary, sources, folder, out, mode="run"):
         await asyncio.sleep(1)
         await step("theme-day", "Day", close=3)
         await look("light")
+        await step("russian", "Profile", "Language", "Русский", close=3)
+        await step("russian-list")
+        await step("russian-settings", "Профиль")
 
     telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                       "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
