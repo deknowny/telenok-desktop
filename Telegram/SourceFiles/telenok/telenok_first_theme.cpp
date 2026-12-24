@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "data/data_wall_paper.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "window/themes/window_theme.h"
@@ -29,7 +30,7 @@ constexpr auto kTheme = ":/gui/rum-highlight.tdesktop-theme"_cs;
 	const auto &settings = Core::App().settings();
 	const auto night = IsNightMode();
 	const auto type = night ? EmbeddedType::Night : EmbeddedType::Default;
-	return background->started()
+	return !Data::details::IsUninitializedWallPaper(background->paper())
 		&& !background->editingTheme()
 		&& !object.cloud.id
 		&& (object.pathAbsolute == (night ? NightThemePath() : QString()))
