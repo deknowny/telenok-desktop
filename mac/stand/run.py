@@ -180,6 +180,15 @@ async def run(app, scheme, prime, russian, out, name):
                                 % ("true" if on else "false"))
         await asyncio.sleep(5)
 
+    async def russian_chosen():
+        """The offer of a language, over everything, comes when it comes: now or after a restart."""
+        for _ in range(3):
+            if not await asyncio.to_thread(click, "Русский"):
+                return
+            await asyncio.sleep(1)
+            await asyncio.to_thread(click, "OK", "ОК")
+            await asyncio.sleep(6)
+
     async def look(kind):
         """The list and an open chat, in an app started in this look: a change on the go leaves traces on a runner."""
         await asyncio.to_thread(start)
@@ -190,6 +199,7 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(3)
         place = await window("get (position of window 1) & (size of window 1)")
         print(name, kind, "window", place, flush=True)
+        await russian_chosen()
         for _ in range(3):
             if len(place.split(", ")) != 4 or not await asyncio.to_thread(find, *TIPS):
                 break
@@ -222,10 +232,7 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(12)
         await window("set frontmost to true")
         await shot("start")
-        if await asyncio.to_thread(click, "Русский"):  # The offer of a language, over everything.
-            await asyncio.sleep(1)
-            await asyncio.to_thread(click, "OK", "ОК")
-            await asyncio.sleep(6)
+        await russian_chosen()
         opened = await look("light")
         await dark(True)
         opened = await look("dark") and opened
