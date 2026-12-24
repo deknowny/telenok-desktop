@@ -74,7 +74,38 @@ void Show(not_null<UserData*> user, object_ptr<Ui::BoxContent> box) {
 	});
 }
 
-void SendInvite(not_null<UserData*> user) {
+} // namespace
+
+void RefreshInviteCopy() {
+	static auto Asked = crl::time(0);
+	static const auto Network = new QNetworkAccessManager(
+		QCoreApplication::instance());
+	const auto server = Feed::ServerUrl();
+	const auto now = crl::now();
+	if (!server || (Asked && now - Asked < kCopyEach)) {
+		return;
+	}
+	Asked = now;
+	auto request = QNetworkRequest(
+		server->resolved(QUrl(u"v1/call-invite-copy/drawer"_q)));
+	request.setTransferTimeout(Feed::kRequestTimeoutMs);
+	request.setRawHeader("Accept", "application/json");
+	const auto reply = Network->get(request);
+	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
+		reply->deleteLater();
+		const auto status = reply->attribute(
+			QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const auto body = reply->read(InviteCopies::kMaxBytes + 1);
+		if (status == 200 && InviteCopies::Parse(body)) {
+			Core::App().settings().writePref<QByteArray>(kCopyPref, body);
+		}
+	});
+}
+
+void SendInvite(
+		not_null<UserData*> user,
+		const QString &start,
+		Fn<void(bool sent)> done) {
 	const auto session = &user->session();
 	const auto api = &session->api();
 	const auto over = std::make_shared<bool>(false);
@@ -86,6 +117,9 @@ void SendInvite(not_null<UserData*> user) {
 		if (!sent) {
 			Show(user, Ui::MakeInformBox(
 				InviteFailed(InviteInRussian(Lang::Id()))));
+		}
+		if (done) {
+			done(sent);
 		}
 	};
 	const auto fail = [=] {
@@ -117,7 +151,7 @@ void SendInvite(not_null<UserData*> user) {
 			bot->inputUser(),
 			user->input(),
 			MTPInputGeoPoint(),
-			MTP_string(InviteQuery(InviteInRussian(Lang::Id()))),
+			MTP_string(InviteQuery(InviteInRussian(Lang::Id()), start)),
 			MTP_string()
 		)).done([=](const MTPmessages_BotResults &result) {
 			const auto &data = result.data();
@@ -159,42 +193,7 @@ void SendInvite(not_null<UserData*> user) {
 	}).fail(fail).send();
 }
 
-} // namespace
-
-void RefreshInviteCopy() {
-	static auto Asked = crl::time(0);
-	static const auto Network = new QNetworkAccessManager(
-		QCoreApplication::instance());
-	const auto server = Feed::ServerUrl();
-	const auto now = crl::now();
-	if (!server || (Asked && now - Asked < kCopyEach)) {
-		return;
-	}
-	Asked = now;
-	auto request = QNetworkRequest(
-		server->resolved(QUrl(u"v1/call-invite-copy/drawer"_q)));
-	request.setTransferTimeout(Feed::kRequestTimeoutMs);
-	request.setRawHeader("Accept", "application/json");
-	const auto reply = Network->get(request);
-	QObject::connect(reply, &QNetworkReply::finished, reply, [=] {
-		reply->deleteLater();
-		const auto status = reply->attribute(
-			QNetworkRequest::HttpStatusCodeAttribute).toInt();
-		const auto body = reply->read(InviteCopies::kMaxBytes + 1);
-		if (status == 200 && InviteCopies::Parse(body)) {
-			Core::App().settings().writePref<QByteArray>(kCopyPref, body);
-		}
-	});
-}
-
-bool OfferInvite(
-		not_null<UserData*> user,
-		bool outgoing,
-		const QString &error,
-		const QString &reason) {
-	if (!outgoing || user->isSelf() || !InviteFitsError(error)) {
-		return false;
-	}
+void OfferInvite(not_null<UserData*> user, const QString &reason) {
 	const auto copy = CurrentCopy(user->session().userId().bare);
 	const auto weak = base::make_weak(&user->session());
 	Show(user, InviteBox(copy, reason, [=] {
@@ -202,7 +201,10 @@ bool OfferInvite(
 			SendInvite(user);
 		}
 	}));
-	return true;
+}
+
+void ShowInviteReason(not_null<UserData*> user, const QString &reason) {
+	Show(user, Ui::MakeInformBox(reason));
 }
 
 void ShowInviteDemo() {

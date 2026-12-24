@@ -9,26 +9,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/call_delayed.h"
 #include "core/application.h"
 #include "core/core_settings.h"
-#include "data/data_session.h"
-#include "data/data_user.h"
 #include "main/main_session.h"
-#include "mtproto/sender.h"
-#include "storage/storage_account.h"
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_link.h"
+#include "telenok/telenok_server_sign_in.h"
 
 #include <tgcalls/Instance.h>
 
 #include <QtCore/QDateTime>
-#include <QtNetwork/QNetworkAccessManager>
-#include <QtNetwork/QNetworkReply>
-#include <QtNetwork/QNetworkRequest>
 
 namespace Telenok::Calls {
 namespace {
 
 constexpr auto kModePref = "telenok_calls_relay_mode";
-constexpr auto kTokenPref = "telenok_calls_token";
 constexpr auto kGrantLifetime = crl::time(300'000);
 constexpr auto kGrantTimeout = crl::time(15'000);
 
@@ -82,19 +75,11 @@ private:
 	};
 
 	[[nodiscard]] bool fresh() const;
-	[[nodiscard]] std::optional<Feed::Token> token() const;
 	void ask();
 	void askWith(const QString &token, bool mayRenew);
-	void signIn(Fn<void(std::optional<Feed::Token>)> done);
-	void requestInitData(Fn<void(std::optional<QString>)> done);
-	void post(
-		const Feed::HttpRequest &request,
-		Fn<void(int status, QByteArray body)> done);
 	void finish(std::optional<RelayGrant> grant, const QString &reason);
 
 	const not_null<Main::Session*> _session;
-	MTP::Sender _api;
-	QNetworkAccessManager _network;
 	std::optional<RelayGrant> _grant;
 	crl::time _grantAt = 0;
 	std::vector<Waiter> _waiters;
@@ -104,8 +89,7 @@ private:
 };
 
 Grants::Grants(not_null<Main::Session*> session)
-: _session(session)
-, _api(&session->mtp()) {
+: _session(session) {
 }
 
 Grants &Grants::For(not_null<Main::Session*> session) {
@@ -161,30 +145,20 @@ void Grants::keep(RelayGrant grant) {
 	_grantAt = crl::now();
 }
 
-std::optional<Feed::Token> Grants::token() const {
-	const auto stored = _session->local().readPref<QByteArray>(kTokenPref);
-	return stored.isEmpty()
-		? std::nullopt
-		: Feed::Token::FromSerialized(stored);
-}
-
 void Grants::ask() {
 	if (_asking) {
 		return;
 	}
 	_asking = true;
-	const auto current = token();
-	if (current && current->usable(WallNow())) {
-		askWith(current->token, true);
-		return;
-	}
-	signIn([=](std::optional<Feed::Token> token) {
+	ServerSignIn::For(_session).token(crl::guard(this, [=](
+			std::optional<Feed::Token> token,
+			bool fresh) {
 		if (token) {
-			askWith(token->token, false);
+			askWith(token->token, !fresh);
 		} else {
 			finish(std::nullopt, u"sign-in failed"_q);
 		}
-	});
+	}));
 }
 
 void Grants::askWith(const QString &token, bool mayRenew) {
@@ -193,14 +167,14 @@ void Grants::askWith(const QString &token, bool mayRenew) {
 		finish(std::nullopt, u"no server"_q);
 		return;
 	}
-	post({
+	ServerSignIn::For(_session).post({
 		.url = server->resolved(QUrl(u"v1/calls/relay"_q)),
 		.method = "POST",
 		.body = "{}",
 		.token = token,
-	}, [=](int status, QByteArray body) {
+	}, crl::guard(this, [=](int status, QByteArray body) {
 		if (status == 401 && mayRenew) {
-			_session->local().clearPref(kTokenPref);
+			ServerSignIn::For(_session).forget();
 			_asking = false;
 			ask();
 			return;
@@ -208,118 +182,7 @@ void Grants::askWith(const QString &token, bool mayRenew) {
 		finish(
 			(status == 200) ? RelayGrant::Parse(body) : std::nullopt,
 			u"HTTP %1"_q.arg(status));
-	});
-}
-
-void Grants::signIn(Fn<void(std::optional<Feed::Token>)> done) {
-	requestInitData([=](std::optional<QString> initData) {
-		const auto server = Feed::ServerUrl();
-		if (!initData || !server) {
-			done(std::nullopt);
-			return;
-		}
-		const auto request = Feed::AuthRequest(*server, *initData);
-		post(request, [=](int status, QByteArray body) {
-			const auto token = (status == 200)
-				? Feed::ParseAuthResponse(body)
-				: std::nullopt;
-			if (token) {
-				_session->local().writePref<QByteArray>(
-					kTokenPref,
-					token->serialize());
-			}
-			done(token);
-		});
-	});
-}
-
-void Grants::requestInitData(Fn<void(std::optional<QString>)> done) {
-	const auto server = Feed::ServerUrl();
-	if (!server) {
-		done(std::nullopt);
-		return;
-	}
-	const auto url = server->toString();
-	const auto fail = [=] {
-		done(std::nullopt);
-	};
-	_api.request(MTPcontacts_ResolveUsername(
-		MTP_flags(0),
-		MTP_string(Feed::DefaultBotUsername()),
-		MTP_string()
-	)).done([=](const MTPcontacts_ResolvedPeer &result) {
-		const auto &data = result.data();
-		_session->data().processUsers(data.vusers());
-		_session->data().processChats(data.vchats());
-		const auto peer = _session->data().peerLoaded(
-			peerFromMTP(data.vpeer()));
-		const auto bot = peer ? peer->asUser() : nullptr;
-		if (!bot || !bot->isBot()) {
-			fail();
-			return;
-		}
-		const auto simple = [=] {
-			using Flag = MTPmessages_RequestSimpleWebView::Flag;
-			_api.request(MTPmessages_RequestSimpleWebView(
-				MTP_flags(Flag::f_url),
-				bot->inputUser(),
-				MTP_string(url),
-				MTP_string(),
-				MTPDataJSON(),
-				MTP_string("tdesktop")
-			)).done([=](const MTPWebViewResult &result) {
-				done(Feed::InitDataFromWebViewUrl(
-					qs(result.data().vurl())));
-			}).fail(fail).send();
-		};
-		using Flag = MTPmessages_RequestWebView::Flag;
-		_api.request(MTPmessages_RequestWebView(
-			MTP_flags(Flag::f_from_bot_menu | Flag::f_url),
-			bot->input(),
-			bot->inputUser(),
-			MTP_string(url),
-			MTP_string(),
-			MTPDataJSON(),
-			MTP_string("tdesktop"),
-			MTPInputReplyTo(),
-			MTPInputPeer()
-		)).done([=](const MTPWebViewResult &result) {
-			auto initData = Feed::InitDataFromWebViewUrl(
-				qs(result.data().vurl()));
-			if (initData) {
-				done(std::move(initData));
-			} else {
-				simple();
-			}
-		}).fail(simple).send();
-	}).fail(fail).send();
-}
-
-void Grants::post(
-		const Feed::HttpRequest &request,
-		Fn<void(int status, QByteArray body)> done) {
-	auto network = QNetworkRequest(request.url);
-	network.setTransferTimeout(Feed::kRequestTimeoutMs);
-	network.setRawHeader("Accept", "application/json");
-	network.setHeader(
-		QNetworkRequest::ContentTypeHeader,
-		u"application/json"_q);
-	if (!request.token.isEmpty()) {
-		network.setRawHeader(
-			"Authorization",
-			"Bearer " + request.token.toUtf8());
-	}
-	const auto reply = _network.post(network, request.body);
-	QObject::connect(
-		reply,
-		&QNetworkReply::finished,
-		&_network,
-		crl::guard(this, [=] {
-			reply->deleteLater();
-			const auto status = reply->attribute(
-				QNetworkRequest::HttpStatusCodeAttribute).toInt();
-			done(status, reply->readAll());
-		}));
+	}));
 }
 
 void Grants::finish(

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QJsonValue>
 #include <QtCore/QString>
 
 #include <cstdint>
@@ -18,6 +19,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // (garvis docs/telenok/call-invite-copy.md, `drawer`), as iOS's
 // TelenokCallInviteCopy and Android's CallInviteCopy. Pure rules, no network.
 namespace Telenok::Calls {
+
+// Not blank, at most `limit` UTF-16 units, no control or format characters.
+[[nodiscard]] bool InvitePlain(const QString &text, int limit);
+// A whole number, zero or more.
+[[nodiscard]] std::optional<int64_t> InviteInteger(const QJsonValue &value);
 
 struct InviteCopy {
 	QString title;
@@ -60,8 +66,11 @@ private:
 [[nodiscard]] bool InviteInRussian(const QString &language);
 [[nodiscard]] QString InviteFailed(bool russian);
 
-// @telenokapp's inline query of the invitation.
-[[nodiscard]] QString InviteQuery(bool russian);
+// @telenokapp's inline query of the invitation; `start` of an experiment's
+// assignment goes into the link.
+[[nodiscard]] QString InviteQuery(
+	bool russian,
+	const QString &start = QString());
 
 // Whether the other side's app could not take the call: `error` is the one of
 // phone.requestCall or of the engine.

@@ -27,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dh_utils.h"
 #include "telenok/calls/telenok_call_invite.h"
+#include "telenok/calls/telenok_call_invite_timeline.h"
 #include "telenok/calls/telenok_call_relay.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/rate_call_box.h"
@@ -1437,6 +1438,11 @@ void Call::handleControllerStateChange(tgcalls::State state) {
 		handleControllerError(error);
 	} break;
 
+	case tgcalls::State::Reconnecting: { // Telenok.
+		DEBUG_LOG(("Call Info: State changed to Reconnecting."));
+		Telenok::Calls::InviteCallReconnecting(this);
+	} break;
+
 	default: LOG(("Call Error: Unexpected state in handleStateChange: %1"
 		).arg(int(state)));
 	}
@@ -1781,12 +1787,16 @@ void Call::handleRequestError(const QString &error) {
 			"{user}",
 			_user->name())
 		: error;
-	if (!inform.isEmpty()
-		&& !Telenok::Calls::OfferInvite( // Telenok.
-			_user,
-			(_type == Type::Outgoing) && !conferenceInvite(),
-			error,
-			inform)) {
+	const auto offered = Telenok::Calls::InviteCallFailed( // Telenok.
+		this,
+		error,
+		inform);
+	if (offered && !_id) {
+		// Telenok: no call was made, so there is nothing to wait for. finish()
+		// would keep the call's window over the invitation for five seconds.
+		setState(State::Failed);
+		return;
+	} else if (!inform.isEmpty() && !offered) {
 		if (const auto window = Core::App().windowFor(
 				::Window::SeparateId(_user))) {
 			window->show(Ui::MakeInformBox(inform));
@@ -1805,12 +1815,8 @@ void Call::handleControllerError(const QString &error) {
 		: (error == u"ERROR_AUDIO_IO"_q)
 		? tr::lng_call_error_audio_io(tr::now)
 		: QString();
-	if (!inform.isEmpty()
-		&& !Telenok::Calls::OfferInvite( // Telenok.
-			_user,
-			(_type == Type::Outgoing) && !conferenceInvite(),
-			error,
-			inform)) {
+	if (!Telenok::Calls::InviteCallFailed(this, error, inform) // Telenok.
+		&& !inform.isEmpty()) {
 		if (const auto window = Core::App().windowFor(
 				::Window::SeparateId(_user))) {
 			window->show(Ui::MakeInformBox(inform));
