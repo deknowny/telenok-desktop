@@ -2230,6 +2230,8 @@ PRIVATE
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp
     telenok/telenok_bubble_tails.h
+    telenok/telenok_compose_button.cpp
+    telenok/telenok_compose_button.h
     telenok/telenok_connecting_notice.cpp
     telenok/telenok_connecting_notice.h
     telenok/telenok_first_theme.cpp
@@ -2238,6 +2240,8 @@ PRIVATE
     telenok/telenok_links.h
     telenok/telenok_server_sign_in.cpp
     telenok/telenok_server_sign_in.h
+    telenok/telenok_tab_bar.cpp
+    telenok/telenok_tab_bar.h
     test/test_activation.cpp
     test/test_activation.h
     test/test_agent.cpp

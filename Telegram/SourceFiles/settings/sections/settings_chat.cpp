@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_chat.h"
 
 #include "telenok/telenok_bubble_tails.h"
+#include "telenok/telenok_tab_bar.h"
 
 #include "base/platform/base_platform_info.h"
 #include "base/timer_rpl.h"
@@ -791,6 +792,17 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 			.title = tr::lng_telenok_bubble_tails(tr::now),
 			.keywords = { u"bubble"_q, u"tail"_q, u"message"_q },
 			.checkIcon = Telenok::BubbleTails()
+				? SearchEntryCheckIcon::Checked
+				: SearchEntryCheckIcon::Unchecked,
+		};
+	});
+
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"chat/telegram-tab-bar"_q,
+			.title = tr::lng_telenok_telegram_tab_bar(tr::now),
+			.keywords = { u"tab"_q, u"bar"_q, u"calls"_q },
+			.checkIcon = Telenok::TelegramTabBar()
 				? SearchEntryCheckIcon::Checked
 				: SearchEntryCheckIcon::Unchecked,
 		};
@@ -2601,6 +2613,42 @@ void SetupThemeSettings(
 			{ .radius = st::boxRadius }
 		} });
 	}
+
+	const auto telegramBar = container->add(
+		object_ptr<Ui::Checkbox>(
+			container,
+			tr::lng_telenok_telegram_tab_bar(tr::now),
+			Telenok::TelegramTabBar(),
+			st::settingsCheckbox),
+		st::settingsCheckboxPadding);
+	telegramBar->checkedChanges(
+	) | rpl::on_next([](bool checked) {
+		Telenok::SetTelegramTabBar(checked);
+		Core::App().saveSettingsDelayed();
+	}, telegramBar->lifetime());
+	if (highlights) {
+		highlights->push_back({ u"chat/telegram-tab-bar"_q, {
+			telegramBar,
+			{ .radius = st::boxRadius }
+		} });
+	}
+
+	const auto callsTab = container->add(
+		object_ptr<Ui::SlideWrap<Ui::Checkbox>>(
+			container,
+			object_ptr<Ui::Checkbox>(
+				container,
+				tr::lng_telenok_calls_tab(tr::now),
+				Telenok::TabBarCalls(),
+				st::settingsCheckbox),
+			st::settingsCheckboxPadding));
+	callsTab->setDuration(0)->toggleOn(
+		Telenok::TelegramTabBarValue() | rpl::map(!rpl::mappers::_1));
+	callsTab->entity()->checkedChanges(
+	) | rpl::on_next([](bool checked) {
+		Telenok::SetTabBarCalls(checked);
+		Core::App().saveSettingsDelayed();
+	}, callsTab->lifetime());
 
 	Ui::AddSkip(container, st::settingsCheckboxesSkip);
 }

@@ -1,0 +1,25 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+
+// The measures of the iPhone's capsule (TelenokStyle.swift).
+telenokTabBarInset: 4px;
+telenokTabBarKey: 56px;
+telenokTabBarGap: 4px;
+telenokTabBarMargin: 8px;
+telenokTabBarTextLeft: 4px;
+telenokTabBarTextSkip: 8px;
+telenokTabBarFont: font(16px semibold);
+telenokTabBarFontMin: 12px;
+telenokTabBarBadgeFont: font(13px bold);
+telenokTabBarBadgeHeight: 22px;
+telenokTabBarBadgePadding: 7px;
+telenokTabBarBadgeSkip: 6px;
+telenokTabBarBadgeShift: point(4px, -2px);
+telenokTabBarShadow: 34px;
+telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
+telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};

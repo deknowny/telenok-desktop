@@ -68,6 +68,10 @@ struct SectionShow;
 struct SeparateId;
 } // namespace Window
 
+namespace Telenok {
+class TabBar;
+} // namespace Telenok
+
 namespace Dialogs::Stories {
 class List;
 struct Content;
@@ -217,6 +221,8 @@ private:
 	void setupFrozenAccountBar();
 	void setupConnectingWidget();
 	void setupMainMenuToggle();
+	void setupTabBar();
+	void updateTabBar();
 	void setupMoreChatsBar();
 	void switchToChatsFilter(FilterId id);
 	[[nodiscard]] QPixmap grabForChatsFilterSlide();
@@ -356,6 +362,7 @@ private:
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _chooseFromUser;
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _jumpToDate;
 	object_ptr<Ui::CrossButton> _cancelSearch;
+	Ui::RpWidget *_compose = nullptr; // Telenok: «New Message».
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _lockUnlock;
 	object_ptr<Ui::FadeWrapScaled<Ui::IconButton>> _addStory;
 
@@ -394,6 +401,13 @@ private:
 	object_ptr<BottomButton> _loadMoreChats = { nullptr };
 	std::unique_ptr<Ui::DownloadBar> _downloadBar;
 	std::unique_ptr<Window::ConnectionState> _connecting;
+
+	// Telenok: calls, chats and the account over the bottom of the list.
+	std::unique_ptr<Telenok::TabBar> _tabBar;
+	Ui::RpWidget *_tabBarPlaceholder = nullptr;
+	rpl::variable<int> _tabBarHeight = 0;
+	int _tabBarHiddenAt = 0;
+	int _bottomSkip = 0;
 
 	Ui::Animations::Simple _scrollToAnimation;
 	int _scrollAnimationTo = 0;
