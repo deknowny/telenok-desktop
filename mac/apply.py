@@ -125,6 +125,10 @@ def theme():
     edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
          ("telegramUpdateTheme(generateTheme(palette: dayClassicPalette, cloudTheme: nil, bubbled: false,",
           "telegramUpdateTheme(generateTheme(palette: rumHighlightPalette, cloudTheme: nil, bubbled: true,", 1))
+    # Upstream follows the system by default: moments after the start it would replace this theme with its own light or
+    # blue one. The setting stays, off until the user turns it on.
+    edit("packages/ThemeSettings/Sources/ThemeSettings/AutoNightThemePreferences.swift",
+         ("            self.systemBased = true\n", "            self.systemBased = false\n", 1))
 
 
 def bubbles():

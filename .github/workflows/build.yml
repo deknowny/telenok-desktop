@@ -84,6 +84,8 @@ jobs:
           screencapture -x shot-25s.png || true
           sleep 20
           screencapture -x shot-45s.png || true
+          # "Log in by phone number"; nothing is typed there.
+          brew install cliclick >/dev/null 2>&1 && cliclick c:449,578 && sleep 5 && screencapture -x shot-phone.png || true
           if kill -0 $PID 2>/dev/null; then echo "alive after 45 s"; else echo "exited"; tail -40 run.log; fi
           ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
           cp ~/Library/Logs/DiagnosticReports/Telenok* . 2>/dev/null || true
