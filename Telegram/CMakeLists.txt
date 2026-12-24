@@ -3321,7 +3321,8 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
         )
     endif()
 
-    if (DESKTOP_APP_SPECIAL_TARGET)
+    option(TELENOK_PACKER "Build the packer of updates without keys inside." OFF)
+    if (DESKTOP_APP_SPECIAL_TARGET OR TELENOK_PACKER)
         add_executable(Packer)
         init_target(Packer)
 
@@ -3347,6 +3348,9 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
 
         if (DESKTOP_APP_USE_PACKAGED)
             target_compile_definitions(Packer PRIVATE PACKER_USE_PACKAGED)
+        endif()
+        if (TELENOK_PACKER)
+            target_compile_definitions(Packer PRIVATE PACKER_DISABLE_PRIVATE)
         endif()
 
         if (WIN32 AND DESKTOP_APP_WIN7_BASELINE)

@@ -1,6 +1,6 @@
 ﻿; Telenok's installer for Windows. Telegram's own setup.iss next to it is not used.
 ;
-;   ISCC /DTelenokExe=<Telenok.exe> /DTelenokVersion=0.1.0 /DTelenokOut=<folder> telenok-setup.iss
+;   ISCC /DTelenokExe=<Telenok.exe> /DTelenokUpdater=<Updater.exe> /DTelenokVersion=0.1.0 /DTelenokOut=<folder> telenok-setup.iss
 ;
 ; For one person, without administrator's rights. The app keeps its data next to itself, in tdata: a setup over
 ; the installed one doesn't touch it, an uninstall leaves it unless the person says to delete it.
@@ -51,6 +51,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#TelenokExe}"; DestDir: "{app}"; DestName: "Telenok.exe"; Flags: ignoreversion
+Source: "{#TelenokUpdater}"; DestDir: "{app}"; DestName: "Updater.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#TelenokName}"; Filename: "{app}\Telenok.exe"

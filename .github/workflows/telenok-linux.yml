@@ -170,7 +170,9 @@ jobs:
             -D TDESKTOP_API_ID="$TELENOK_API_ID" \
             -D TDESKTOP_API_HASH="$TELENOK_API_HASH" \
             -D TELENOK_MTHELL_DIR="$TELENOK_MTHELL_DIR" \
-            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON'
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            -D TELENOK_PACKER=ON \
+            -D TDESKTOP_BUILD_UPDATE_TESTS=ON'
           echo "APP_BUILD_SECONDS=$(( $(date +%s) - start ))" >> $GITHUB_ENV
           ccache --print-stats | grep -E '^(cache_miss|direct_cache_hit|preprocessed_cache_hit)' || true
 
@@ -182,7 +184,10 @@ jobs:
           $IMAGE_TAG \
           env -u CCACHE_DISABLE bash -c 'cd /usr/src/tdesktop &&
             cmake --build out --config Release --target test_telenok_feed &&
-            "$(find out -type f -name test_telenok_feed -perm -u+x | head -1)"'
+            "$(find out -type f -name test_telenok_feed -perm -u+x | head -1)" &&
+            cmake --build out --config Release --target test_update_verify test_update_unpack &&
+            "$(find out -type f -name test_update_verify -perm -u+x | head -1)" &&
+            "$(find out -type f -name test_update_unpack -perm -u+x | head -1)"'
 
       - name: Save Telenok cache.
         if: always() && steps.cache-tdesktop.outcome == 'success'
@@ -208,9 +213,18 @@ jobs:
           test -f "$BIN"
           mkdir -p artifact
           strip -o artifact/Telenok "$BIN"
+          strip -o artifact/Updater out/Release/Updater
+          # The update for those who have an older version. It is signed later, where the key is.
+          version="$(sed -n 's/.*TelenokVersion = \([0-9]*\);.*/\1/p' Telegram/SourceFiles/core/version.h)"
+          mkdir "$RUNNER_TEMP/package"
+          cp artifact/Telenok "$RUNNER_TEMP/package/Telegram"
+          cp artifact/Updater "$RUNNER_TEMP/package/"
+          (cd artifact && ../out/Release/Packer -path "$RUNNER_TEMP/package/Telegram" -path "$RUNNER_TEMP/package/Updater" \
+            -version "$version" -channel stable -keys-loc ../Telegram/Resources/update -emit-signing-input signing-input)
+          rm artifact/signing-input
           cd artifact
-          tar -czf Telenok-linux-x64.tar.gz Telenok
-          sha256sum Telenok Telenok-linux-x64.tar.gz > SHA256SUMS
+          tar -czf Telenok-linux-x64.tar.gz Telenok Updater
+          sha256sum Telenok Updater Telenok-linux-x64.tar.gz td-update-*.unsigned > SHA256SUMS
           git rev-parse HEAD > COMMIT
           {
             echo "app_build_seconds=$APP_BUILD_SECONDS"
@@ -219,7 +233,7 @@ jobs:
             echo "glibc_max=$(objdump -T Telenok | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
           } > BUILD-STATS
           cat SHA256SUMS COMMIT BUILD-STATS
-          mv Telenok "$RUNNER_TEMP/Telenok"
+          mv Telenok Updater "$RUNNER_TEMP/"
 
       - name: Store the build privately.
         if: env.TELENOK_PUBLIC != '1'
@@ -251,6 +265,13 @@ jobs:
           done
           xvfb-run -a -s "-screen 0 1280x800x24" \
             .github/scripts/telenok-screens.sh "$RUNNER_TEMP/Telenok" screens
+
+      - name: An update gets into the app, a changed one does not.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q cryptography==46.0.3 psutil
+          xvfb-run -a -s "-screen 0 1280x800x24" "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-update-check.py \
+            "$RUNNER_TEMP/Telenok" "$RUNNER_TEMP/Updater" out/Release/Packer Telegram/Resources/update "$RUNNER_TEMP/update-check"
 
       # A click that misses must not fail the build, an app that does not start must.
       - name: The app opens its window.

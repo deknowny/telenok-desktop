@@ -699,7 +699,7 @@ int main(int argc, char *argv[])
 		return -1;
 	}
 
-	if (files.isEmpty() || remove.isEmpty() || version <= 1016 || version > 999999999) {
+	if (files.isEmpty() || remove.isEmpty() || version < 1 || version > 999999999) {
 #ifdef Q_OS_WIN
 		cout << "Usage: Packer.exe -path {file} -version {version} OR Packer.exe -path {dir} -version {version}\n";
 #elif defined Q_OS_MACOS

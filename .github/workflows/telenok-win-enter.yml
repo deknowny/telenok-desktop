@@ -43,7 +43,8 @@ jobs:
           git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
           cd "$RUNNER_TEMP/build"
           if [ ! -f Telenok.exe ]; then cat Telenok.exe.part-* > Telenok.exe; fi
-          grep ' \*\?Telenok.exe$' SHA256SUMS | sha256sum -c -
+          grep ' \*\?\(Telenok\|Updater\).exe$' SHA256SUMS | sha256sum -c -
+          [ -f Updater.exe ] || { echo '::error::The build has no Updater.exe'; exit 1; }
           cat COMMIT
 
       - name: Tools.
@@ -97,6 +98,7 @@ jobs:
           version="$(sed -n 's/.*TelenokVersionStr = "\([0-9.]*\)".*/\1/p' Telegram/SourceFiles/core/version.h)"
           mkdir -p "$RUNNER_TEMP/setup"
           MSYS_NO_PATHCONV=1 "$TELENOK_ISCC" /Q "/DTelenokExe=$(cygpath -w "$RUNNER_TEMP/build/Telenok.exe")" \
+            "/DTelenokUpdater=$(cygpath -w "$RUNNER_TEMP/build/Updater.exe")" \
             "/DTelenokVersion=$version" "/DTelenokOut=$(cygpath -w "$RUNNER_TEMP/setup")" 'Telegram\build\telenok-setup.iss'
           cp "$RUNNER_TEMP/build/COMMIT" "$RUNNER_TEMP/setup/"
           cd "$RUNNER_TEMP/setup"

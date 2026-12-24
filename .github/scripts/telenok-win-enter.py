@@ -6,7 +6,7 @@ usage: telenok-win-enter.py <Telenok.exe> <sources> <work folder> <out dir>
 Only for a runner of CI, after telenok-win-enter.yml has given Telegram's addresses to this machine and closed the
 way out to the app. With TELENOK_ISCC (Inno Setup's compiler) in the environment the app is put on the machine by
 the installer, and the installer is checked too: over the running app, away, and back again. The app is the stored
-build with mthell inside; its copy with the stand's public key in the place of Telegram's stays on this machine. The
+build with mthell inside, its Updater.exe is next to it; its copy with the stand's public key in the place of Telegram's stays on this machine. The
 out dir gets screenshots and result.json: no app, no logs.
 """
 import asyncio
@@ -127,11 +127,12 @@ class Screen:
 class Setup:
     """Telenok's installer with the stand's app inside, put on this machine without a question."""
 
-    def __init__(self, compiler, app, sources, folder):
+    def __init__(self, compiler, app, updater, sources, folder):
         self.folder = Path(os.environ["APPDATA"]) / "Telenok"
         if self.folder.exists():
             sys.exit("Telenok is on this machine already")
-        subprocess.run([compiler, "/Q", "/DTelenokExe=%s" % app.resolve(), "/DTelenokVersion=0.1.0",
+        subprocess.run([compiler, "/Q", "/DTelenokExe=%s" % app.resolve(),
+                        "/DTelenokUpdater=%s" % updater.resolve(), "/DTelenokVersion=0.1.0",
                         "/DTelenokOut=%s" % folder.resolve(),
                         str((sources / "Telegram/build/telenok-setup.iss").resolve())], check=True, timeout=300)
         self.file, self.exe = folder / "Telenok-setup-x64.exe", self.folder / "Telenok.exe"
@@ -172,7 +173,7 @@ async def run(exe, sources, folder, out):
     stand.with_key(exe, sources, telegram.pem, app)
     setup = None
     if os.environ.get("TELENOK_ISCC"):
-        setup = Setup(os.environ["TELENOK_ISCC"], app, sources, folder)
+        setup = Setup(os.environ["TELENOK_ISCC"], app, exe.with_name("Updater.exe"), sources, folder)
         if not setup.put():
             sys.exit("the installer did not put the app or its link")
         data, start = setup.folder, [str(setup.exe), "-noupdate"]

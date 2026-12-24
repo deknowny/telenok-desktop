@@ -65,9 +65,12 @@ inline constexpr auto CanaryPrivateChannelId
 inline constexpr auto CanaryMetadataMessageId
 	= int(TDESKTOP_CANARY_METADATA_MSG_ID);
 
+// Telenok: there is no beta channel yet, so no switch for it in Settings.
+inline constexpr auto HasBetaUpdates = false;
+
 [[nodiscard]] inline constexpr quint64 RunningUpdateVersion() {
 	return Updates::MakeUpdateVersion(
-		quint32(AppVersion),
+		quint32(TelenokVersion), // Telenok: AppVersion is Telegram Desktop's.
 		CanaryBuildCounter);
 }
 
