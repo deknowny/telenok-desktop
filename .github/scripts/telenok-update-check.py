@@ -72,7 +72,7 @@ class Feed:
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 feed.asked.append(self.path)
-                if self.path.startswith("/current"):
+                if re.fullmatch(r"/current\d{0,2}", self.path):  # As the server does.
                     return self.give(200, json.dumps({KEY: {"stable": {
                         "released": str(feed.version), "link": "/" + feed.name("{version}")}}}).encode())
                 if self.path != "/" + feed.name(feed.version):
@@ -158,7 +158,11 @@ def main(app, updater, packer, resources, work):
     def until(what, seconds, check):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            if check():
+            try:
+                done = check()
+            except OSError:  # Windows: the updater is still writing the file.
+                done = False
+            if done:
                 print("ok:", what, flush=True)
                 return
             time.sleep(0.5)

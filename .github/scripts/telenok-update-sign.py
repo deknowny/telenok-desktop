@@ -6,6 +6,7 @@ usage: telenok-update-sign.py <td-update-....unsigned> <key.pem> <key id> <out d
 The out dir gets the signed package and `current`, where the other platforms' lines stay as they were. See
 docs/telenok-updates.md.
 """
+import base64
 import json
 from pathlib import Path
 import re
@@ -36,8 +37,13 @@ def main(unsigned, key, key_id, out):
         sys.exit("the package is of the version %d" % version)
     size, = struct.unpack_from("<I", data, 27)
     signed = 31 + size  # What is signed ends here.
-    if key_id not in [one["id"] for one in json.loads(data[31:signed])["keys"]]:
+    known = [one for one in json.loads(data[31:signed])["keys"] if one["id"] == key_id]
+    if not known:
         sys.exit("the app does not know the key %s" % key_id)
+    raw = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")[-32:]
+    text = known[0]["x"]
+    if base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)) != raw:
+        sys.exit("the file is not the key %s" % key_id)
     manifest_signature, = struct.unpack_from("<I", data, signed)
     count = signed + 4 + manifest_signature
     if struct.unpack_from("<I", data, count)[0]:

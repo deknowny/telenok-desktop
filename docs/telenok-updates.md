@@ -1,6 +1,7 @@
 # Updates of Telenok Desktop
 
-The app asks `https://telenok.me/desktop-update/current` (a few times a day and by the button in Settings), takes the
+The app asks `https://telenok.me/desktop-update/current6` (the number is of its updater, the server gives the file
+`current` for any) (a few times a day and by the button in Settings), takes the
 package named there, checks its signature and puts it in its own place at the next start. Telegram's address, keys and
 channel of updates are not used, whatever Telegram's server says. macOS has no updates of its own yet.
 
@@ -13,7 +14,8 @@ channel of updates are not used, whatever Telegram's server says. macOS has no u
 
 ## To publish
 
-1. Raise the version, build both platforms, check the builds.
+1. Raise the version, build both platforms, check the builds. A package stored in parts is put together first:
+   `cat td-update-win-x64-1002.unsigned.part-* > td-update-win-x64-1002.unsigned`, and checked by SHA256SUMS.
 2. Where the key is, for each platform, into the same folder:
    `python3 .github/scripts/telenok-update-sign.py td-update-win-x64-1002.unsigned tl-2026a.key.pem tl-2026a out`
 3. Put the packages on the server first, `current` last.
