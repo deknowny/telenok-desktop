@@ -19,31 +19,6 @@ namespace {
 
 constexpr auto kMaxVariants = 8;
 
-// Not blank, at most `limit` UTF-16 units, no control or format characters.
-[[nodiscard]] bool Plain(const QString &text, int limit) {
-	if (text.trimmed().isEmpty() || text.size() > limit) {
-		return false;
-	}
-	for (const auto code : text.toUcs4()) {
-		const auto category = QChar::category(char32_t(code));
-		if (category == QChar::Other_Control
-			|| category == QChar::Other_Format) {
-			return false;
-		}
-	}
-	return true;
-}
-
-[[nodiscard]] std::optional<int64_t> Integer(const QJsonValue &value) {
-	const auto number = value.toDouble(-1.);
-	return (value.isDouble()
-		&& number >= 0.
-		&& number < 9007199254740992.
-		&& number == std::floor(number))
-		? std::make_optional(int64_t(number))
-		: std::nullopt;
-}
-
 [[nodiscard]] std::optional<InviteCopy> ParseCopy(const QJsonValue &value) {
 	const auto object = value.toObject();
 	const auto facts = object.value(QLatin1String("facts"));
@@ -93,17 +68,41 @@ constexpr auto kMaxVariants = 8;
 
 } // namespace
 
+bool InvitePlain(const QString &text, int limit) {
+	if (text.trimmed().isEmpty() || text.size() > limit) {
+		return false;
+	}
+	for (const auto code : text.toUcs4()) {
+		const auto category = QChar::category(char32_t(code));
+		if (category == QChar::Other_Control
+			|| category == QChar::Other_Format) {
+			return false;
+		}
+	}
+	return true;
+}
+
+std::optional<int64_t> InviteInteger(const QJsonValue &value) {
+	const auto number = value.toDouble(-1.);
+	return (value.isDouble()
+		&& number >= 0.
+		&& number < 9007199254740992.
+		&& number == std::floor(number))
+		? std::make_optional(int64_t(number))
+		: std::nullopt;
+}
+
 bool InviteCopy::valid() const {
-	if (!Plain(title, 64)
-		|| !Plain(description, 180)
-		|| !Plain(primaryButton, 28)
-		|| !Plain(secondaryButton, 28)
+	if (!InvitePlain(title, 64)
+		|| !InvitePlain(description, 180)
+		|| !InvitePlain(primaryButton, 28)
+		|| !InvitePlain(secondaryButton, 28)
 		|| facts.size() < 2
 		|| facts.size() > 3) {
 		return false;
 	}
 	for (const auto &fact : facts) {
-		if (!Plain(fact, 90)) {
+		if (!InvitePlain(fact, 90)) {
 			return false;
 		}
 	}
@@ -151,7 +150,7 @@ std::optional<InviteCopies> InviteCopies::Parse(const QByteArray &json) {
 	}
 	const auto object = QJsonDocument::fromJson(json).object();
 	const auto variants = object.value(QLatin1String("variants"));
-	if (!Integer(object.value(QLatin1String("version")))
+	if (!InviteInteger(object.value(QLatin1String("version")))
 		|| !variants.isArray()) {
 		return std::nullopt;
 	}
@@ -161,7 +160,7 @@ std::optional<InviteCopies> InviteCopies::Parse(const QByteArray &json) {
 	for (const auto &value : variants.toArray()) {
 		const auto entry = value.toObject();
 		const auto id = entry.value(QLatin1String("id"));
-		const auto weight = Integer(entry.value(QLatin1String("weight")));
+		const auto weight = InviteInteger(entry.value(QLatin1String("weight")));
 		const auto languages = entry.value(QLatin1String("languages"));
 		if (!id.isString()
 			|| !weight
@@ -237,10 +236,11 @@ QString InviteFailed(bool russian) {
 		: QStringLiteral("Couldn\u2019t send the invitation.");
 }
 
-QString InviteQuery(bool russian) {
-	return russian
+QString InviteQuery(bool russian, const QString &start) {
+	return (russian
 		? QStringLiteral("invite-app ru")
-		: QStringLiteral("invite-app en");
+		: QStringLiteral("invite-app en"))
+		+ (start.isEmpty() ? QString() : (QChar(' ') + start));
 }
 
 bool InviteFitsError(const QString &error) {

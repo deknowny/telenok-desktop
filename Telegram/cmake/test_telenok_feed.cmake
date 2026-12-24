@@ -15,6 +15,8 @@ nice_target_sources(test_telenok_feed ${src_loc}
 PRIVATE
     telenok/calls/telenok_call_invite_copy.cpp
     telenok/calls/telenok_call_invite_copy.h
+    telenok/calls/telenok_call_invite_rules.cpp
+    telenok/calls/telenok_call_invite_rules.h
     telenok/calls/telenok_call_relay_rules.cpp
     telenok/calls/telenok_call_relay_rules.h
     telenok/feed/telenok_feed_api.cpp
