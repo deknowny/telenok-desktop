@@ -984,19 +984,24 @@ void CheckPhonePastingInField() {
 }
 
 void CheckOpenFiles() {
-	using Telenok::OpenFilesLimitToSet;
 	const auto unlimited = ~uint64_t(0);
-	const auto none = std::optional<uint64_t>();
-	const auto raised = std::make_optional(uint64_t(8192));
-	ExpectEq(OpenFilesLimitToSet(256, unlimited), raised, "macOS");
-	ExpectEq(OpenFilesLimitToSet(1024, 524288), raised, "Linux");
-	ExpectEq(
-		OpenFilesLimitToSet(1024, 4096),
-		std::make_optional(uint64_t(4096)),
-		"up to the hard limit");
-	ExpectEq(OpenFilesLimitToSet(4096, 4096), none, "nothing to raise");
-	ExpectEq(OpenFilesLimitToSet(65536, unlimited), none, "never lowered");
-	ExpectEq(OpenFilesLimitToSet(unlimited, unlimited), none, "unlimited");
+	const auto check = [](
+			uint64_t soft,
+			uint64_t hard,
+			uint64_t wanted,
+			std::optional<uint64_t> expected,
+			const char *what) {
+		ExpectEq(
+			Telenok::OpenFilesLimitToSet(soft, hard, wanted),
+			expected,
+			what);
+	};
+	check(256, unlimited, 1024, 1024, "macOS");
+	check(1024, 524288, 8192, 8192, "Linux");
+	check(1024, 4096, 8192, 4096, "up to the hard limit");
+	check(4096, 4096, 8192, std::nullopt, "nothing to raise");
+	check(65536, unlimited, 8192, std::nullopt, "never lowered");
+	check(unlimited, unlimited, 8192, std::nullopt, "unlimited");
 	Expect(Telenok::RaiseOpenFilesLimit(), "the system's answer");
 }
 

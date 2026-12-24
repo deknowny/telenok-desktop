@@ -370,9 +370,6 @@ chatSwitchNameSkip: 6px;
 chatSwitchSelectLine: 3px;
 
 // Telenok: menus with a row for each of up to 100 accounts.
-accountsTrayMenu: PopupMenu(defaultPopupMenu) {
-	maxHeight: 400px;
-}
 accountsMenuWithIcons: PopupMenu(popupMenuWithIcons) {
 	maxHeight: 400px;
 }

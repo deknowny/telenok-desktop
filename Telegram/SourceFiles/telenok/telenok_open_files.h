@@ -18,7 +18,8 @@ namespace Telenok {
 // The soft limit to ask for, nullopt when the current one is to be kept.
 [[nodiscard]] std::optional<uint64_t> OpenFilesLimitToSet(
 	uint64_t soft,
-	uint64_t hard);
+	uint64_t hard,
+	uint64_t wanted);
 
 // False when the system refused. Does nothing on Windows, no such limit there.
 [[nodiscard]] bool RaiseOpenFilesLimit();

@@ -234,9 +234,7 @@ void Tray::updateIcon() {
 
 void Tray::createMenu() {
 	if (!_menu) {
-		_menu = base::make_unique_q<Ui::PopupMenu>(
-			nullptr,
-			st::accountsTrayMenu);
+		_menu = base::make_unique_q<Ui::PopupMenu>(nullptr);
 		_menu->deleteOnHide(false);
 	}
 }

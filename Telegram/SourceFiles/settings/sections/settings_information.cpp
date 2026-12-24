@@ -224,6 +224,7 @@ private:
 
 	[[nodiscard]] not_null<Ui::SlideWrap<Ui::SettingsButton>*> setupAdd();
 	void rebuild();
+	void setupReorder(not_null<Ui::VerticalLayout*> inner);
 
 	const not_null<Window::SessionController*> _controller;
 	const not_null<Ui::VerticalLayout*> _outer;
@@ -1081,11 +1082,7 @@ not_null<Ui::SlideWrap<Ui::SettingsButton>*> AccountsList::setupAdd() {
 	return result;
 }
 
-void AccountsList::rebuild() {
-	const auto inner = _outer->insert(
-		_outerIndex,
-		object_ptr<Ui::VerticalLayout>(_outer.get()));
-
+void AccountsList::setupReorder(not_null<Ui::VerticalLayout*> inner) {
 	const auto scroll = FindScrollArea(_outer);
 	_reorder = scroll
 		? std::make_unique<Ui::VerticalLayoutReorder>(inner, scroll)
@@ -1115,6 +1112,21 @@ void AccountsList::rebuild() {
 		}
 	}, inner->lifetime());
 
+	const auto &domain = _controller->session().domain();
+	const auto premiumLimit = domain.maxAccounts();
+	_reorder->addPinnedInterval(
+		premiumLimit,
+		std::max(1, int(domain.accounts().size()) - premiumLimit));
+
+	_reorder->start();
+}
+
+void AccountsList::rebuild() {
+	_reorder = nullptr;
+	const auto inner = _outer->insert(
+		_outerIndex,
+		object_ptr<Ui::VerticalLayout>(_outer.get()));
+
 	const auto premiumLimit = _controller->session().domain().maxAccounts();
 	const auto list = _controller->session().domain().orderedAccounts();
 	for (const auto &account : list) {
@@ -1137,7 +1149,9 @@ void AccountsList::rebuild() {
 				const auto newWindow = (modifiers & Qt::ControlModifier);
 				auto activate = [=, guard = _accountSwitchGuard.make_guard()]{
 					if (guard) {
-						_reorder->finishReordering();
+						if (_reorder) {
+							_reorder->finishReordering();
+						}
 						if (newWindow) {
 							_closeRequests.fire({});
 							Core::App().ensureSeparateWindowFor(account);
@@ -1168,15 +1182,15 @@ void AccountsList::rebuild() {
 
 	const auto count = int(list.size());
 
-	_reorder->addPinnedInterval(
-		premiumLimit,
-		std::max(1, count - premiumLimit));
-
 	_addAccount->toggle(
 		(count < ::Main::Domain::kPremiumMaxAccounts),
 		anim::type::instant);
 
-	_reorder->start();
+	// Telenok: a settings page is put into its scroll area only after it is
+	// constructed, and the reordering needs that scroll area.
+	crl::on_main(_outer.get(), [=] {
+		setupReorder(inner);
+	});
 }
 
 void BuildInformationSection(SectionBuilder &builder) {

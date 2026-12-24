@@ -41,6 +41,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_userpic_button.h"
 #include "styles/style_window.h"
 
+#include <QtGui/QScreen>
+
 namespace UrlAuthBox {
 namespace {
 
@@ -134,6 +136,7 @@ struct SwitchAccountResult {
 	const auto session = &Core::App().domain().active().session();
 	const auto widget = Ui::CreateChild<SwitchableUserpicButton>(parent);
 	struct State {
+		style::PopupMenu menuSt = st::accountsMenuWithIcons;
 		base::unique_qptr<Ui::PopupMenu> menu;
 		UserData *currentUser = nullptr;
 		Fn<void(not_null<Main::Session*>)> onUserChanged;
@@ -186,7 +189,10 @@ struct SwitchAccountResult {
 	widget->setExpanded(!isSingle);
 	widget->setAttribute(Qt::WA_TransparentForMouseEvents, isSingle);
 	widget->setClickedCallback([=] {
-		const auto &st = st::accountsMenuWithIcons;
+		state->menuSt.maxHeight = std::min(
+			st::accountsMenuWithIcons.maxHeight,
+			widget->screen()->availableGeometry().height());
+		const auto &st = state->menuSt;
 		state->menu = base::make_unique_q<Ui::PopupMenu>(widget, st);
 		for (const auto &anotherSession : filtered()) {
 			const auto user = anotherSession->user();

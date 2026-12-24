@@ -10,19 +10,28 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #ifndef _WIN32
 #include <sys/resource.h>
+#include <sys/select.h>
 #endif // !_WIN32
 
 namespace Telenok {
 namespace {
 
-// Below OPEN_MAX (10240), macOS may refuse a soft limit above it.
+#ifdef __APPLE__
+// WebRTC waits for the sockets of calls with select() on macOS, it cannot
+// take a descriptor of FD_SETSIZE and above. On Linux that is epoll.
+constexpr auto kWantedOpenFiles = uint64_t(FD_SETSIZE);
+#else // __APPLE__
 constexpr auto kWantedOpenFiles = uint64_t(8192);
+#endif // !__APPLE__
 
 } // namespace
 
-std::optional<uint64_t> OpenFilesLimitToSet(uint64_t soft, uint64_t hard) {
-	const auto wanted = std::min(kWantedOpenFiles, hard);
-	return (wanted > soft) ? wanted : std::optional<uint64_t>();
+std::optional<uint64_t> OpenFilesLimitToSet(
+		uint64_t soft,
+		uint64_t hard,
+		uint64_t wanted) {
+	const auto allowed = std::min(wanted, hard);
+	return (allowed > soft) ? allowed : std::optional<uint64_t>();
 }
 
 bool RaiseOpenFilesLimit() {
@@ -31,7 +40,10 @@ bool RaiseOpenFilesLimit() {
 	if (getrlimit(RLIMIT_NOFILE, &limit) != 0) {
 		return false;
 	}
-	const auto wanted = OpenFilesLimitToSet(limit.rlim_cur, limit.rlim_max);
+	const auto wanted = OpenFilesLimitToSet(
+		limit.rlim_cur,
+		limit.rlim_max,
+		kWantedOpenFiles);
 	if (wanted) {
 		limit.rlim_cur = rlim_t(*wanted);
 		return (setrlimit(RLIMIT_NOFILE, &limit) == 0);

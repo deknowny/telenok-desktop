@@ -43,6 +43,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h"
 #include "styles/style_window.h"
 
+#include <QtGui/QScreen>
+
 namespace Window {
 namespace {
 
@@ -627,7 +629,12 @@ void SetupEmailLockWidget::showAccountsMenu() {
 		return;
 	}
 
-	const auto &st = st::accountsMenuWithIcons;
+	const auto menuSt = lifetime().make_state<style::PopupMenu>(
+		st::accountsMenuWithIcons);
+	menuSt->maxHeight = std::min(
+		st::accountsMenuWithIcons.maxHeight,
+		screen()->availableGeometry().height());
+	const auto &st = *menuSt;
 
 	_accountsMenu = base::make_unique_q<Ui::PopupMenu>(this, st);
 	const auto accounts = session->domain().orderedAccounts();
