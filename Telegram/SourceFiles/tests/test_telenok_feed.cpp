@@ -900,11 +900,17 @@ void CheckInviteExposures() {
 }
 
 // Types digit by digit into a field with `code`, as the screen does.
-[[nodiscard]] QString TypePhone(const QString &digits, QString code) {
+[[nodiscard]] QString TypePhone(
+		const QString &digits,
+		QString code,
+		bool kept = false) {
 	auto number = QString();
 	for (const auto ch : digits) {
 		number += ch;
-		if (const auto full = Telenok::PhoneEntry::AfterTyping(code, number)) {
+		if (const auto full = Telenok::PhoneEntry::AfterTyping(
+				code,
+				number,
+				kept)) {
 			code = full->startsWith(QChar('7')) ? u"7"_q : code;
 			number = full->mid(code.size());
 		}
@@ -944,7 +950,8 @@ void CheckInviteExposures() {
 		int from,
 		int till,
 		const QString &text,
-		const QString &code) {
+		const QString &code,
+		bool chosen = false) {
 	using namespace Telenok::PhoneEntry;
 	const auto now = was.left(from) + text + was.mid(till);
 	const auto pasted = FindPasted(
@@ -953,7 +960,12 @@ void CheckInviteExposures() {
 		from + int(text.size()),
 		till - from);
 	const auto number = Digits(now);
-	const auto fields = AfterNumberEdit(code, number, pasted, PhoneCodeOf);
+	const auto fields = AfterNumberEdit(
+		code,
+		number,
+		pasted,
+		PhoneCodeOf,
+		chosen);
 	return !pasted
 		? u"typing"_q
 		: Shown(fields.value_or(Fields{ code, number }));
@@ -1086,13 +1098,15 @@ void CheckPhonePastingInField() {
 		const QString &was,
 		int from,
 		int till,
-		const QString &text) {
+		const QString &text,
+		bool chosen = false) {
 	const auto fields = Telenok::PhoneEntry::AfterCodeEdit(
 		was,
 		was.left(from) + text + was.mid(till),
 		from + int(text.size()),
 		till - from,
-		PhoneCodeOf);
+		PhoneCodeOf,
+		chosen);
 	return fields ? Shown(*fields) : u"a code"_q;
 }
 
@@ -1169,6 +1183,65 @@ void CheckPhonePastingInCode() {
 	for (const auto &text : { u"3"_q, u"375"_q, u"+375"_q, u"1242"_q }) {
 		ExpectEq(PasteOverCode(seven, 0, 2, text), u"a code"_q, text);
 	}
+}
+
+// Lead 24.12, the same on iOS and Android: a number without a code that begins
+// with 79 or 89 is local in Brazil, in Indonesia and where the person chose
+// the country, a Russian one where the app guessed it.
+void CheckPhoneCountryKept() {
+	using namespace Telenok::PhoneEntry;
+	const auto russian = u"7 9123456789"_q;
+	const auto local = [](
+			const QString &text,
+			const QString &code,
+			bool chosen) {
+		return PasteOver(QString(), 0, 0, text, code, chosen);
+	};
+	for (const auto chosen : { false, true }) {
+		const auto brazil = u"55 79991234567"_q;
+		const auto indonesia = u"62 89612345678"_q;
+		ExpectEq(local(u"79991234567"_q, u"55"_q, chosen), brazil, "55");
+		ExpectEq(local(u"89612345678"_q, u"62"_q, chosen), indonesia, "62");
+		ExpectEq(
+			PasteOver(u"11 91234-5678"_q, 0, 13, u"79991234567"_q, u"55"_q, chosen),
+			brazil,
+			"55, over a number");
+		ExpectEq(
+			local(u"+55 79 99123-4567"_q, u"7"_q, chosen),
+			brazil,
+			"+55 over 7");
+		ExpectEq(
+			local(u"+7 912 345-67-89"_q, u"55"_q, chosen),
+			russian,
+			"+7 over 55");
+		ExpectEq(local(u"89123456789"_q, u"7"_q, chosen), russian, "7");
+		ExpectEq(
+			PasteOverCode(u"+55"_q, 3, 3, u"79991234567"_q, chosen),
+			brazil,
+			"after +55");
+		ExpectEq(
+			TypePhone(u"79991234567"_q, u"55"_q, KeepsCountry(chosen, true, u"55"_q)),
+			u"5579991234567"_q,
+			"55, typed");
+	}
+	const auto text = u"89123456789"_q;
+	ExpectEq(local(text, u"49"_q, false), russian, "49, guessed");
+	ExpectEq(local(text, u"49"_q, true), u"49 89123456789"_q, "49, chosen");
+	ExpectEq(PasteOverCode(u"+49"_q, 3, 3, text), russian, "after a guess");
+	ExpectEq(
+		PasteOverCode(u"+49"_q, 3, 3, text, true),
+		u"49 89123456789"_q,
+		"after a chosen code");
+	ExpectEq(TypePhone(text, u"1"_q), u"79123456789"_q, "1, guessed");
+	ExpectEq(TypePhone(text, u"1"_q, true), u"189123456789"_q, "1, chosen");
+
+	Expect(!KeepsCountry(true, true, u"7"_q), "Russia and Kazakhstan");
+	Expect(!KeepsCountry(true, false, u"8"_q), "8 over an erased code");
+	Expect(!KeepsCountry(false, true, u"49"_q), "a guess");
+	Expect(NamesCountry(u" (+49) 1511 2345678"_q), "+");
+	Expect(NamesCountry(u"0049 1511 2345678"_q), "00");
+	Expect(!NamesCountry(u"00123"_q), "a short 00");
+	Expect(!NamesCountry(text), "no code");
 }
 
 // Checks as the app does until it is told to start mthell anew: after how
@@ -1282,6 +1355,7 @@ void CheckOpenFiles() {
 		{ "phone.pasting", CheckPhonePasting },
 		{ "phone.field", CheckPhonePastingInField },
 		{ "phone.code-field", CheckPhonePastingInCode },
+		{ "phone.country", CheckPhoneCountryKept },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },

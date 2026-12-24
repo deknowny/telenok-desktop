@@ -49,6 +49,7 @@ private:
 	void setupQrLogin();
 	void phoneChanged();
 	void correctNumber(); // Telenok.
+	void setCountryChosen(bool chosen); // Telenok.
 	void checkRequest();
 	void countryChanged();
 
@@ -63,6 +64,8 @@ private:
 
 	bool _changed = false;
 	bool _correctingNumber = false; // Telenok.
+	bool _countryChosen = false; // Telenok: by the person, not by the app.
+	bool _countryByApp = false; // Telenok.
 
 	object_ptr<CountryInput> _country;
 	object_ptr<Ui::CountryCodeInput> _code;

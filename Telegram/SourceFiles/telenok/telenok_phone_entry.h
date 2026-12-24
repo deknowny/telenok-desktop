@@ -20,11 +20,24 @@ namespace Telenok::PhoneEntry {
 
 [[nodiscard]] QString Digits(const QString &text);
 
+// Whether the country stays whatever number without a code comes: the person
+// chose it (not the app), or it has local numbers of 11 digits that begin with
+// 79 and 89 (Brazil, Indonesia). In the others such a number is a Russian
+// abroad. `known`: the code is a country's.
+[[nodiscard]] bool KeepsCountry(
+	bool chosen,
+	bool known,
+	const QString &code);
+
+// The text names its country itself: «+...» or «00...».
+[[nodiscard]] bool NamesCountry(const QString &text);
+
 // The full number after an edit, when it is to be another one than the typed
-// `code + number`.
+// `code + number`. `kept`: KeepsCountry().
 [[nodiscard]] std::optional<QString> AfterTyping(
 	const QString &code,
-	const QString &number);
+	const QString &number,
+	bool kept = false);
 
 // The full number after pasting `text` over the digits `start` ... `end` of
 // `number`; nullopt when there is no digit in it.
@@ -33,7 +46,8 @@ namespace Telenok::PhoneEntry {
 	const QString &code,
 	const QString &number,
 	int start,
-	int end);
+	int end,
+	bool kept = false);
 
 // What an edit of the field put into it, `cursor` stands after it.
 struct Insertion {
@@ -62,11 +76,13 @@ struct Fields {
 using CodeOf = std::function<QString(const QString &full)>;
 
 // After an edit of the number's field, nullopt to leave it as it is.
+// `chosen`: the person chose the country, here and below.
 [[nodiscard]] std::optional<Fields> AfterNumberEdit(
 	const QString &code,
 	const QString &number,
 	const std::optional<Insertion> &pasted,
-	const CodeOf &codeOf);
+	const CodeOf &codeOf,
+	bool chosen = false);
 
 // After an edit of the code's field, whose text begins with «+». Not nullopt
 // only when a whole number was pasted: it takes the place of the old one.
@@ -75,6 +91,7 @@ using CodeOf = std::function<QString(const QString &full)>;
 	const QString &now,
 	int cursor,
 	int selected,
-	const CodeOf &codeOf);
+	const CodeOf &codeOf,
+	bool chosen = false);
 
 } // namespace Telenok::PhoneEntry
