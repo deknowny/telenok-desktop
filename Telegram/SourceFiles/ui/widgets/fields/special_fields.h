@@ -12,6 +12,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
+// Telenok: `code` when it is a country's one and `full` begins with it,
+// otherwise the code of `full`, empty when no country has it.
+[[nodiscard]] QString PhoneCodeFor(const QString &full, const QString &code);
+
 class CountryCodeInput : public MaskedInputField {
 public:
 	CountryCodeInput(QWidget *parent, const style::InputField &st);
@@ -26,6 +30,10 @@ public:
 	}
 	[[nodiscard]] rpl::producer<> spacePressed() const {
 		return _spacePressed.events();
+	}
+	// Telenok: what follows the code of a whole number pasted here.
+	[[nodiscard]] rpl::producer<QString> numberPasted() const {
+		return _numberPasted.events();
 	}
 
 	void codeSelected(const QString &code);
@@ -43,6 +51,7 @@ private:
 	rpl::event_stream<QString> _addedToNumber;
 	rpl::event_stream<QString> _codeChanged;
 	rpl::event_stream<> _spacePressed;
+	rpl::event_stream<QString> _numberPasted; // Telenok.
 
 };
 

@@ -48,4 +48,11 @@ struct Insertion {
 	const QString &now,
 	int cursor);
 
+// The full number after a whole one was pasted into the code's field, whose
+// text begins with «+»; nullopt for a code or a piece of a number.
+[[nodiscard]] std::optional<QString> AfterPastingCode(
+	const QString &was,
+	const QString &now,
+	int cursor);
+
 } // namespace Telenok::PhoneEntry

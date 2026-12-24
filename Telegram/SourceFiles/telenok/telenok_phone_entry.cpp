@@ -11,6 +11,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Telenok::PhoneEntry {
 namespace {
 
+constexpr auto kMaxCode = 4;
+constexpr auto kShortestFullNumber = 7;
+
 // The lengths after the code that have no exceptions.
 [[nodiscard]] int ExactLength(const QString &code) {
 	struct Entry {
@@ -183,6 +186,35 @@ std::optional<Insertion> FindPasted(
 		.start = int(Digits(was.left(from)).size()),
 		.end = int(Digits(was.left(till)).size()),
 	};
+}
+
+std::optional<QString> AfterPastingCode(
+		const QString &was,
+		const QString &now,
+		int cursor) {
+	const auto pasted = FindPasted(was, now, cursor);
+	const auto digits = pasted ? Digits(pasted->text) : QString();
+	if (digits.size() <= kMaxCode) {
+		return std::nullopt;
+	}
+	// Pasted over the code: what both numbers begin with, the plus first of
+	// all, is not seen as pasted. A local +7 number is still told by its look.
+	const auto &code = pasted->number;
+	const auto local = (code == QLatin1String("7"))
+		&& (digits.size() == ExactLength(code))
+		&& Starts(digits, "9");
+	const auto whole = (pasted->start < pasted->end)
+		&& StartsWithPlus(now)
+		&& !local;
+	const auto result = AfterPasting(
+		whole ? now.left(cursor) : pasted->text,
+		code,
+		QString(),
+		0,
+		0);
+	return (result && result->size() >= kShortestFullNumber)
+		? result
+		: std::nullopt;
 }
 
 } // namespace Telenok::PhoneEntry

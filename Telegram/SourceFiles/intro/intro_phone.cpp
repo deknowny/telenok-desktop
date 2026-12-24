@@ -85,6 +85,20 @@ PhoneWidget::PhoneWidget(
 	) | rpl::on_next([=](const QString &added) {
 		_phone->addedToNumber(added);
 	}, _phone->lifetime());
+	_code->numberPasted(
+	) | rpl::on_next([=](const QString &number) { // Telenok.
+		if (_correctingNumber) {
+			return;
+		}
+		_correctingNumber = true;
+		const auto guard = gsl::finally([&] {
+			_correctingNumber = false;
+		});
+		_phone->setFocus();
+		_phone->replaceNumber(number);
+		_changed = true;
+		hidePhoneError();
+	}, _phone->lifetime());
 	_code->spacePressed() | rpl::on_next([=] {
 		submit();
 	}, _code->lifetime());
@@ -179,11 +193,10 @@ void PhoneWidget::correctNumber() { // Telenok.
 	if (!full || *full == code + number) {
 		return;
 	}
-	const auto same = !code.isEmpty() && full->startsWith(code);
-	const auto now = same
-		? code
-		: Countries::Instance().validPhoneCode(*full);
-	if (!same) {
+	const auto now = Ui::PhoneCodeFor(*full, code);
+	if (now.isEmpty()) {
+		return;
+	} else if (now != code) {
 		_code->codeSelected(now);
 		_country->onChooseCode(now);
 		_phone->chooseCode(now);

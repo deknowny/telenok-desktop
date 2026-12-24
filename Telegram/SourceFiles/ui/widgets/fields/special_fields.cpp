@@ -30,6 +30,15 @@ constexpr auto kMaxPhoneCodeLength = 4;
 
 } // namespace
 
+QString PhoneCodeFor(const QString &full, const QString &code) { // Telenok.
+	const auto &countries = Countries::Instance();
+	return (!code.isEmpty()
+		&& full.startsWith(code)
+		&& countries.validPhoneCode(code) == code)
+		? code
+		: countries.validPhoneCode(full);
+}
+
 CountryCodeInput::CountryCodeInput(
 	QWidget *parent,
 	const style::InputField &st)
@@ -68,6 +77,22 @@ void CountryCodeInput::correctValue(
 		int wasCursor,
 		QString &now,
 		int &nowCursor) {
+	if (!_nosignal && was != now) { // Telenok.
+		using namespace Telenok::PhoneEntry;
+		const auto full = AfterPastingCode(was, now, nowCursor);
+		const auto code = full
+			? PhoneCodeFor(*full, Digits(was))
+			: QString();
+		if (!code.isEmpty()) {
+			const auto corrected = QString('+' + code);
+			setCorrectedText(now, nowCursor, corrected, int(corrected.size()));
+			if (was != corrected) {
+				_codeChanged.fire_copy(code);
+			}
+			_numberPasted.fire(full->mid(code.size()));
+			return;
+		}
+	}
 	QString newText, addToNumber;
 	int oldPos(nowCursor);
 	int newPos(-1);
@@ -266,6 +291,7 @@ void PhonePartInput::chooseCode(const QString &code) {
 
 void PhonePartInput::replaceNumber(const QString &digits) { // Telenok.
 	_lastDigits = QString();
+	_pasted = std::nullopt;
 	auto newText = digits;
 	auto newCursor = int(newText.size());
 	setText(newText);
