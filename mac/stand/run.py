@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Chats in a Mac app without anybody's account: the stand's server stands in for Telegram on the runner itself.
+
+usage: run.py <App.app> <api.tl of the app's layer> <mtproto_dh_utils.cpp> <ru.strings of macos> <out dir> <name>
+
+The server and its invented chats come from claude-desktop-showcase. A copy of the app gets the run's own public key in
+the place of Telegram's, and Telegram's addresses belong to this machine, so the app cannot reach the real one.
+"""
+import asyncio
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import telenok_stand_showcase  # noqa: E402
+
+ADDRESSES = ("149.154.175.50", "149.154.167.50", "149.154.167.51", "95.161.76.100", "149.154.175.100",
+             "149.154.167.91", "149.154.171.5")
+FORMS = ("zero", "one", "two", "few", "many", "other")
+BEGIN, END = b"-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA6LszBcC1LGzyr992", b"-----END RSA PUBLIC KEY-----"
+
+
+def strings(path):
+    """The macOS strings as Telegram sends them: the plural forms are keys with an ending there."""
+    plain, plural = {}, {}
+    for key, value in re.findall(r'^"([^"]+)" = "((?:[^"\\]|\\.)*)";$', path.read_text(encoding="utf-8"), re.M):
+        value = re.sub(r"\\(.)", lambda one: "\n" if one[1] == "n" else one[1], value)
+        base, _, form = key.rpartition("_")
+        if base and form in FORMS:
+            plural.setdefault(base, {})[form + "_value"] = value
+        elif form != "countable":
+            plain[key] = value
+    result = {key: {"_": "langPackString", "key": key, "value": value} for key, value in plain.items()}
+    for key, forms in plural.items():
+        forms.setdefault("other_value", next(iter(forms.values())))
+        result[key] = {"_": "langPackStringPluralized", "key": key, **forms}
+    return result
+
+
+def with_key(app, pem, target):
+    shutil.copytree(app, target, symlinks=True)
+    new, changed = pem.strip(), 0
+    for path in target.rglob("*"):
+        if path.is_symlink() or not path.is_file() or path.stat().st_size < 1 << 16:
+            continue
+        data = path.read_bytes()
+        at = data.find(BEGIN)
+        while at >= 0:
+            end = data.index(END, at) + len(END)
+            if end - at != len(new):
+                sys.exit("the key takes %d bytes in %s, ours %d" % (end - at, path.name, len(new)))
+            data = data[:at] + new + data[end:]
+            changed += 1
+            at = data.find(BEGIN, at + 1)
+            path.write_bytes(data)
+    print("Telegram's key replaced", changed, flush=True)
+    if not changed:
+        sys.exit("no key of Telegram in the app")
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(target)], check=True)
+
+
+def script(text):
+    done = subprocess.run(["osascript", "-e", text], capture_output=True, text=True, check=False)
+    if done.returncode:
+        print("osascript:", done.stderr.strip()[:200], flush=True)
+    return done.stdout.strip()
+
+
+async def run(app, scheme, prime, russian, out, name):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("only for a runner of CI")
+    out.mkdir(parents=True, exist_ok=True)
+    text = prime.read_text(encoding="utf-8")
+    prime = int("".join(re.findall(r"0x([0-9A-F]{2})\b", text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
+    log = (out / (name + "-server.log")).open("w")
+    telegram = telenok_stand_showcase.Telegram(
+        scheme.read_text(encoding="utf-8"), prime, lambda: [],
+        lambda line: print(line, file=log, flush=True), russian=strings(russian))
+    for one in ADDRESSES:
+        subprocess.run(["sudo", "ifconfig", "lo0", "alias", one, "255.255.255.255"], check=True)
+    server = await asyncio.start_server(telegram.serve, "0.0.0.0", 443)
+    target = Path(os.environ["RUNNER_TEMP"]) / ("stand-" + name) / app.name
+    target.parent.mkdir(parents=True)
+    with_key(app, telegram.pem, target)
+    binary = next(one for one in (target / "Contents/MacOS").iterdir() if one.name in ("Telenok", "Telegram"))
+    process = subprocess.Popen([str(binary), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
+                               stdout=(out / (name + "-app.log")).open("w"), stderr=subprocess.STDOUT)
+    window = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
+
+    async def shot(what):
+        await asyncio.to_thread(subprocess.run, ["screencapture", "-x", str(out / ("%s-%s.png" % (name, what)))])
+
+    async def dark(on):
+        await asyncio.to_thread(script, 'tell application "System Events" to tell appearance preferences to set dark mode to %s'
+                                % ("true" if on else "false"))
+        await asyncio.sleep(5)
+
+    try:
+        end = time.monotonic() + 90
+        while time.monotonic() < end and process.poll() is None:
+            if any(one["event"] == "entered" for one in telegram.events):
+                break
+            await asyncio.sleep(1)
+        entered = any(one["event"] == "entered" for one in telegram.events)
+        print(name, "entered" if entered else "NOT ENTERED", "app", process.poll(), flush=True)
+        await asyncio.sleep(12)
+        await asyncio.to_thread(script, window + "set frontmost to true")
+        await shot("chats-1-start")
+        for what in ("set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
+            await asyncio.to_thread(script, window + what)
+        await asyncio.sleep(3)
+        await shot("chats-2-list")
+        place = await asyncio.to_thread(script, window + "get (position of window 1) & (size of window 1)")
+        print(name, "window", place, flush=True)
+        x, y, _, _ = map(int, place.split(", "))
+        for down in (125, 160):  # The first chat of the list, with the search above it or a tip.
+            subprocess.run(["cliclick", "c:%d,%d" % (x + 150, y + down)], check=False)
+            await asyncio.sleep(4)
+        subprocess.run(["cliclick", "m:5,500"], check=False)
+        await asyncio.sleep(2)
+        await shot("chats-3-light")
+        await dark(True)
+        await shot("chats-4-dark")
+        await dark(False)
+    finally:
+        print(name, "unanswered", telegram.unanswered, flush=True)
+        process.kill()
+        server.close()
+    return 0 if entered else 1
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 7:
+        sys.exit(__doc__)
+    sys.exit(asyncio.run(run(*map(Path, sys.argv[1:6]), sys.argv[6])))
