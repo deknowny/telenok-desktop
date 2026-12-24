@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/facade.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dc_options.h"
+#include "telenok/net/telenok_router_watch.h"
 #include "telenok/net/telenok_stream_host.h"
 
 #include <QtCore/QDir>
@@ -190,6 +191,9 @@ public:
 		return _proxy;
 	}
 	void setDcOptions(const MTP::DcOptions &options);
+	[[nodiscard]] const QByteArray &network() const {
+		return _network;
+	}
 
 private:
 	void checkNetwork();
@@ -328,6 +332,14 @@ void Router::setDcOptions(const MTP::DcOptions &options) {
 std::unique_ptr<Router> Instance;
 int Generation = 0;
 bool Finished = false;
+bool Allowed = false; // By the proxy settings, whether it runs or not.
+
+struct Watching {
+	RouterWatch watch;
+	QByteArray network;
+	base::Timer timer;
+};
+std::unique_ptr<Watching> Watcher;
 
 // A computer that goes out through the system's proxy keeps doing so.
 [[nodiscard]] bool SystemHasProxy() {
@@ -343,6 +355,7 @@ bool Finished = false;
 }
 
 void Apply(bool allowed, const Fn<void()> &changed) {
+	Allowed = allowed;
 	const auto was = LocalRouterProxy();
 	if (!allowed) {
 		if (Instance) {
@@ -362,7 +375,43 @@ void Apply(bool allowed, const Fn<void()> &changed) {
 	}
 }
 
+void CheckAnswers(
+		const Fn<ConnectionSigns()> &signs,
+		const Fn<void()> &changed) {
+	const auto running = Allowed && Instance;
+	const auto network = running ? Instance->network() : QByteArray();
+	if (running && Watcher->network != network) {
+		Watcher->network = network;
+		Watcher->watch.networkChanged();
+	}
+	const auto now = signs();
+	if (!Watcher->watch.check(crl::now(), {
+		.running = running,
+		.online = !network.isEmpty(),
+		.answered = now.answered,
+		.busy = now.busy,
+	})) {
+		return;
+	}
+	LOG(("Telenok Net: Telegram does not answer, starting mthell anew."));
+	// The old engine goes first: both would write the same files.
+	Instance = nullptr;
+	Apply(true, changed);
+	if (!LocalRouterProxy()) {
+		changed(); // It did not start: the sessions still have its address.
+	}
+}
+
 } // namespace
+
+void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed) {
+	if (Finished) {
+		return;
+	}
+	Watcher = std::make_unique<Watching>();
+	Watcher->timer.setCallback([=] { CheckAnswers(signs, changed); });
+	Watcher->timer.callEach(RouterWatch::kCheckInterval);
+}
 
 void RefreshLocalRouter(Fn<void()> changed) {
 	const auto &settings = Core::App().settings().proxy();
@@ -388,6 +437,7 @@ void RefreshLocalRouter(Fn<void()> changed) {
 
 void FinishLocalRouter() {
 	Finished = true;
+	Watcher = nullptr;
 	Instance = nullptr;
 }
 
@@ -414,6 +464,9 @@ void SetLocalRouterDcOptions(const MTP::DcOptions &options) {
 namespace Telenok::Net {
 
 void RefreshLocalRouter(Fn<void()> changed) {
+}
+
+void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed) {
 }
 
 void FinishLocalRouter() {

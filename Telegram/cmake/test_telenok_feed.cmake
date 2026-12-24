@@ -23,6 +23,8 @@ PRIVATE
     telenok/feed/telenok_feed_config.h
     telenok/feed/telenok_feed_inline.cpp
     telenok/feed/telenok_feed_inline.h
+    telenok/net/telenok_router_watch.cpp
+    telenok/net/telenok_router_watch.h
     telenok/telenok_phone_entry.cpp
     telenok/telenok_phone_entry.h
     tests/test_telenok_feed.cpp

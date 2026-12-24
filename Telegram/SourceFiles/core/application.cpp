@@ -46,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "api/api_stories.h"
 #include "api/api_updates.h"
+#include "calls/calls_call.h"
 #include "calls/calls_instance.h"
 #include "countries/countries_manager.h"
 #include "iv/iv_delegate_impl.h"
@@ -67,6 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "media/view/media_view_overlay_widget.h"
 #include "media/view/media_view_open_common.h"
+#include "mtproto/facade.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/web_proxy/web_proxy_transport.h"
@@ -333,6 +335,7 @@ void Application::run() {
 	ValidateScale();
 
 	refreshGlobalProxy(); // Depends on app settings being read.
+	watchLocalRouter(); // Telenok.
 
 	if (const auto old = Local::oldSettingsVersion(); old < AppVersion) {
 		autoRegisterUrlScheme();
@@ -2103,13 +2106,36 @@ void Application::refreshGlobalProxy() {
 	Sandbox::Instance().refreshGlobalProxy();
 
 	// Telenok: mthell's local router while the user has no proxy.
-	Telenok::Net::RefreshLocalRouter([=] {
+	Telenok::Net::RefreshLocalRouter([=] { localRouterChanged(); });
+}
+
+// Telenok: the sessions connect to the router as it is now.
+void Application::localRouterChanged() {
+	if (!_domain->started()) {
+		return;
+	}
+	for (const auto &[index, account] : _domain->accounts()) {
+		Telenok::Net::SetLocalRouterDcOptions(account->mtp().dcOptions());
+		account->mtp().restart();
+	}
+}
+
+void Application::watchLocalRouter() {
+	Telenok::Net::WatchLocalRouter([=] {
+		const auto call = _calls->currentCall();
+		auto result = Telenok::Net::ConnectionSigns{
+			.busy = (call && !call->ratingInPanel())
+				|| _calls->inGroupCall(),
+		};
 		if (_domain->started()) {
 			for (const auto &[index, account] : _domain->accounts()) {
-				account->mtp().restart();
+				if (account->mtp().dcstate() == MTP::ConnectedState) {
+					result.answered = true;
+				}
 			}
 		}
-	});
+		return result;
+	}, [=] { localRouterChanged(); });
 }
 
 void QuitAttempt() {

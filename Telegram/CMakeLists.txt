@@ -2214,6 +2214,8 @@ PRIVATE
     telenok/calls/telenok_call_relay_tunnel.h
     telenok/net/telenok_local_router.cpp
     telenok/net/telenok_local_router.h
+    telenok/net/telenok_router_watch.cpp
+    telenok/net/telenok_router_watch.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp

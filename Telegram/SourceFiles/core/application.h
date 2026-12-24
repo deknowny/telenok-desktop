@@ -343,6 +343,8 @@ public:
 	// Sandbox interface.
 	void postponeCall(FnMut<void()> &&callable);
 	void refreshGlobalProxy();
+	void localRouterChanged(); // Telenok.
+	void watchLocalRouter(); // Telenok.
 	void refreshApplicationIcon();
 
 	void quitPreventFinished();
