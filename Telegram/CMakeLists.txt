@@ -2219,6 +2219,8 @@ PRIVATE
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp
     telenok/telenok_bubble_tails.h
+    telenok/telenok_first_theme.cpp
+    telenok/telenok_first_theme.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
     test/test_activation.cpp
