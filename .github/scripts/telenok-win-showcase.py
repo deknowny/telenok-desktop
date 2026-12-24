@@ -149,6 +149,10 @@ async def run(exe, sources, folder, out, russian):
         await asyncio.sleep(2)
         await asyncio.to_thread(screen.shot, "menu")
         await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode", seconds=15)
+        off = telegram.russian["lng_settings_auto_night_disable"]["value"]
+        if await asyncio.to_thread(screen.place, off):  # The night has followed the system.
+            await asyncio.to_thread(screen.shot, "night-question")
+            await press(off)
         await asyncio.to_thread(screen.keys, "{ESC}")
         await away()
 
@@ -185,6 +189,9 @@ async def run(exe, sources, folder, out, russian):
         window = await asyncio.to_thread(screen.window)
         ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, 200, 150, 1040, 720, 0x0004)
         await asyncio.sleep(3)
+        # The first click only activates the window.
+        await asyncio.to_thread(screen.click, (500, 162))
+        await asyncio.sleep(1)
         await press("Лена")
         await away()
         await asyncio.to_thread(screen.shot, "telegram-light")
