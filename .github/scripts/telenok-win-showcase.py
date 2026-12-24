@@ -47,6 +47,10 @@ def usual_desktop(out):
     if found:
         subprocess.run(["reg", "add", r"HKCU\Control Panel\Desktop", "/v", "WallpaperStyle", "/d", "10", "/f"], check=False)
         user.SystemParametersInfoW(20, 0, str(found[0]), 3)
+    for title in ("Virtual Memory", "Performance Options", "System Properties"):  # One over another.
+        for window in Desktop(backend="win32").windows(title=title):
+            user.PostMessageW(wintypes.HWND(window.handle), 0x10, 0, 0)
+            time.sleep(1)
     for window in Desktop(backend="win32").windows():  # The runner's own console and what greets on the server.
         if window.is_visible() and window.window_text() and window.class_name() not in ("Shell_TrayWnd", "Progman"):
             print("window", window.class_name(), window.window_text()[:60], flush=True)
