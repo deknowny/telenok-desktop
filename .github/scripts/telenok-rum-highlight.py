@@ -37,16 +37,16 @@ BADGE = "5f5b8c"
 KEPT = re.compile(r"historyPeer\d|msgFile\d|mediaviewFile\w+CornerFg|youtubePlay|titleButtonClose\w*Bg\w*Over")
 
 COLORS = {
-    # The window and its lists.
+    # The window and its lists. Rows of a box are painted by windowBg, so boxBg is the same.
     "windowBg": BAR, "windowFg": TEXT, "windowFgOver": TEXT,
     "windowBgOver": FIELD, "windowBgRipple": "313135",
     "windowSubTextFg": GREY, "windowSubTextFgOver": GREY,
     "windowBoldFg": TEXT, "windowBoldFgOver": TEXT,
     "windowBgActive": ACCENT, "windowActiveTextFg": LINK, "windowShadowFgFallback": "000000",
-    "boxBg": BLOCK, "boxSearchBg": BLOCK, "boxTitleFg": TEXT, "boxDividerBg": CHAT,
+    "boxBg": BAR, "boxSearchBg": BAR, "boxTitleFg": TEXT, "boxDividerBg": CHAT,
     "boxTextFgGood": "30cf30", "boxTextFgError": "eb5545",
-    "contactsBg": BLOCK, "contactsBgOver": "313135", "contactsStatusFgOnline": LINK,
-    "lightButtonBg": BLOCK, "lightButtonBgOver": "2a2a2c", "lightButtonBgRipple": "313135",
+    "contactsBg": BAR, "contactsBgOver": "313135", "contactsStatusFgOnline": LINK,
+    "lightButtonBg": BAR, "lightButtonBgOver": "2a2a2c", "lightButtonBgRipple": "313135",
     "attentionButtonFg": "eb5545", "attentionButtonFgOver": "eb5545",
     "menuBg": "252525", "menuBgOver": "39393b", "menuBgRipple": "434346", "menuSeparatorFg": "3a3a3c",
     "menuIconFg": GREY, "menuIconFgOver": TEXT, "menuFgDisabled": "666666",
@@ -130,7 +130,7 @@ DAY_OUT = "e4e2f2"
 DAY_BADGE = "6a66a0"
 
 DAY_COLORS = {
-    # The window and its lists.
+    # The window and its lists. Rows of a box are painted by windowBg, so boxBg is the same.
     "windowFg": DAY_TEXT, "windowFgOver": DAY_TEXT, "windowBoldFg": DAY_TEXT, "windowBoldFgOver": DAY_TEXT,
     "windowSubTextFg": DAY_GREY, "windowSubTextFgOver": DAY_GREY, "windowActiveTextFg": DAY_ACCENT,
     "windowBgActive": DAY_BADGE, "windowBgOver": "f2f2f5", "windowBgRipple": DAY_LINE, "shadowFg": DAY_LINE,
