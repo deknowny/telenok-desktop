@@ -8,11 +8,11 @@ permissions:
   contents: read
 jobs:
   shots:
-    # GitHub often has no free Mac of one kind: both are asked, the first one's screens are enough.
+    # Only 26: macOS 15 does not have the new look.
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -35,6 +35,8 @@ jobs:
           shasum -a 256 -c SHA256SUMS
           ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
       - name: Screens
+        env:
+          NATIVE: "1"
         run: bash mac/shots.sh "$RUNNER_TEMP/app/Telenok.app" shots
       - uses: actions/upload-artifact@v4
         if: always()

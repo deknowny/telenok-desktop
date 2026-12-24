@@ -41,15 +41,31 @@ defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool fa
 defaults write com.apple.systempreferences AttentionPrefBundleIDs 0
 killall WindowManager Dock Finder SystemUIServer ControlCenter 2>/dev/null; sleep 8
 
-"$app/Contents/MacOS/Telenok" -AppleLanguages '(ru)' -AppleLocale ru_RU > "$out/run.log" 2>&1 &
-pid=$!
-sleep 25; window "set frontmost to true"; sleep 2; shot 1-start
-# «Продолжить на русском» at the window's bottom.
-click bottom 23 12; shot 2-qr
-# In Russian the link to the phone number stands lower than in English.
-click middle 204 6; shot 3-phone
-dark true; shot 4-phone-dark-menu; dark false
-if kill -0 $pid 2>/dev/null; then echo "alive at the end"; else echo "exited"; tail -40 "$out/run.log"; fi
-kill $pid 2>/dev/null
+# One app's screens: the first one, the QR code and the number, each in a light and in a dark system.
+screens() {
+  local name="$1" bin="$2"
+  "$bin" -AppleLanguages '(ru)' -AppleLocale ru_RU > "$out/$name.log" 2>&1 &
+  pid=$!
+  sleep 20; window "set frontmost to true"; sleep 2; shot "$name-1-first"
+  # «Продолжить на русском» at the window's bottom, where the app offers it.
+  click bottom 23 10; shot "$name-2-qr-light"
+  dark true; shot "$name-3-qr-dark"; dark false
+  # In Russian the link to the phone number stands lower than in English.
+  click middle 204 6; shot "$name-4-phone-light"
+  dark true; shot "$name-5-phone-dark"; dark false
+  if kill -0 $pid 2>/dev/null; then echo "$name alive at the end"; else echo "$name exited"; tail -40 "$out/$name.log"; fi
+  kill $pid 2>/dev/null; sleep 3
+}
+screens telenok "$app/Contents/MacOS/Telenok"
 cp ~/Library/Logs/DiagnosticReports/Telenok* "$out/" 2>/dev/null
+# The same app with plates in place of the glass, for builds that know the switch.
+[ -n "${PLATES:-}" ] && { export TELENOK_PLATES=1; screens telenok-plates "$app/Contents/MacOS/Telenok"; unset TELENOK_PLATES; }
+
+# Telegram's own app on the same desktop, to lay our screens beside it. A failure here does not touch ours.
+if [ -n "${NATIVE:-}" ] && curl -fsSL --max-time 180 https://telegram.org/dl/macos -o "$HOME/native.dmg"; then
+  mount="$(hdiutil attach -nobrowse -readonly "$HOME/native.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
+  ditto "$mount/Telegram.app" /Applications/Telegram.app; hdiutil detach "$mount" >/dev/null
+  echo "native $(defaults read /Applications/Telegram.app/Contents/Info CFBundleShortVersionString)"
+  screens native /Applications/Telegram.app/Contents/MacOS/Telegram
+fi
 exit 0
