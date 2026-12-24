@@ -311,7 +311,11 @@ private:
 
 	Timeline();
 
-	void begin(not_null<UserData*> user, bool video, InvitePoint point);
+	void begin(
+		not_null<UserData*> user,
+		bool video,
+		InvitePoint point,
+		Call *call = nullptr);
 	void start(not_null<Call*> call, bool video);
 	void state(not_null<Call*> call, State state, bool video);
 	void released(not_null<Call*> call);
@@ -419,12 +423,11 @@ void Timeline::reconnecting(not_null<Call*> call) {
 
 void Timeline::start(not_null<Call*> call, bool video) {
 	const auto user = call->user();
-	begin(user, video, InvitePoint::Press);
+	begin(user, video, InvitePoint::Press, call);
 	const auto session = _current;
 	if (!session) {
 		return;
 	}
-	session->call = call;
 	session->started = true;
 	auto history = session->history();
 	history.calls = std::min(history.calls + 1, 10'000);
@@ -436,12 +439,14 @@ void Timeline::start(not_null<Call*> call, bool video) {
 void Timeline::begin(
 		not_null<UserData*> user,
 		bool video,
-		InvitePoint point) {
+		InvitePoint point,
+		Call *call) {
 	reset();
 	if (user->isSelf() || user->isBot() || user->isServiceUser()) {
 		return;
 	}
 	const auto session = std::make_shared<Session>(user, video, point);
+	session->call = call; // A known answer shows the card right here.
 	_current = session;
 	Server::For(&user->session()).assignment(crl::guard(this, [=](
 			std::optional<InviteAssignment> assignment) {

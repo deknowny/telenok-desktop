@@ -440,6 +440,8 @@ class Telegram:
             else:
                 answer = self.schema.write(result)
         except Late as late:
+            # As Telegram does: after 4 s of silence the app connects anew and sends the request again.
+            self.send(session, struct.pack("<IIIQ", 0x62D6B459, VECTOR, 1, number), False)
             answer = struct.pack("<IQ", RPC_RESULT, number) + self.schema.write(late.result)
             asyncio.get_running_loop().call_later(late.seconds, self.send, session, answer)
             return

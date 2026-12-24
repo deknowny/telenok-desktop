@@ -1808,7 +1808,8 @@ void Call::handleRequestError(const QString &error) {
 }
 
 void Call::handleControllerError(const QString &error) {
-	const auto inform = (error == u"ERROR_INCOMPATIBLE"_q)
+	const auto inform = (error == u"ERROR_INCOMPATIBLE"_q
+		|| error == u"ERROR_PEER_OUTDATED"_q) // Telenok.
 		? Lang::Hard::CallErrorIncompatible().replace(
 			"{user}",
 			_user->name())

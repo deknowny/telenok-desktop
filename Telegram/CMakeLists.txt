@@ -2234,6 +2234,8 @@ PRIVATE
     telenok/telenok_first_theme.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
+    telenok/telenok_open_files.cpp
+    telenok/telenok_open_files.h
     telenok/telenok_server_sign_in.cpp
     telenok/telenok_server_sign_in.h
     telenok/telenok_tab_bar.cpp

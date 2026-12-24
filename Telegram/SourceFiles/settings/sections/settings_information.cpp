@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/widgets/scroll_area.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -223,6 +224,7 @@ private:
 
 	[[nodiscard]] not_null<Ui::SlideWrap<Ui::SettingsButton>*> setupAdd();
 	void rebuild();
+	void setupReorder(not_null<Ui::VerticalLayout*> inner);
 
 	const not_null<Window::SessionController*> _controller;
 	const not_null<Ui::VerticalLayout*> _outer;
@@ -937,6 +939,17 @@ void SetupAccountsWrap(
 	return result;
 }
 
+// Telenok: up to 100 accounts are higher than the window, dragging one of
+// them to an edge scrolls the list.
+[[nodiscard]] Ui::ScrollArea *FindScrollArea(not_null<QWidget*> widget) {
+	for (auto i = widget->parentWidget(); i; i = i->parentWidget()) {
+		if (const auto scroll = dynamic_cast<Ui::ScrollArea*>(i)) {
+			return scroll;
+		}
+	}
+	return nullptr;
+}
+
 AccountsList::AccountsList(
 	not_null<Ui::VerticalLayout*> container,
 	not_null<Window::SessionController*> controller)
@@ -1069,12 +1082,11 @@ not_null<Ui::SlideWrap<Ui::SettingsButton>*> AccountsList::setupAdd() {
 	return result;
 }
 
-void AccountsList::rebuild() {
-	const auto inner = _outer->insert(
-		_outerIndex,
-		object_ptr<Ui::VerticalLayout>(_outer.get()));
-
-	_reorder = std::make_unique<Ui::VerticalLayoutReorder>(inner);
+void AccountsList::setupReorder(not_null<Ui::VerticalLayout*> inner) {
+	const auto scroll = FindScrollArea(_outer);
+	_reorder = scroll
+		? std::make_unique<Ui::VerticalLayoutReorder>(inner, scroll)
+		: std::make_unique<Ui::VerticalLayoutReorder>(inner);
 	_reorder->updates(
 	) | rpl::on_next([=](Ui::VerticalLayoutReorder::Single data) {
 		using State = Ui::VerticalLayoutReorder::State;
@@ -1100,6 +1112,21 @@ void AccountsList::rebuild() {
 		}
 	}, inner->lifetime());
 
+	const auto &domain = _controller->session().domain();
+	const auto premiumLimit = domain.maxAccounts();
+	_reorder->addPinnedInterval(
+		premiumLimit,
+		std::max(1, int(domain.accounts().size()) - premiumLimit));
+
+	_reorder->start();
+}
+
+void AccountsList::rebuild() {
+	_reorder = nullptr;
+	const auto inner = _outer->insert(
+		_outerIndex,
+		object_ptr<Ui::VerticalLayout>(_outer.get()));
+
 	const auto premiumLimit = _controller->session().domain().maxAccounts();
 	const auto list = _controller->session().domain().orderedAccounts();
 	for (const auto &account : list) {
@@ -1122,7 +1149,9 @@ void AccountsList::rebuild() {
 				const auto newWindow = (modifiers & Qt::ControlModifier);
 				auto activate = [=, guard = _accountSwitchGuard.make_guard()]{
 					if (guard) {
-						_reorder->finishReordering();
+						if (_reorder) {
+							_reorder->finishReordering();
+						}
 						if (newWindow) {
 							_closeRequests.fire({});
 							Core::App().ensureSeparateWindowFor(account);
@@ -1153,15 +1182,16 @@ void AccountsList::rebuild() {
 
 	const auto count = int(list.size());
 
-	_reorder->addPinnedInterval(
-		premiumLimit,
-		std::max(1, count - premiumLimit));
-
 	_addAccount->toggle(
 		(count < ::Main::Domain::kPremiumMaxAccounts),
 		anim::type::instant);
 
-	_reorder->start();
+	// Telenok: a settings page is put into its scroll area only after it is
+	// constructed, and the reordering needs that scroll area. The next rebuild
+	// may come first and delete this list.
+	crl::on_main(inner, [=] {
+		setupReorder(inner);
+	});
 }
 
 void BuildInformationSection(SectionBuilder &builder) {

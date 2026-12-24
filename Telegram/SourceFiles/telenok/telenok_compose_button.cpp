@@ -73,7 +73,10 @@ ComposeButton::ComposeButton(
 , _glyph(Glyph()) {
 	resize(st::dialogsMenuToggle.width, st::dialogsMenuToggle.height);
 	setIsMenuButton(true);
-	setAccessibleName(tr::lng_no_conversations_button(tr::now));
+	tr::lng_no_conversations_button(
+	) | rpl::on_next([=](const QString &name) {
+		setAccessibleName(name);
+	}, lifetime());
 	setClickedCallback([=] { showMenu(); });
 }
 

@@ -622,7 +622,8 @@ async def run(binary, sources, folder, out, mode="run"):
         if screen.place(a, button) or screen.place(a, "Invite to Telenok"):
             wrong.append("the invitation is offered after a refusal by privacy")
         await screen.click(a, "OK")
-        await asyncio.sleep(1)
+        # A failed call lives for five seconds more, and «Call» only shows its window till then.
+        await asyncio.sleep(6)
         counted("privacy", since, 0, 0)
 
         since = await refused("PARTICIPANT_VERSION_OUTDATED")

@@ -131,11 +131,11 @@ TabBar::TabBar(
 		_calls->setAccessibleName(calls);
 		_chats->setAccessibleName(chats);
 		_profile->setAccessibleName(profile);
+		refreshBadge();
 		relayout();
 	}, _mouse->lifetime());
 
 	const auto session = &controller->session();
-	refreshBadge();
 	session->data().unreadBadgeChanges() | rpl::on_next([=] {
 		refreshBadge();
 		relayout();
@@ -160,10 +160,6 @@ TabBar::TabBar(
 
 TabBar::~TabBar() = default;
 
-not_null<Ui::RpWidget*> TabBar::mouseArea() const {
-	return _mouse.get();
-}
-
 void TabBar::raise() {
 	_plate->raise();
 	_mouse->raise();
@@ -182,6 +178,9 @@ void TabBar::refreshBadge() {
 	const auto owner = &_controller->session().data();
 	const auto count = owner->unreadBadge();
 	_badge = (count > 0) ? Lang::FormatCountToShort(count).string : QString();
+	_chats->setAccessibleDescription((count > 0)
+		? tr::lng_jump_unread_count(tr::now, lt_count, count)
+		: QString());
 }
 
 QString TabBar::chatsTitle() const {

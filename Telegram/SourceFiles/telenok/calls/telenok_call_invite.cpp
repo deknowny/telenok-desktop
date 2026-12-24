@@ -96,7 +96,12 @@ void RefreshInviteCopy() {
 		const auto status = reply->attribute(
 			QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		const auto body = reply->read(InviteCopies::kMaxBytes + 1);
-		if (status == 200 && InviteCopies::Parse(body)) {
+		const auto fresh = (status == 200)
+			? InviteCopies::Parse(body)
+			: std::nullopt;
+		const auto kept = InviteCopies::Parse(
+			Core::App().settings().readPref<QByteArray>(kCopyPref));
+		if (fresh && (!kept || fresh->version() > kept->version())) {
 			Core::App().settings().writePref<QByteArray>(kCopyPref, body);
 		}
 	});

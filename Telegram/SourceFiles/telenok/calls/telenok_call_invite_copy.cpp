@@ -150,11 +150,12 @@ std::optional<InviteCopies> InviteCopies::Parse(const QByteArray &json) {
 	}
 	const auto object = QJsonDocument::fromJson(json).object();
 	const auto variants = object.value(QLatin1String("variants"));
-	if (!InviteInteger(object.value(QLatin1String("version")))
-		|| !variants.isArray()) {
+	const auto version = InviteInteger(object.value(QLatin1String("version")));
+	if (!version || !variants.isArray()) {
 		return std::nullopt;
 	}
 	auto result = InviteCopies();
+	result._version = *version;
 	auto ids = std::set<QString>();
 	auto sum = int64_t(0);
 	for (const auto &value : variants.toArray()) {
@@ -227,7 +228,8 @@ bool InviteInRussian(const QString &language) {
 	const auto base = Locale(language).section(QChar('-'), 0, 0);
 	return (base == QLatin1String("ru"))
 		|| (base == QLatin1String("uk"))
-		|| (base == QLatin1String("be"));
+		|| (base == QLatin1String("be"))
+		|| (base == QLatin1String("kk"));
 }
 
 QString InviteFailed(bool russian) {
@@ -246,7 +248,8 @@ QString InviteQuery(bool russian, const QString &start) {
 bool InviteFitsError(const QString &error) {
 	return (error == QLatin1String("PARTICIPANT_VERSION_OUTDATED"))
 		|| (error == QLatin1String("CALL_PROTOCOL_LAYER_INVALID"))
-		|| (error == QLatin1String("ERROR_INCOMPATIBLE"));
+		|| (error == QLatin1String("ERROR_INCOMPATIBLE"))
+		|| (error == QLatin1String("ERROR_PEER_OUTDATED"));
 }
 
 } // namespace Telenok::Calls

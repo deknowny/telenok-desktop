@@ -17,7 +17,7 @@ struct GuestCallbacks {
 	Fn<void()> settings;
 };
 
-// Before login (owner, hub 13903): the feed is open without an account —
+// Before login the feed is open without an account —
 // on the left a log-in card instead of the chat list («Войдите, чтобы
 // видеть свои чаты», by phone or by QR), on the right the server's guest
 // feed drawn from its data. «Подписаться», comments and reactions ask to

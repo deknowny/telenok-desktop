@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QString>
 
+#include <functional>
 #include <optional>
 
 // How the sign-in's phone field reads what people type and paste: the trunk
@@ -42,10 +43,38 @@ struct Insertion {
 	int end = 0;
 };
 
+// `selected`: how many characters of `was` were selected before the edit.
 // nullopt when nothing or a single key was put in: that is typing.
 [[nodiscard]] std::optional<Insertion> FindPasted(
 	const QString &was,
 	const QString &now,
-	int cursor);
+	int cursor,
+	int selected);
+
+// What the two fields are to have, digits only. A number of no country is
+// whole in `number`, so that it is sent as it is.
+struct Fields {
+	QString code;
+	QString number;
+};
+
+// The code of the country a full number belongs to, empty when there is none.
+using CodeOf = std::function<QString(const QString &full)>;
+
+// After an edit of the number's field, nullopt to leave it as it is.
+[[nodiscard]] std::optional<Fields> AfterNumberEdit(
+	const QString &code,
+	const QString &number,
+	const std::optional<Insertion> &pasted,
+	const CodeOf &codeOf);
+
+// After an edit of the code's field, whose text begins with «+». Not nullopt
+// only when a whole number was pasted: it takes the place of the old one.
+[[nodiscard]] std::optional<Fields> AfterCodeEdit(
+	const QString &was,
+	const QString &now,
+	int cursor,
+	int selected,
+	const CodeOf &codeOf);
 
 } // namespace Telenok::PhoneEntry
