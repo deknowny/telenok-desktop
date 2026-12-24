@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio_track.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dh_utils.h"
+#include "telenok/calls/telenok_call_invite.h"
 #include "telenok/calls/telenok_call_relay.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/rate_call_box.h"
@@ -378,6 +379,7 @@ void Call::startOutgoing() {
 		requireRelayGrant([=] { startOutgoing(); });
 		return;
 	}
+	Telenok::Calls::RefreshInviteCopy(); // Telenok.
 	const auto flags = _videoCapture
 		? MTPphone_RequestCall::Flag::f_video
 		: MTPphone_RequestCall::Flag(0);
@@ -1779,7 +1781,12 @@ void Call::handleRequestError(const QString &error) {
 			"{user}",
 			_user->name())
 		: error;
-	if (!inform.isEmpty()) {
+	if (!inform.isEmpty()
+		&& !Telenok::Calls::OfferInvite( // Telenok.
+			_user,
+			(_type == Type::Outgoing) && !conferenceInvite(),
+			error,
+			inform)) {
 		if (const auto window = Core::App().windowFor(
 				::Window::SeparateId(_user))) {
 			window->show(Ui::MakeInformBox(inform));
@@ -1798,7 +1805,12 @@ void Call::handleControllerError(const QString &error) {
 		: (error == u"ERROR_AUDIO_IO"_q)
 		? tr::lng_call_error_audio_io(tr::now)
 		: QString();
-	if (!inform.isEmpty()) {
+	if (!inform.isEmpty()
+		&& !Telenok::Calls::OfferInvite( // Telenok.
+			_user,
+			(_type == Type::Outgoing) && !conferenceInvite(),
+			error,
+			inform)) {
 		if (const auto window = Core::App().windowFor(
 				::Window::SeparateId(_user))) {
 			window->show(Ui::MakeInformBox(inform));

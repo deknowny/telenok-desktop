@@ -1,0 +1,70 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#pragma once
+
+#include <QtCore/QByteArray>
+#include <QtCore/QString>
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <vector>
+
+// The texts of the sheet after a call the other side's app could not take
+// (garvis docs/telenok/call-invite-copy.md, `drawer`), as iOS's
+// TelenokCallInviteCopy and Android's CallInviteCopy. Pure rules, no network.
+namespace Telenok::Calls {
+
+struct InviteCopy {
+	QString title;
+	QString description;
+	std::vector<QString> facts;
+	QString primaryButton;
+	QString secondaryButton;
+
+	[[nodiscard]] bool valid() const;
+	[[nodiscard]] QString body() const; // The description and the facts.
+	[[nodiscard]] static InviteCopy Bundled(bool russian);
+};
+
+// `GET /v1/call-invite-copy/drawer`. Anything unknown or out of the limits
+// makes the whole answer invalid.
+class InviteCopies final {
+public:
+	static constexpr auto kMaxBytes = 64 * 1024;
+
+	[[nodiscard]] static std::optional<InviteCopies> Parse(
+		const QByteArray &json);
+
+	// The account's variant in its language: the same choice on all platforms.
+	[[nodiscard]] std::optional<InviteCopy> copy(
+		uint64_t accountId,
+		const QString &language) const;
+
+private:
+	struct Variant {
+		QString id;
+		int weight = 0;
+		std::map<QString, InviteCopy> languages;
+	};
+	std::vector<Variant> _variants;
+
+};
+
+// The built-in texts and the invitation: as on iOS, Russian for the Russian,
+// Ukrainian and Belarusian interfaces, English for the others.
+[[nodiscard]] bool InviteInRussian(const QString &language);
+[[nodiscard]] QString InviteFailed(bool russian);
+
+// @telenokapp's inline query of the invitation.
+[[nodiscard]] QString InviteQuery(bool russian);
+
+// Whether the other side's app could not take the call: `error` is the one of
+// phone.requestCall or of the engine.
+[[nodiscard]] bool InviteFitsError(const QString &error);
+
+} // namespace Telenok::Calls

@@ -70,6 +70,8 @@ void WebSocketClient::onSslConnected() {
 		return;
 	}
 	_state = State::WaitingUpgrade;
+	// Telenok: a relayed call sends small voice packets, Nagle would hold them back.
+	_socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
 	sendUpgradeRequest();
 }
 

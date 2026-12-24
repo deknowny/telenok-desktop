@@ -1,0 +1,252 @@
+name: Telenok call stand.
+
+# Calls of two Desktop clients through a calls relay on the runner itself
+# (.github/scripts/telenok-call-stand.py). No account, no server of ours, no
+# repository secrets: only the call's program is built, with test API
+# credentials and without mthell. Libraries are the image of telenok-linux.yml.
+
+on:
+  workflow_dispatch:
+  # A pull request's run reads the caches of its base branch (Windows libraries).
+  pull_request:
+    branches: [claude-desktop-parity-2212]
+
+concurrency:
+  group: telenok-call-stand-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  stand:
+    name: Two clients, Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Image.
+        run: |
+          TAG="centos_env-${{ hashFiles('Telegram/build/docker/centos_env/**') }}"
+          IMAGE="ghcr.io/deknowny/telenok-desktop-build:${TAG:0:24}"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+          echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
+          curl -sSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
+          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+
+      - name: Free up some disk space.
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Pull the image.
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "$IMAGE"
+
+      # Only read: the full build owns this cache.
+      - name: Restore the build's cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-linux-ccache-stand
+          restore-keys: telenok-linux-ccache-
+
+      - name: Patch tgcalls.
+        # Not as in the app: no echo canceller. Both clients sound all the time here, and it cuts pieces out of that.
+        run: |
+          git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+          sed -i 's/audioOptions.echo_cancellation = true;/audioOptions.echo_cancellation = false;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          ! grep -n 'audioOptions.echo_cancellation = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+
+      - name: Build.
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          docker run --rm -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          $IMAGE \
+          env -u CCACHE_DISABLE bash -c 'cd /usr/src/tdesktop/Telegram &&
+            ./configure.sh -D TDESKTOP_API_TEST=ON -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON &&
+            cmake --build ../out --config Release --target test_telenok_call_stand -- -k 0'
+
+      - name: Calls.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends coturn
+          sudo systemctl stop coturn || true
+          BIN="$(find out -type f -name test_telenok_call_stand -perm -u+x | head -1)"
+          test -n "$BIN"
+          ldd "$BIN" | grep "not found" || true
+          python3 .github/scripts/telenok-call-stand.py "$BIN" stand
+
+      - uses: actions/upload-artifact@v7
+        name: Upload the result.
+        if: always()
+        with:
+          name: call-stand
+          path: stand/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Windows does not send from an interface's address to 127.0.0.1, so the
+  # tunnel's local ports are on another address there: LocalAddress() of
+  # telenok_call_relay_tunnel.cpp. The library steps are telenok-win.yml's,
+  # its caches are only read. No coturn on Windows: the reflector calls only.
+  windows:
+    name: Two clients, Windows
+    runs-on: windows-latest
+    timeout-minutes: 180
+
+    env:
+      PREPARE_PATH: "Telegram/build/prepare/prepare.py"
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Clean up preinstalled software.
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          # The _Instances registry is how vswhere finds Visual Studio.
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      - name: Prepare directories.
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo REPO_NAME=telenok-desktop>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.REPO_NAME }}
+
+      - name: First set up.
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+
+          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "release" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+
+          echo "Configurate git for cherry-picks."
+          git config --global user.email "you@example.com"
+          git config --global user.name "Sample"
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources.
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: ThirdParty cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: telenok-win-x64-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            telenok-win-x64-third-party-${{ env.CACHE_KEY }}-
+            telenok-win-x64-third-party-
+
+      - name: Libraries cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: telenok-win-x64-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            telenok-win-x64-libs-${{ env.CACHE_KEY }}-
+            telenok-win-x64-libs-
+
+      - name: Libraries.
+        id: libraries
+        timeout-minutes: 60
+        run: |
+          set CARGO_INCREMENTAL=0
+          rem breakpad's release part builds dump_syms, which needs ATL for the
+          rem 14.44 toolset (not on the runner); the app does not use it.
+          set SKIP_DUMPSYMS=1
+          %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
+
+      - name: Bigger page file.
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 40GB
+          disk-root: "D:"
+
+      - name: Build tree on D:.
+        shell: cmd
+        run: |
+          mkdir D:\telenok-out
+          mklink /J %TBUILD%\%REPO_NAME%\out D:\telenok-out
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -Command "Get-PSDrive C,D | ForEach-Object { '{0}: free {1:N1} GB' -f $_.Name, ($_.Free / 1GB) }"
+
+      - name: Patch tgcalls.
+        shell: bash
+        run: |
+          cd "$TBUILD/$REPO_NAME"
+          git -C Telegram/ThirdParty/tgcalls apply --ignore-whitespace "$(pwd -W)/.github/patches/tgcalls-public-port.patch"
+          # As on Linux above.
+          sed -i 's/audioOptions.echo_cancellation = true;/audioOptions.echo_cancellation = false;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          ! grep -n 'audioOptions.echo_cancellation = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+
+      - name: Build.
+        run: |
+          cd %TBUILD%\%REPO_NAME%\Telegram
+          call configure.bat x64 ^
+          -D TDESKTOP_API_TEST=ON ^
+          -D CMAKE_CONFIGURATION_TYPES=Release ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON
+          if errorlevel 1 exit /b 1
+          cmake --build ..\out --config Release --parallel 3 --target test_telenok_call_stand
+          if errorlevel 1 exit /b 1
+
+      - name: Calls.
+        shell: bash
+        run: |
+          cd "$TBUILD/$REPO_NAME"
+          BIN="$(find -L out -type f -name test_telenok_call_stand.exe | head -1)"
+          test -n "$BIN"
+          python .github/scripts/telenok-call-stand.py "$BIN" "$GITHUB_WORKSPACE/stand"
+
+      - uses: actions/upload-artifact@v7
+        name: Upload the result.
+        if: always()
+        with:
+          name: call-stand-windows
+          path: stand\
+          if-no-files-found: warn
+          retention-days: 14

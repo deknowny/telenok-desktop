@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/widgets/fields/special_fields.h"
 
+#include "base/algorithm.h" // Telenok: base::take.
+
 #include "countries/countries_instance.h" // Countries::ValidPhoneCode
 #include "lang/lang_keys.h"
 
@@ -148,6 +150,9 @@ void PhonePartInput::correctValue(
 		int wasCursor,
 		QString &now,
 		int &nowCursor) {
+	if (was != now) { // Telenok.
+		_pasted = Telenok::PhoneEntry::FindPasted(was, now, nowCursor);
+	}
 	if (!now.isEmpty() && (_lastDigits != now)) {
 		_lastDigits = now;
 		_lastDigits.replace(TextUtilities::RegExpDigitsExclude(), QString());
@@ -257,6 +262,21 @@ void PhonePartInput::chooseCode(const QString &code) {
 	startPlaceholderAnimation();
 
 	update();
+}
+
+void PhonePartInput::replaceNumber(const QString &digits) { // Telenok.
+	_lastDigits = QString();
+	auto newText = digits;
+	auto newCursor = int(newText.size());
+	setText(newText);
+	setCursorPosition(newCursor);
+	correctValue(digits, newCursor, newText, newCursor);
+	startPlaceholderAnimation();
+}
+
+auto PhonePartInput::takePasted() // Telenok.
+-> std::optional<Telenok::PhoneEntry::Insertion> {
+	return base::take(_pasted);
 }
 
 void PhonePartInput::updatePattern(QVector<int> &&pattern) {

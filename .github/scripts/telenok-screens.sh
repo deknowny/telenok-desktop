@@ -110,11 +110,11 @@ echo "language prep work dir: $(ls "$LANGDIR" | tr '\n' ' ')"
 #   14-demo-thread; 15-demo-extra (an album, a link preview, a long text
 #   with «Подробнее»: TELENOK_FEED_DEMO_EXTRA), 16-demo-extra-thread (the
 #   album on top of its thread)
-demo() {   # name tab thread scrolls [extra]
+demo() {   # name tab thread scrolls [extra] [theme]
     rm -rf "$WORKDIR"
     WORKDIR=$(mktemp -d)
     cp -a "$LANGDIR/." "$WORKDIR/"
-    env TELENOK_FEED_DEMO=1 TELENOK_THEME=dark TELENOK_FEED_DEMO_TAB="$2" \
+    env TELENOK_FEED_DEMO=1 TELENOK_THEME="${6:-dark}" TELENOK_FEED_DEMO_TAB="$2" \
         ${3:+TELENOK_FEED_DEMO_THREAD=1} \
         ${5:+TELENOK_FEED_DEMO_EXTRA=1} \
         "$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
@@ -151,6 +151,39 @@ demo 13-demo-mine 2 "" 0
 demo 14-demo-thread 0 1 0
 demo 15-demo-extra 0 "" 0 1
 demo 16-demo-extra-thread 0 1 0 1
+
+# The invitation after a call the other side's app could not take, no call.
+export TELENOK_FEED_DEMO_INVITE=1
+demo 17-call-invite-dark 0 "" 0
+demo 18-call-invite-light 0 "" 0 "" light
+unset TELENOK_FEED_DEMO_INVITE
+
+# The phone field in Russian: a number typed with the trunk «8», then one
+# pasted over it. Nothing is submitted, no code is asked for.
+#   20-phone-empty, 21-phone-typed-8, 22-phone-pasted-7-8
+rm -rf "$WORKDIR"
+WORKDIR=$(mktemp -d)
+cp -a "$LANGDIR/." "$WORKDIR/"
+"$BIN" -workdir "$WORKDIR" >"$LOG" 2>&1 &
+PID=$!
+sleep 25
+WIN=$(xdotool search --onlyvisible --pid "$PID" 2>/dev/null | tail -1)
+xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
+click 189 449
+sleep 4
+shot 20-phone-empty
+xdotool type --delay 150 89123456789
+sleep 1
+shot 21-phone-typed-8
+printf '+7 8 (912) 345-67-80' | xclip -selection clipboard -loops 1 &
+sleep 1
+xdotool key ctrl+a
+xdotool key ctrl+v
+sleep 1
+shot 22-phone-pasted-7-8
+kill "$PID" 2>/dev/null
+sleep 2
+kill -9 "$PID" 2>/dev/null
 
 # The workdirs and the app's output are not uploaded.
 rm -rf "$WORKDIR" "$LANGDIR" "$LOG"

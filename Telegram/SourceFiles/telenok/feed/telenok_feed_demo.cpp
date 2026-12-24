@@ -397,6 +397,10 @@ bool Extra() {
 	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_EXTRA");
 }
 
+bool CallInvite() {
+	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_INVITE");
+}
+
 std::vector<PersonPost> New() {
 	auto all = Extra() ? Extras() : QJsonArray();
 	for (const auto &post : People()) {

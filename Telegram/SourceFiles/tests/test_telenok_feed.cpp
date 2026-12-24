@@ -4,11 +4,13 @@ This file is part of Telenok, a fork of Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
+#include "telenok/calls/telenok_call_invite_copy.h"
 #include "telenok/calls/telenok_call_relay_rules.h"
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
 #include "telenok/feed/telenok_feed_standalone.h"
+#include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
 #include <QtCore/QFile>
@@ -547,6 +549,11 @@ void CheckCallRelay() {
 	Expect(!ParseRelayFrame(QByteArray("\x03\x00", 2)), "a short frame");
 	Expect(!ParseRelayFrame(QByteArray("\x09\x00\x01", 3)), "an unknown frame");
 
+	const auto hello = QByteArray(16, 'T') + QByteArray(12, char(0xFF)) + QByteArray::fromHex("feffffff000000000000007b");
+	Expect(IsReflectorHello(hello), "a hello");
+	Expect(!IsReflectorHello(hello.left(27)), "a short hello");
+	Expect(!IsReflectorHello(QByteArray(16, 'T') + QByteArray(24, 'd')), "data is no hello");
+
 	auto channels = RelayChannels();
 	const auto source = RelayChannels::Source{ .index = 1, .ip = 2, .port = 3 };
 	const auto first = channels.get(source);
@@ -670,6 +677,211 @@ void CheckRuns() {
 	Expect(FeedRuns({}, none).empty(), "nothing");
 }
 
+void CheckCallInviteCopy() {
+	using namespace Telenok::Calls;
+	const auto drawer = [](const char *title) -> QByteArray {
+		return QByteArray("{\"title\":\"") + title + "\",\"description\":\"d\","
+			"\"facts\":[\"a\",\"b\"],\"illustration\":\"telenok\","
+			"\"primary_button\":\"yes\",\"secondary_button\":\"no\"}";
+	};
+	const auto variant = [](
+			const char *id,
+			int weight,
+			QByteArray languages) -> QByteArray {
+		return QByteArray("{\"id\":\"") + id + "\",\"weight\":"
+			+ QByteArray::number(weight) + ",\"languages\":{" + languages + "}}";
+	};
+	const auto answer = [](QByteArray variants) -> QByteArray {
+		return QByteArray("{\"version\":1,\"variants\":[") + variants + "]}";
+	};
+	const QByteArray both = "\"en\":" + drawer("en") + ",\"ru\":" + drawer("ru");
+	const auto parsed = InviteCopies::Parse(answer(variant("one", 100, both)));
+	Expect(parsed.has_value(), "parsed");
+	if (parsed) {
+		const auto title = [&](const char *language) {
+			const auto copy = parsed->copy(42, QString::fromLatin1(language));
+			return copy ? copy->title : QString();
+		};
+		ExpectEq(title("ru"), u"ru"_q, "ru");
+		ExpectEq(title("ru-raw"), u"ru"_q, "ru-raw");
+		ExpectEq(title("uk"), u"ru"_q, "uk");
+		ExpectEq(title("en_GB"), u"en"_q, "en_GB");
+		ExpectEq(title("de"), u"en"_q, "de");
+		ExpectEq(parsed->copy(42, u"ru"_q)->body(), u"d\n\na\nb"_q, "body");
+	}
+
+	// The same account gets the same variant on every platform.
+	const auto split = InviteCopies::Parse(answer(
+		variant("a", 30, "\"en\":" + drawer("first"))
+			+ ","
+			+ variant("b", 70, "\"en\":" + drawer("second"))));
+	Expect(split.has_value(), "two variants");
+	if (split) {
+		ExpectEq(split->copy(2, u"en"_q)->title, u"first"_q, "low bucket");
+		ExpectEq(split->copy(1, u"en"_q)->title, u"second"_q, "high bucket");
+	}
+	const auto none = InviteCopies::Parse(answer(QByteArray()));
+	Expect(none && !none->copy(42, u"en"_q), "no variants: the bundled texts");
+
+	const QByteArray one = "\"en\":" + drawer("en");
+	for (const auto &bad : {
+		QByteArray(),
+		QByteArray("[]"),
+		answer(variant("a", 99, one)),
+		answer(variant("a", 50, one) + "," + variant("a", 50, one)),
+		answer(variant("a", 100, "\"en\":" + drawer(" "))),
+		answer(variant("a", 100, "\"en\":" + drawer("a\\u202eb"))),
+		answer(variant("a", 100, "\"en\":{}")),
+		answer(variant("a", 100, one).replace("telenok", "unknown")),
+		answer(variant("a", 100, one)).replace("\"b\"", "1"),
+	}) {
+		Expect(!InviteCopies::Parse(bad), QString::fromUtf8(bad));
+	}
+
+	for (const auto russian : { true, false }) {
+		Expect(InviteCopy::Bundled(russian).valid(), "bundled");
+	}
+	ExpectEq(InviteQuery(InviteInRussian(u"ru-raw"_q)), u"invite-app ru"_q, "ru query");
+	ExpectEq(InviteQuery(InviteInRussian(u"uk"_q)), u"invite-app ru"_q, "uk query");
+	ExpectEq(InviteQuery(InviteInRussian(u"de"_q)), u"invite-app en"_q, "de query");
+	Expect(InviteFitsError(u"PARTICIPANT_VERSION_OUTDATED"_q), "outdated");
+	Expect(InviteFitsError(u"ERROR_INCOMPATIBLE"_q), "incompatible");
+	Expect(!InviteFitsError(u"USER_PRIVACY_RESTRICTED"_q), "privacy");
+	Expect(!InviteFitsError(u"ERROR_AUDIO_IO"_q), "audio");
+}
+
+// Types digit by digit into a field with `code`, as the screen does.
+[[nodiscard]] QString TypePhone(const QString &digits, QString code) {
+	auto number = QString();
+	for (const auto ch : digits) {
+		number += ch;
+		if (const auto full = Telenok::PhoneEntry::AfterTyping(code, number)) {
+			code = full->startsWith(QChar('7')) ? u"7"_q : code;
+			number = full->mid(code.size());
+		}
+	}
+	return code + number;
+}
+
+[[nodiscard]] QString PastePhone(const QString &text, const QString &code) {
+	return Telenok::PhoneEntry::AfterPasting(
+		text,
+		code,
+		QString(),
+		0,
+		0).value_or(QString());
+}
+
+// Selects `from` ... `till` of the field and pastes, as QLineEdit does.
+[[nodiscard]] QString PasteOver(
+		const QString &was,
+		int from,
+		int till,
+		const QString &text,
+		const QString &code) {
+	const auto now = was.left(from) + text + was.mid(till);
+	const auto pasted = Telenok::PhoneEntry::FindPasted(
+		was,
+		now,
+		from + int(text.size()));
+	return pasted
+		? Telenok::PhoneEntry::AfterPasting(
+			pasted->text,
+			code,
+			pasted->number,
+			pasted->start,
+			pasted->end).value_or(QString())
+		: u"typing"_q;
+}
+
+void CheckPhoneTyping() {
+	const auto russian = u"79123456789"_q;
+	for (const auto &typed : { u"9123456789"_q, u"89123456789"_q, russian }) {
+		ExpectEq(TypePhone(typed, u"7"_q), russian, typed);
+	}
+	ExpectEq(TypePhone(u"89123456789"_q, u"1"_q), russian, "8 after +1");
+	ExpectEq(TypePhone(russian, u"1"_q), russian, "7 after +1");
+	ExpectEq(TypePhone(u"89123456789"_q, QString()), russian, "8, no code");
+	ExpectEq(TypePhone(u"9123456789"_q, u"8"_q), russian, "8 as the code");
+	ExpectEq(TypePhone(u"84951234567"_q, u"7"_q), u"74951234567"_q, "8 495");
+	ExpectEq(TypePhone(u"87012345678"_q, u"7"_q), u"77012345678"_q, "8 701");
+	ExpectEq(TypePhone(u"77012345678"_q, u"7"_q), u"77012345678"_q, "7 701");
+
+	const std::pair<QString, QString> kept[] = {
+		{ u"7012345678"_q, u"7"_q },
+		{ u"8412345678"_q, u"7"_q },
+		{ u"8722123456"_q, u"7"_q },
+		{ u"2025550123"_q, u"1"_q },
+		{ u"8925550123"_q, u"1"_q },
+		{ u"291234567"_q, u"375"_q },
+		{ u"15112345678"_q, u"49"_q },
+		{ u"55501000136"_q, u"1"_q },
+	};
+	for (const auto &[digits, code] : kept) {
+		ExpectEq(TypePhone(digits, code), code + digits, code + digits);
+	}
+}
+
+void CheckPhonePasting() {
+	const auto russian = u"79123456789"_q;
+	for (const auto &text : {
+		u"+7 (912) 345-67-89"_q,
+		russian,
+		u"8 (912) 345-67-89"_q,
+		u"9123456789"_q,
+		u"+7 8 912 345-67-89"_q,
+		u"007 912 345-67-89"_q,
+		u" +7\u00A0912 345 67 89\n"_q,
+		u"912 345-67-89"_q,
+	}) {
+		ExpectEq(PastePhone(text, u"7"_q), russian, text);
+	}
+	ExpectEq(PastePhone(u"8 (912) 345-67-89"_q, u"1"_q), russian, "8, +1");
+	ExpectEq(PastePhone(u"+7 912 345-67-89"_q, u"1"_q), russian, "+7, +1");
+	ExpectEq(PastePhone(u"89123456789"_q, u"375"_q), russian, "8, +375");
+	ExpectEq(PastePhone(u"89123456789"_q, QString()), russian, "8, no code");
+
+	const auto belarus = u"375291234567"_q;
+	ExpectEq(PastePhone(u"+375 29 123-45-67"_q, u"7"_q), belarus, "+375");
+	ExpectEq(PastePhone(u"291234567"_q, u"375"_q), belarus, "375, local");
+	ExpectEq(PastePhone(belarus, u"375"_q), belarus, "375, full");
+	const auto german = u"4915112345678"_q;
+	ExpectEq(PastePhone(u"+49 1511 2345678"_q, u"7"_q), german, "+49");
+	ExpectEq(PastePhone(german, u"49"_q), german, "49, full");
+	ExpectEq(PastePhone(u"15112345678"_q, u"49"_q), german, "49, local");
+	ExpectEq(
+		PastePhone(u"2025550123"_q, u"1"_q),
+		u"12025550123"_q,
+		"1, local");
+	ExpectEq(
+		PastePhone(u"+1 555 0100 0136"_q, u"7"_q),
+		u"155501000136"_q,
+		"+1");
+	Expect(PastePhone(u"\u043F\u0440\u0438"_q, u"7"_q).isEmpty(), "letters");
+}
+
+void CheckPhonePastingInField() {
+	const auto russian = u"79123456789"_q;
+	const auto seven = u"7"_q;
+	const auto old = u"900 000 0000"_q;
+	const auto all = int(old.size());
+	ExpectEq(PasteOver(old, 0, all, u"+79123456789"_q, seven), russian, "all, +7");
+	ExpectEq(PasteOver(old, 0, all, u"9123456789"_q, seven), russian, "all, local");
+	ExpectEq(PasteOver(old, 0, all, u"89123456789"_q, seven), russian, "all, 8");
+	ExpectEq(PasteOver(u"8"_q, 0, 1, u"89123456789"_q, seven), russian, "over 8");
+	ExpectEq(PasteOver(QString(), 0, 0, u"8 912 345-67-89"_q, seven), russian, "empty");
+	ExpectEq(
+		PasteOver(u"375"_q, 0, 3, u"+375291234567"_q, u"1"_q),
+		u"375291234567"_q,
+		"over another code");
+	ExpectEq(PasteOver(u"912 6789"_q, 3, 3, u"345"_q, seven), russian, "a piece");
+	ExpectEq(
+		PasteOver(u"912 000 0678 9"_q, 4, 9, u"345"_q, seven),
+		russian,
+		"a piece over a selection");
+	ExpectEq(PasteOver(u"912"_q, 3, 3, u"3"_q, seven), u"typing"_q, "a key");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -684,6 +896,10 @@ void CheckRuns() {
 		{ "feed.standalone", CheckStandalone },
 		{ "feed.standalone-depth", CheckStandaloneDepth },
 		{ "feed.runs", CheckRuns },
+		{ "calls.invite", CheckCallInviteCopy },
+		{ "phone.typing", CheckPhoneTyping },
+		{ "phone.pasting", CheckPhonePasting },
+		{ "phone.field", CheckPhonePastingInField },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },

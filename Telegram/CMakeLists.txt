@@ -79,6 +79,7 @@ include(cmake/test_export_formats.cmake)
 include(cmake/test_iv_editor_state.cmake)
 include(cmake/test_iv_editor_table_grid.cmake)
 include(cmake/test_text_contracts.cmake)
+include(cmake/test_telenok_call_stand.cmake)
 include(cmake/test_telenok_feed.cmake)
 include(cmake/test_wallet_card_tint.cmake)
 include(cmake/test_wallet_phrase_shares.cmake)
@@ -2205,6 +2206,10 @@ PRIVATE
     telenok/feed/telenok_feed_standalone.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
+    telenok/calls/telenok_call_invite.cpp
+    telenok/calls/telenok_call_invite.h
+    telenok/calls/telenok_call_invite_copy.cpp
+    telenok/calls/telenok_call_invite_copy.h
     telenok/calls/telenok_call_relay.cpp
     telenok/calls/telenok_call_relay.h
     telenok/calls/telenok_call_relay_rules.cpp
