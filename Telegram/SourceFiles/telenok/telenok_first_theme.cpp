@@ -28,6 +28,8 @@ constexpr auto kDarkFirstPref = "telenok_dark_first";
 // Whether the night follows the system, for each of the two looks.
 constexpr auto kSystemDarkPref = "telenok_system_dark";
 constexpr auto kSystemDarkTelegramPref = "telenok_system_dark_telegram";
+constexpr auto kNightPref = "telenok_night";
+constexpr auto kNightTelegramPref = "telenok_night_telegram";
 
 // The app is as installed: its stock look, day or night after the system.
 [[nodiscard]] bool NothingChosen() {
@@ -87,8 +89,9 @@ void ChangeLookTheme(bool telegram) {
 	}
 	auto &settings = Core::App().settings();
 	const auto system = settings.systemDarkModeEnabled();
+	const auto night = IsNightMode();
 	const auto untouched = settings.readPref<bool>(kDarkFirstPref)
-		&& IsNightMode()
+		&& night
 		&& (Background()->themeObject().pathAbsolute == kTheme.utf16());
 	settings.setSystemDarkModeEnabled(false);
 	ChangeCurrentTheme(telegram);
@@ -105,9 +108,21 @@ void ChangeLookTheme(bool telegram) {
 	settings.writePref<bool>(
 		telegram ? kSystemDarkPref : kSystemDarkTelegramPref,
 		system);
-	settings.setSystemDarkModeEnabled(settings.readPref<bool>(
+	settings.writePref<bool>(
+		telegram ? kNightPref : kNightTelegramPref,
+		night);
+	const auto follow = settings.readPref<bool>(
 		telegram ? kSystemDarkTelegramPref : kSystemDarkPref,
-		telegram ? (system || untouched) : system));
+		telegram ? (system || untouched) : system);
+	const auto wanted = settings.readPref<bool>(
+		telegram ? kNightTelegramPref : kNightPref,
+		night);
+	if (!follow && wanted != IsNightMode()) {
+		Local::sync();
+		ToggleNightMode();
+		KeepApplied();
+	}
+	settings.setSystemDarkModeEnabled(follow);
 }
 
 void PutOnFirstTheme() {
