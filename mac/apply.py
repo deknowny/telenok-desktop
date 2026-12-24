@@ -237,6 +237,20 @@ def icon():
           "colors: colors))\n            }",
           "            self.logoView.image = NSApp.applicationIconImage", 1),
          ("            self.logoView.set(nil)", "            self.logoView.image = nil", 1))
+    # The same plane, large, over the phone number, and the app's name under it.
+    edit("packages/AuthUI/Sources/AuthUI/Auth_PhoneNumber.swift",
+         ("    private let logo:LottiePlayerView = LottiePlayerView(frame: Auth_Insets.logoSize.bounds)",
+          "    private let logo = NSImageView(frame: Auth_Insets.logoSize.bounds)", 1),
+         ("            if let data = LocalAnimatedSticker.login_airplane.data {\n"
+          "                let colors:[LottieColor] = []\n"
+          "                self.logo.set(LottieAnimation(compressed: data, key: .init(key: .bundle(\"login_airplane\"), "
+          "size: Auth_Insets.logoSize, backingScale: Int(System.backingScale), fitzModifier: nil), playPolicy: .loop, "
+          "colors: colors))\n            }",
+          "            self.logo.imageScaling = .scaleProportionallyUpOrDown\n"
+          "            self.logo.image = NSImage(named: NSImage.applicationIconName)", 1),
+         ("            self.logo.set(nil)", "            self.logo.image = nil", 1),
+         (".initialize(string: appName, color:",
+          ".initialize(string: appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? \"Телёнок\" : \"Telenok\", color:", 1))
 
 
 def updates():
