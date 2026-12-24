@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
+#include "telenok/net/telenok_router_watch.h"
 #include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
@@ -982,6 +983,71 @@ void CheckPhonePastingInField() {
 	ExpectEq(PasteOver(u"912"_q, 3, 3, u"3"_q, seven), u"typing"_q, "a key");
 }
 
+// Checks as the app does until it is told to start mthell anew: after how
+// many seconds, -1 if not in `seconds`.
+[[nodiscard]] int WatchFor(
+		Telenok::Net::RouterWatch &watch,
+		crl::time &now,
+		int seconds,
+		Telenok::Net::RouterWatch::Signs signs) {
+	const auto began = now;
+	while (now - began < seconds * crl::time(1000)) {
+		now += Telenok::Net::RouterWatch::kCheckInterval;
+		if (watch.check(now, signs)) {
+			return int((now - began) / 1000);
+		}
+	}
+	return -1;
+}
+
+void CheckRouterWatch() {
+	using Watch = Telenok::Net::RouterWatch;
+	const auto hour = 3600;
+	const auto silent = Watch::Signs{ .running = true, .online = true };
+	auto answered = silent;
+	answered.answered = true;
+	auto busy = silent;
+	busy.busy = true;
+	auto offline = silent;
+	offline.online = false;
+	auto stopped = silent;
+	stopped.running = false;
+	auto now = crl::time(1);
+	{
+		auto watch = Watch();
+		// The first check only begins the count.
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "first");
+		ExpectEq(WatchFor(watch, now, hour, silent), 120, "second");
+		ExpectEq(WatchFor(watch, now, hour, silent), 240, "third");
+		ExpectEq(WatchFor(watch, now, hour, silent), 480, "fourth");
+		ExpectEq(WatchFor(watch, now, hour, silent), 960, "fifth");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1800, "longest");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1800, "still longest");
+		// A short answer does not begin the circle again, a long one does.
+		ExpectEq(WatchFor(watch, now, 60, answered), -1, "short answer");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1810, "after a short one");
+		ExpectEq(WatchFor(watch, now, 620, answered), -1, "long answer");
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after a long one");
+		watch.networkChanged();
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "another network");
+	}
+	{
+		auto watch = Watch();
+		ExpectEq(WatchFor(watch, now, 50, silent), -1, "soon");
+		ExpectEq(WatchFor(watch, now, 2 * hour, busy), -1, "a call");
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after the call");
+		ExpectEq(WatchFor(watch, now, 2 * hour, offline), -1, "no network");
+		ExpectEq(WatchFor(watch, now, 2 * hour, stopped), -1, "own proxy");
+		ExpectEq(WatchFor(watch, now, 2 * hour, answered), -1, "all is well");
+	}
+	{
+		auto watch = Watch();
+		ExpectEq(WatchFor(watch, now, 50, silent), -1, "before the sleep");
+		now += 8 * hour * crl::time(1000);
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after the sleep");
+	}
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -994,6 +1060,7 @@ void CheckPhonePastingInField() {
 		{ "api.reports", CheckReports },
 		{ "calls.relay", CheckCallRelay },
 		{ "calls.invite", CheckCallInviteCopy },
+		{ "net.router-watch", CheckRouterWatch },
 		{ "calls.invite-rules", CheckInviteRulesDecode },
 		{ "calls.invite-match", CheckInviteRulesMatch },
 		{ "calls.invite-cards", CheckInviteRulesCards },
