@@ -82,6 +82,8 @@ void CountryCodeInput::correctValue(
 			[](const QString &full) {
 				return Countries::Instance().validPhoneCode(full);
 			});
+		// An undo selects the text it brings back without telling of it.
+		_selected = int(selectedText().size());
 		if (fields) {
 			const auto corrected = QString('+' + fields->code);
 			setCorrectedText(now, nowCursor, corrected, int(corrected.size()));
@@ -185,6 +187,8 @@ void PhonePartInput::correctValue(
 			now,
 			nowCursor,
 			_selected);
+		// An undo selects the text it brings back without telling of it.
+		_selected = int(selectedText().size());
 	}
 	if (!now.isEmpty() && (_lastDigits != now)) {
 		_lastDigits = now;
@@ -253,6 +257,9 @@ void PhonePartInput::correctValue(
 	}
 	if (newlen < newText.size()) {
 		newText = newText.mid(0, newlen);
+	}
+	if (newText == was) { // Telenok: nobody will be told of this paste.
+		_pasted = std::nullopt;
 	}
 	setCorrectedText(now, nowCursor, newText, newPos);
 }
