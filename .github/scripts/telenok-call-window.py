@@ -1204,7 +1204,9 @@ async def run(binary, sources, folder, out, mode="run"):
             size(1120, 740)
             await tries("started")
             return
-        await click(left + 300, top + 20)  # The first click only activates the window.
+        # Telegram Desktop opens its settings after such a restart, a click beside them closes them.
+        await click(left + 40, top + 440)
+        await asyncio.sleep(1)
         await press("Лена")
         await away()
         screen.shot("telegram-light")
