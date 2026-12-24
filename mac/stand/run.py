@@ -193,10 +193,15 @@ async def run(app, scheme, prime, russian, out, name):
     async def russian_chosen():
         """The offer of a language, over everything, comes when it comes: now or after a restart."""
         for _ in range(3):
-            if not await asyncio.to_thread(click, "Русский"):
+            row = await asyncio.to_thread(find, "Русский")
+            if not row:
                 return
+            print(name, "the offer of a language", row, flush=True)
+            subprocess.run(["cliclick", "c:%s,%s" % tuple(row)], check=False)
             await asyncio.sleep(1)
-            await asyncio.to_thread(click, "OK", "ОК")
+            # The button is not always read, white on blue: it stands at the same place under the row in both versions.
+            if not await asyncio.to_thread(click, "OK", "ОК"):
+                subprocess.run(["cliclick", "c:%d,%d" % (int(row[0]) + 87, int(row[1]) + 105)], check=False)
             await asyncio.sleep(6)
 
     async def look(kind):

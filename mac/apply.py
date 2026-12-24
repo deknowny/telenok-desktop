@@ -350,6 +350,14 @@ def card():
           "makeMainShellBackdrop(context: context, cornerRadius: MainShellLoomLibrary.shellCornerRadius(compact: false))", 1))
 
 
+def circles():
+    """Letters of a chat without a photo are drawn at once: 13.5.0's own list lost some of them, drawn aside, on the stand."""
+    edit("packages/ChatListUI/Sources/ChatListUI/ChatListLoomLibrary.swift",
+         ("        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n",
+          "        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n"
+          "        avatars.loadsPlaceholdersSynchronously = true\n", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -363,3 +371,4 @@ if __name__ == "__main__":
         updates()
         plates()
         card()
+        circles()
