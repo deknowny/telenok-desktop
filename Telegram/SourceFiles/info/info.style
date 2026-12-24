@@ -335,6 +335,21 @@ infoLayerTopBarUnpinStories: IconButton(infoLayerTopBarForward) {
 	icon: icon {{ "menu/unpin", boxTitleCloseFg }};
 	iconOver: icon {{ "menu/unpin", boxTitleCloseFgOver }};
 }
+infoLayerTopBarSearchRow: SearchFieldRow(infoTopBarSearchRow) {
+	height: infoLayerTopBarHeight;
+	padding: margins(0px, 14px, 8px, 12px);
+	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
+		width: 51px;
+		height: infoLayerTopBarHeight;
+		cross: CrossAnimation {
+			size: 42px;
+			skip: 14px;
+			stroke: 1.5;
+			minScale: 0.3;
+		}
+		crossPosition: point(1px, 7px);
+	}
+}
 infoLayerTopBar: InfoTopBar(infoTopBar) {
 	height: infoLayerTopBarHeight;
 	back: infoLayerTopBarBack;
@@ -351,15 +366,15 @@ infoLayerTopBar: InfoTopBar(infoTopBar) {
 	storiesArchive: infoLayerTopBarArchiveStories;
 	storiesPin: infoLayerTopBarPinStories;
 	storiesUnpin: infoLayerTopBarUnpinStories;
-	search: infoTopBarSearch;
-	searchRow: infoTopBarSearchRow;
+	search: infoLayerTopBarSearch;
+	searchRow: infoLayerTopBarSearchRow;
 	radius: boxRadius;
 }
 
 infoLayerTopBarMenuPosition: point(48px, 37px);
 
 
-infoProfileTopBarHeightMax: 180px + infoLayerTopBarHeight;
+infoProfileTopBarHeightMax: 180px + infoTopBarHeight;
 
 infoProfileBirthdayConfettiSize: 360px;
 infoProfileBirthdayDigitSize: 64px;
@@ -381,7 +396,7 @@ infoProfileTopBarActionButtonTextPadding: 4px;
 infoProfileTopBarActionButtonsPadding: margins(18px, 0px, 18px, 16px);
 infoProfileTopBarActionButtonsHeight: infoProfileTopBarActionButtonSize + infoProfileTopBarActionButtonsPadding.topBottom;
 
-infoProfileTopBarStep2: infoProfileTopBarHeightMax - infoLayerTopBarHeight;
+infoProfileTopBarStep2: infoProfileTopBarHeightMax - infoTopBarHeight;
 infoProfileTopBarStep1: infoProfileTopBarStep2 - infoProfileTopBarActionButtonsHeight;
 
 infoProfileTopBarNoActionsHeightMax: infoProfileTopBarHeightMax - infoProfileTopBarActionButtonSize;

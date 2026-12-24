@@ -500,6 +500,7 @@ void PaintRow(
 			? st::dialogsRippleBgActive
 			: st::dialogsRippleBg;
 		p.save();
+		auto hq = PainterHighQualityEnabler(p);
 		p.setClipPath(RowBackgroundPath(geometry), Qt::IntersectClip);
 		row->paintRipple(p, 0, 0, context.width, &ripple->c);
 		p.restore();

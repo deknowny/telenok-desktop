@@ -468,7 +468,7 @@ historyAdminLogEmptyWidth: 260px;
 historyAdminLogEmptyPadding: margins(10px, 12px, 10px, 12px);
 historyAdminLogCancelSearch: CrossButton {
 	width: 40px;
-	height: 54px;
+	height: 46px;
 
 	cross: CrossAnimation {
 		size: 32px;
@@ -478,13 +478,13 @@ historyAdminLogCancelSearch: CrossButton {
 	}
 	crossFg: menuIconFg;
 	crossFgOver: menuIconFgOver;
-	crossPosition: point(6px, 11px);
+	crossPosition: point(6px, 7px);
 
 	duration: 150;
 	loadingPeriod: 1000;
 	ripple: defaultRippleAnimationBgOver;
 }
-historyAdminLogSearchTop: 11px;
+historyAdminLogSearchTop: 7px;
 historyAdminLogSearchSlideDuration: 150;
 historyAdminLogTopBarLeft: 17px;
 historyAdminLogTopBarUserpicSkip: 35px;

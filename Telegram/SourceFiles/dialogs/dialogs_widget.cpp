@@ -1409,20 +1409,17 @@ void Widget::updateTabBar() {
 	if (_showAnimation || _tabBarHeight == taken) {
 		return;
 	}
-	// The list is taller without the bar, so its end could move down.
-	const auto was = (taken < _tabBarHeight)
-		? _scroll->scrollTop()
-		: base::take(_tabBarHiddenAt);
-	const auto atEnd = (_scroll->scrollTop() >= _scroll->scrollTopMax());
+	// The end of the list stays in sight when the bar takes its place.
+	const auto top = _scroll->scrollTop();
+	const auto atEnd = (top > 0) && (top >= _scroll->scrollTopMax());
 	_tabBarHeight = taken;
 	if (_updateScrollGeometryCached) {
 		_updateScrollGeometryCached();
 	}
-	if (!taken) {
-		_tabBarHiddenAt = was;
-	} else if (atEnd && _scroll->scrollTop() < was) {
-		_scroll->scrollToY(was);
+	if (taken && atEnd) {
+		_scroll->scrollToY(_scroll->scrollTopMax());
 	}
+	listScrollUpdated();
 	updateScrollUpPosition();
 }
 
