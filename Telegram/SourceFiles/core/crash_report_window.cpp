@@ -309,7 +309,9 @@ LastCrashedWindow::LastCrashedWindow(
 , _reportText(QString::fromUtf8(crashdump))
 , _reportShown(false)
 , _reportSaved(false)
-, _sendingState(crashdump.isEmpty() ? SendingNoReport : SendingUpdateCheck)
+// Telenok: reports are never sent, the address below is Telegram's. The dump
+// stays on the computer, in tdata/dumps.
+, _sendingState(SendingNoReport)
 , _updating(this)
 , _updaterData(Core::UpdaterDisabled()
 	? nullptr
@@ -317,13 +319,6 @@ LastCrashedWindow::LastCrashedWindow(
 , _launch(std::move(launch)) {
 	excludeReportUsername();
 
-	if (!cInstallBetaVersion() && !cAlphaVersion()) {
-		// Currently accept crash reports only from testers.
-		_sendingState = SendingNoReport;
-	} else if (Core::OpenGLLastCheckFailed()) {
-		// Nothing we can do right now with graphics driver crashes in GL.
-		_sendingState = SendingNoReport;
-	}
 	if (_sendingState != SendingNoReport) {
 		qint64 dumpsize = 0;
 		QString dumpspath = cWorkingDir() + u"tdata/dumps"_q;

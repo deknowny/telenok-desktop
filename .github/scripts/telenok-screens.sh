@@ -5,11 +5,12 @@
 # The app starts with an empty -workdir in a temp dir (no tdata, no account),
 # nothing is typed into it and no login happens, so no keys or user data can
 # appear. Screens (best effort, every step is attempted; the whole screen):
-#   01-start           first screen: the guest feed (log-in card, the feed)
-#   02-settings        the log-in column's menu button: language, connection/proxy
+#   01-start           first screen, no feed
+#   02-settings        its settings: language, connection/proxy
+#   02-settings-language  the language list: English and Russian only
 #   03-settings-closed after Escape
 #   04-next            Enter: the QR login screen
-#   05-phone           a second start, "Log in by phone number" of the guest screen
+#   05-phone           a second start, "Log in using phone number" of the QR screen
 #   06-phone-back      after Escape
 #   10..16-demo-*      the feed's demo in the dark theme, in Russian (see below)
 set -u
@@ -47,7 +48,7 @@ if [ -z "$WIN" ]; then
     exit 1
 fi
 echo "window $WIN: $(xdotool getwindowname "$WIN" 2>/dev/null)"
-sleep 20   # the guest feed loads from the feed server
+sleep 20
 eval "$(xdotool getwindowgeometry --shell "$WIN")"   # WIDTH HEIGHT X Y
 echo "geometry ${WIDTH}x${HEIGHT}+${X}+${Y}"
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
@@ -63,9 +64,14 @@ click() {   # x y relative to the window
 
 shot 01-start
 
-click 29 59                         # under the title bar: the log-in column's menu button
+click 750 59                        # "Settings" of the first screen
 sleep 3
 shot 02-settings
+click 349 146                       # "Language"
+sleep 6
+shot 02-settings-language
+xdotool key --window "$WIN" Escape
+sleep 2
 xdotool key --window "$WIN" Escape
 sleep 2
 shot 03-settings-closed
@@ -84,7 +90,9 @@ PID=$!
 sleep 25
 WIN=$(xdotool search --onlyvisible --pid "$PID" 2>/dev/null | tail -1)
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
-click 189 449                       # "Log in by phone number"
+xdotool key --window "$WIN" Return  # the QR screen
+sleep 8
+click 408 498                       # "Log in using phone number"
 sleep 4
 shot 05-phone
 xdotool key --window "$WIN" Escape
@@ -174,7 +182,9 @@ PID=$!
 sleep 25
 WIN=$(xdotool search --onlyvisible --pid "$PID" 2>/dev/null | tail -1)
 xdotool windowactivate --sync "$WIN" 2>/dev/null || xdotool windowfocus "$WIN"
-click 189 449
+xdotool key --window "$WIN" Return
+sleep 8
+click 408 498
 sleep 4
 shot 20-phone-empty
 xdotool type --delay 150 89123456789

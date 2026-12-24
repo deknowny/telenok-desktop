@@ -14,10 +14,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/components/gift_auctions.h"
 #include "data/components/promo_suggestions.h"
 #include "data/data_peer_values.h" // Data::AmPremiumValue.
+#include "data/data_session.h"
 #include "dialogs/suggestions/suggestion.h"
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
+#include "telenok/telenok_connecting_notice.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/ui_utility.h"
 #include "window/window_columns.h"
@@ -76,6 +78,7 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			base::unique_qptr<Ui::SlideWrap<Ui::RpWidget>> wrap;
 			rpl::variable<Toggle> desiredWrapToggle;
 			rpl::variable<bool> outerWrapToggle;
+			rpl::variable<bool> telenokConnecting;
 			rpl::lifetime activeLifetime;
 			std::optional<TopBarSuggestions::Priority> activeSpec;
 			std::optional<int> activeSpecDay;
@@ -115,6 +118,9 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			.childListShown = [=]() -> rpl::producer<float64> {
 				return rpl::duplicate(childListShown);
 			},
+			.telenokConnecting = [=] {
+				return state->telenokConnecting.current();
+			},
 		};
 
 		const auto deliver = [=] {
@@ -135,6 +141,11 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			auto winner = (const TopBarSuggestions::Spec*)(nullptr);
 			for (auto i = 0; i < int(specs->size()); ++i) {
 				const auto &spec = (*specs)[i];
+				using TopBarSuggestions::Priority;
+				if (spec.priority != Priority::TelenokConnecting
+					&& !session->data().chatsListLoaded()) {
+					continue; // Telenok: the rest wait for the chats.
+				}
 				if (spec.available(context)) {
 					winner = &spec;
 					break;
@@ -247,7 +258,11 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 				(was == now) ? toggle.type : anim::type::instant);
 		}, lifetime);
 
+		state->telenokConnecting = Telenok::ConnectingNoticeShown(session);
+
 		rpl::merge(
+			state->telenokConnecting.changes() | rpl::to_empty,
+			session->data().chatsListLoadedEvents() | rpl::to_empty,
 			session->promoSuggestions().value(),
 			session->api().authorizations().unreviewedChanges(),
 			Data::AmPremiumValue(session) | rpl::skip(1) | rpl::to_empty,

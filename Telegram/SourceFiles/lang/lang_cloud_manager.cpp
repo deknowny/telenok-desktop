@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
+#include "telenok/telenok_brand_strings.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/widgets/labels.h"
@@ -251,7 +252,8 @@ void CloudManager::requestLangPackDifference(Pack pack) {
 }
 
 void CloudManager::setSuggestedLanguage(const QString &langCode) {
-	if (Lang::LanguageIdOrDefault(langCode) != Lang::DefaultLanguageId()) {
+	if (Lang::LanguageIdOrDefault(langCode) != Lang::DefaultLanguageId()
+		&& Telenok::LanguageOffered(langCode)) { // Telenok.
 		_suggestedLanguage = langCode;
 	} else {
 		_suggestedLanguage = QString();
@@ -315,7 +317,10 @@ void CloudManager::requestLanguageList() {
 	)).done([=](const MTPVector<MTPLangPackLanguage> &result) {
 		auto languages = Languages();
 		for (const auto &language : result.v) {
-			languages.push_back(ParseLanguage(language));
+			auto parsed = ParseLanguage(language);
+			if (Telenok::LanguageOffered(parsed.id)) { // Telenok.
+				languages.push_back(std::move(parsed));
+			}
 		}
 		if (_languages != languages) {
 			_languages = languages;

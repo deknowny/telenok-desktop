@@ -967,6 +967,7 @@ PRIVATE
     dialogs/suggestions/suggestion_low_credits_subs.cpp
     dialogs/suggestions/suggestion_premium_grace.cpp
     dialogs/suggestions/suggestion_premium_offer.cpp
+    dialogs/suggestions/suggestion_telenok_connecting.cpp
     dialogs/suggestions/suggestion_unreviewed_auth.cpp
     dialogs/suggestions/suggestion_userpic_setup.cpp
     dialogs/dialogs_widget.cpp
@@ -2200,6 +2201,7 @@ PRIVATE
     telenok/feed/telenok_feed_list.h
     telenok/feed/telenok_feed_section.cpp
     telenok/feed/telenok_feed_section.h
+    telenok/feed/telenok_feed_shown.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
     telenok/calls/telenok_call_invite.cpp
@@ -2224,6 +2226,10 @@ PRIVATE
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp
     telenok/telenok_bubble_tails.h
+    telenok/telenok_connecting_notice.cpp
+    telenok/telenok_connecting_notice.h
+    telenok/telenok_first_theme.cpp
+    telenok/telenok_first_theme.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
     telenok/telenok_server_sign_in.cpp
