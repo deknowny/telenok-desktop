@@ -162,6 +162,7 @@ class App:
         self.pulse = "unix:%s/pulse.sock" % self.folder
         self.processes = []
         self.process = None
+        self.options = []
 
     def spawn(self, *command, env=None, log=None):
         with (self.out / (log or "tools.log")).open("ab") as file:
@@ -195,7 +196,7 @@ class App:
         data = self.folder / "data"
         process = self.spawn(
             # The usual limit of open files, whatever the runner has.
-            "prlimit", "--nofile=1024:", str(self.binary), *more, "-debug", "-noupdate",
+            "prlimit", "--nofile=1024:", str(self.binary), *more, *self.options, "-debug", "-noupdate",
             "-workdir", str(data) + "/",
             env={"PULSE_SERVER": self.pulse, "ALSOFT_DRIVERS": "pulse", "QT_QPA_PLATFORM": "xcb",
                  "QT_LINUX_ACCESSIBILITY_ALWAYS_ON": "1", "HOME": str(self.folder), "LANG": "C.UTF-8",
@@ -473,6 +474,7 @@ def judge_sound(name, seconds, wanted, start=False):
 
 async def run(binary, sources, folder, out, mode="run"):
     import telenok_stand_server
+    import telenok_stand_showcase
     calls = stand()
     out.mkdir(parents=True, exist_ok=True)
     prime_text = (sources / "Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp").read_text()
@@ -486,9 +488,13 @@ async def run(binary, sources, folder, out, mode="run"):
         return [{"_": "phoneConnection", "id": 1, "ip": host, "port": port, "peer_tag": secrets.token_bytes(16)}]
 
     log = (out / "server.log").open("w", buffering=1)
-    telegram = telenok_stand_server.Telegram(
+    kind, more = telenok_stand_server.Telegram, {}
+    if mode == "showcase":
+        kind = telenok_stand_showcase.Telegram
+        more["russian"] = telenok_stand_showcase.strings(sources / "ru.strings")
+    telegram = kind(
         (sources / "Telegram/SourceFiles/mtproto/scheme/api.tl").read_text(), prime, servers,
-        lambda line: log.write("%.3f %s\n" % (time.time(), line)))
+        lambda line: log.write("%.3f %s\n" % (time.time(), line)), **more)
     feed = Feed(telegram, relay)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(folder / "relay.pem", folder / "relay.key")
@@ -1050,16 +1056,62 @@ async def run(binary, sources, folder, out, mode="run"):
                 wrong.append("%s: the server got %s instead of %s" % (name, got, wanted))
             await asyncio.sleep(1)
 
+    async def showcase():
+        """One large picture in Russian."""
+        def named(app, text):
+            for _, role, name, box, showing in screen.nodes(app.process.pid):
+                first = name.strip().split("\n")[0].lower()
+                if role != "list" and showing and box.width > 0 and (
+                        first == text.lower() or first.startswith(text.lower() + ",")):
+                    return box.x + box.width // 2, box.y + box.height // 2
+            return None
+
+        async def press(*texts, seconds=30):
+            def any_of(app, _):
+                return next(filter(None, (named(app, one) for one in texts)), None)
+            x, y = await screen.wait(a, texts[0], seconds, any_of)
+            subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
+            await asyncio.sleep(3)
+
+        a.options = ["-scale", "150"]
+        await a.start(0)
+        await press(telegram.russian["lng_switch_to_this"]["value"], seconds=60)
+        screen.shot("start")
+        since = len(telegram.events)
+        await press(telegram.russian["lng_start_msgs"]["value"], "Начать общение", "Start Messaging")
+        await event("entered", 30, since)
+        await asyncio.sleep(4)
+        size(1560, 980)
+        window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(a.process.pid)],
+                                capture_output=True, text=True, check=False).stdout.split()
+        for one in window:
+            subprocess.run(["xdotool", "windowmove", one, "60", "40"], check=False, timeout=10)
+        await asyncio.sleep(2)
+        screen.shot("chats")
+        screen.tree(a)
+        await press("Лена")
+        try:  # The stand reads the screen as a screen reader does, people have no such line.
+            await press("Отключить", "Disable", seconds=5)
+            await press("Отключить", "Disable", seconds=4)  # A question may follow.
+        except Failed as error:
+            print(error, flush=True)
+        subprocess.run(["xdotool", "mousemove", "1900", "1060"], check=False)
+        await asyncio.sleep(2)
+        screen.shot("russian-chat")
+
     if mode == "numbers":
         telegram.waiting = []
     if mode == "accounts":
         telegram.people = [1000001 + i for i in range(100)]
         telegram.waiting = list(telegram.people)
-    telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
-                      "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
+    if mode != "showcase":
+        telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
+                          "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
         if mode == "numbers":
             await numbers_typed()
+        elif mode == "showcase":
+            await showcase()
         else:
             await enter(a, 0)
             await (many(100) if mode == "accounts" else wheels() if mode == "wheel" else pictures())
@@ -1086,7 +1138,7 @@ async def run(binary, sources, folder, out, mode="run"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"]) and len(sys.argv) == 6:
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"], ["showcase"]) and len(sys.argv) == 6:
         sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)

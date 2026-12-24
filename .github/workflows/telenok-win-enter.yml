@@ -67,7 +67,9 @@ jobs:
 
       - name: Sign in.
         shell: bash
-        run: python -X utf8 .github/scripts/telenok-win-enter.py "$RUNNER_TEMP/build/Telenok.exe" . "$RUNNER_TEMP/stand" "$GITHUB_WORKSPACE/win-enter"
+        run: |
+          curl -sSf -m 60 -L -o "$RUNNER_TEMP/ru.strings" https://translations.telegram.org/ru/tdesktop/export
+          python -X utf8 .github/scripts/telenok-win-showcase.py "$RUNNER_TEMP/build/Telenok.exe" . "$RUNNER_TEMP/stand" "$GITHUB_WORKSPACE/win-enter" "$RUNNER_TEMP/ru.strings"
 
       - uses: actions/upload-artifact@v7
         name: Upload screenshots.

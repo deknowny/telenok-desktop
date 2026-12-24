@@ -117,12 +117,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - what: accounts
-            command: accounts
-          - what: wheel
-            command: wheel
-          - what: numbers
-            command: numbers
+          - what: showcase
+            command: showcase
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -162,7 +158,8 @@ jobs:
           sudo mkdir /opt/out
           sudo chown stand /opt/out
           sudo mkdir /opt/src
-          sudo cp -r .github Telegram app /opt/src/
+          curl -sSf -m 60 -L -o ru.strings https://translations.telegram.org/ru/tdesktop/export
+          sudo cp -r .github Telegram app ru.strings /opt/src/
 
       - name: Call.
         timeout-minutes: 35
