@@ -116,6 +116,11 @@ async def run(exe, sources, folder, out, russian):
         while time.monotonic() < end:
             place = await asyncio.to_thread(screen.place, *texts)
             if place:
+                # A list takes a row only after the mouse has moved over it, a jump is not enough.
+                ctypes.windll.user32.SetCursorPos(place[0] - 4, place[1] - 2)
+                await asyncio.sleep(0.1)
+                ctypes.windll.user32.SetCursorPos(place[0], place[1])
+                await asyncio.sleep(0.1)
                 await asyncio.to_thread(screen.click, place)
                 await asyncio.sleep(3)
                 return
