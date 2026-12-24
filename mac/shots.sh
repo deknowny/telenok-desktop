@@ -11,7 +11,8 @@ pid=$!
 sleep 25; shot 1-start
 # «Продолжить на русском» at the window's bottom.
 click 449,667 12; shot 2-qr
-click 449,578 6; shot 3-phone
+# In Russian the link stands lower than in English.
+click 449,602 6; shot 3-phone
 dark true; shot 4-phone-dark-menu; dark false
 if kill -0 $pid 2>/dev/null; then echo "alive at the end"; else echo "exited"; tail -40 "$out/run.log"; fi
 kill $pid 2>/dev/null
