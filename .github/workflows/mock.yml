@@ -1,0 +1,25 @@
+name: telenok-mac-mock
+on:
+  push:
+    branches: [claude-mac-mock]
+permissions:
+  contents: read
+jobs:
+  mock:
+    # San Francisco is only on a Mac; Ubuntu answers at once and draws the drafts with Inter.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y -q fonts-inter >/dev/null
+      - run: cd mock && python3 make.py && python3 shoot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mock-${{ matrix.os }}
+          path: mock/out/
+          retention-days: 7
