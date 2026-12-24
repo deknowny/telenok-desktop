@@ -629,7 +629,8 @@ void CheckCallInviteCopy() {
 		Expect(InviteCopy::Bundled(russian).valid(), "bundled");
 	}
 	ExpectEq(InviteQuery(InviteInRussian(u"ru-raw"_q)), u"invite-app ru"_q, "ru query");
-	ExpectEq(InviteQuery(InviteInRussian(u"uk"_q)), u"invite-app en"_q, "uk query");
+	ExpectEq(InviteQuery(InviteInRussian(u"uk"_q)), u"invite-app ru"_q, "uk query");
+	ExpectEq(InviteQuery(InviteInRussian(u"de"_q)), u"invite-app en"_q, "de query");
 	Expect(InviteFitsError(u"PARTICIPANT_VERSION_OUTDATED"_q), "outdated");
 	Expect(InviteFitsError(u"ERROR_INCOMPATIBLE"_q), "incompatible");
 	Expect(!InviteFitsError(u"USER_PRIVACY_RESTRICTED"_q), "privacy");

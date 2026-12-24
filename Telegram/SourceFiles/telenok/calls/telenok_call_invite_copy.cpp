@@ -225,7 +225,16 @@ std::optional<InviteCopy> InviteCopies::copy(
 }
 
 bool InviteInRussian(const QString &language) {
-	return Locale(language).section(QChar('-'), 0, 0) == QLatin1String("ru");
+	const auto base = Locale(language).section(QChar('-'), 0, 0);
+	return (base == QLatin1String("ru"))
+		|| (base == QLatin1String("uk"))
+		|| (base == QLatin1String("be"));
+}
+
+QString InviteFailed(bool russian) {
+	return russian
+		? QStringLiteral("Не удалось отправить приглашение.")
+		: QStringLiteral("Couldn\u2019t send the invitation.");
 }
 
 QString InviteQuery(bool russian) {

@@ -85,7 +85,7 @@ void SendInvite(not_null<UserData*> user) {
 		LOG(("Telenok Call: invitation %1.").arg(sent ? "sent" : "failed"));
 		if (!sent) {
 			Show(user, Ui::MakeInformBox(
-				tr::lng_telenok_call_invite_failed()));
+				InviteFailed(InviteInRussian(Lang::Id()))));
 		}
 	};
 	const auto fail = [=] {

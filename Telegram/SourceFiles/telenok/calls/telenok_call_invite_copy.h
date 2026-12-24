@@ -55,7 +55,10 @@ private:
 
 };
 
+// The built-in texts and the invitation: as on iOS, Russian for the Russian,
+// Ukrainian and Belarusian interfaces, English for the others.
 [[nodiscard]] bool InviteInRussian(const QString &language);
+[[nodiscard]] QString InviteFailed(bool russian);
 
 // @telenokapp's inline query of the invitation.
 [[nodiscard]] QString InviteQuery(bool russian);
