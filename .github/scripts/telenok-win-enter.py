@@ -95,9 +95,13 @@ class Screen:
                 continue
 
     def place(self, *texts):
+        """The first of the texts that is there: what another widget covers is listed as visible too."""
+        found = {}
         for name, box in self.nodes():
-            first = name.strip().split("\n")[0].lower()
-            if any(first == text.lower() for text in texts):
+            found.setdefault(name.strip().split("\n")[0].lower(), box)
+        for text in texts:
+            box = found.get(text.lower())
+            if box:
                 return (box.left + box.right) // 2, (box.top + box.bottom) // 2
         return None
 
