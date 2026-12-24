@@ -1,4 +1,4 @@
-name: mac-upstream-build
+name: telenok-mac
 on:
   push:
     branches: [claude-mac-upstream-build]
@@ -29,6 +29,26 @@ jobs:
           git submodule update --init --recursive --jobs 8 --filter=blob:none
           git submodule status | tee ../submodules.txt
           df -h /
+      - uses: actions/checkout@v4
+        with:
+          path: telenok
+      - name: Make it Telenok
+        run: |
+          python3 telenok/mac/apply.py src
+          cd src
+          plutil -lint Telegram-Mac/Info.plist Telegram.xcodeproj/project.pbxproj
+          for f in packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift packages/Localization/Sources/Localization/LocalizableExtension.swift \
+            packages/AuthUI/Sources/AuthUI/Auth_Token.swift packages/ThemeSettings/Sources/ThemeSettings/ThemeSettings.swift \
+            packages/TelegramTheme/Sources/TelegramTheme/ChatMessageBubbleImages.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
+            swiftc -frontend -parse "$f"
+          done
+          git grep -n -i -E "appcenter|MSCrashes" -- Telegram-Mac/app packages/*/Sources | head -5 || true
+      # The key comes last and only into this file; it is never printed.
+      - name: Key
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: python3 telenok/mac/apply.py src --key
       - uses: actions/cache/restore@v4
         with:
           path: src/core-xprojects/*/build
@@ -52,13 +72,13 @@ jobs:
           time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath ../dd \
             ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build \
-            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; tail -40 ../app.log; exit 1; }
+            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; exit 1; }
           find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
       - name: Launch to the login screen
         run: |
-          APP="$PWD/dd/Build/Products/Debug/Telegram.app"
+          APP="$PWD/dd/Build/Products/Debug/Telenok.app"
           codesign --force --deep --sign - "$APP" 2>&1 | tail -2
-          "$APP/Contents/MacOS/Telegram" > run.log 2>&1 &
+          "$APP/Contents/MacOS/Telenok" > run.log 2>&1 &
           PID=$!
           sleep 25
           screencapture -x shot-25s.png || true
@@ -66,14 +86,24 @@ jobs:
           screencapture -x shot-45s.png || true
           if kill -0 $PID 2>/dev/null; then echo "alive after 45 s"; else echo "exited"; tail -40 run.log; fi
           ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
-          cp ~/Library/Logs/DiagnosticReports/Telegram* . 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/Telenok* . 2>/dev/null || true
           kill $PID 2>/dev/null || true
+      # The app itself has the key inside: only to the private repository, as Windows does.
+      - name: Store the build privately
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent dd/Build/Products/Debug/Telenok.app out/Telenok-mac-arm64.zip
+          (cd out && shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS && ls -la)
+          bash telenok/mac/build-store.sh mac out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: logs
           path: |
-            *.log
+            frameworks.log
+            run.log
             submodules.txt
             shot-*.png
-            Telegram*.ips
+            Telenok*.ips
