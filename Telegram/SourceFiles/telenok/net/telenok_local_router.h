@@ -24,6 +24,8 @@ class DcOptions;
 //   the server do not see it.
 // - When the library is not in the build or the router does not start, the
 //   app connects as usual.
+// - When it runs and Telegram does not answer, mthell is started anew, with
+//   longer and longer pauses, and never during a call.
 //
 // All calls are from the main thread.
 namespace Telenok::Net {
@@ -31,6 +33,15 @@ namespace Telenok::Net {
 // Starts or stops the router for the current proxy settings. `changed` is
 // called (later, on main) when the sessions have to reconnect.
 void RefreshLocalRouter(Fn<void()> changed);
+
+// What only the app knows of the connection.
+struct ConnectionSigns {
+	bool answered = false; // Telegram, to any of the accounts.
+	bool busy = false; // A call goes on.
+};
+// Until FinishLocalRouter. `changed` as above.
+void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed);
+
 void FinishLocalRouter();
 
 // What a session uses when the user has no proxy: the router's address, or

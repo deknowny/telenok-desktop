@@ -10,8 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Telenok::Feed {
 
-// The one switch of the feed on Desktop. The first version has none (owner,
-// hub 27125): no button, no menu item, no guest feed before login, and the
+// The one switch of the feed on Desktop. The first version has none:
+// no button, no menu item, no guest feed before login, and the
 // feed's server is not asked for posts. The code stays, the screenshots' demo
 // (TELENOK_FEED_DEMO) still shows it.
 inline constexpr auto kFeedOnDesktop = false;

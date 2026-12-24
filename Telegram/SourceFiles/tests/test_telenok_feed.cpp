@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_api.h"
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
+#include "telenok/net/telenok_router_watch.h"
 #include "telenok/telenok_open_files.h"
 #include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
@@ -610,6 +611,7 @@ void CheckCallInviteCopy() {
 		ExpectEq(split->copy(1, u"en"_q)->title, u"second"_q, "high bucket");
 	}
 	const auto none = InviteCopies::Parse(answer(QByteArray()));
+	ExpectEq(none ? int(none->version()) : -1, 1, "version");
 	Expect(none && !none->copy(42, u"en"_q), "no variants: the bundled texts");
 
 	const QByteArray one = "\"en\":" + drawer("en");
@@ -632,9 +634,11 @@ void CheckCallInviteCopy() {
 	}
 	ExpectEq(InviteQuery(InviteInRussian(u"ru-raw"_q)), u"invite-app ru"_q, "ru query");
 	ExpectEq(InviteQuery(InviteInRussian(u"uk"_q)), u"invite-app ru"_q, "uk query");
+	ExpectEq(InviteQuery(InviteInRussian(u"kk"_q)), u"invite-app ru"_q, "kk query");
 	ExpectEq(InviteQuery(InviteInRussian(u"de"_q)), u"invite-app en"_q, "de query");
 	Expect(InviteFitsError(u"PARTICIPANT_VERSION_OUTDATED"_q), "outdated");
 	Expect(InviteFitsError(u"ERROR_INCOMPATIBLE"_q), "incompatible");
+	Expect(InviteFitsError(u"ERROR_PEER_OUTDATED"_q), "peer outdated");
 	Expect(!InviteFitsError(u"USER_PRIVACY_RESTRICTED"_q), "privacy");
 	Expect(!InviteFitsError(u"ERROR_AUDIO_IO"_q), "audio");
 }
@@ -704,6 +708,13 @@ void CheckInviteRulesDecode() {
 	}
 	many.insert(u"rules"_q, rules);
 	Expect(!InviteAssignment::Decode(QJsonDocument(many).toJson(), 42), "33 rules");
+	const auto fine = rules.at(0).toObject();
+	auto unknown = fine;
+	unknown.insert(u"point"_q, u"dreaming"_q);
+	many.insert(u"rules"_q, QJsonArray{ fine, fine });
+	Expect(InviteAssignment::Decode(QJsonDocument(many).toJson(), 42).has_value(), "two rules");
+	many.insert(u"rules"_q, QJsonArray{ fine, unknown });
+	Expect(!InviteAssignment::Decode(QJsonDocument(many).toJson(), 42), "an unknown rule cancels the known one");
 	auto control = Object(InviteRulesPayload());
 	control.insert(u"rules"_q, QJsonArray());
 	const auto holdout = InviteAssignment::Decode(QJsonDocument(control).toJson(), 42);
@@ -766,6 +777,24 @@ void CheckInviteRulesCards() {
 		ExpectEq(good->rules.front().title, u"Позовите друга"_q, "title");
 		Expect(good->rules.front().buttons.front().action == InviteAction::Send, "send");
 	}
+	const auto all = card("[{\"action\":\"share\",\"title\":\"1\"},"
+		"{\"action\":\"send\",\"title\":\"2\"},{\"action\":\"copy\",\"title\":\"3\"},"
+		"{\"action\":\"open\",\"title\":\"4\"},{\"action\":\"close\",\"title\":\"5\"}]");
+	auto actions = QStringList();
+	if (all) {
+		for (const auto &button : all->rules.front().buttons) {
+			actions.push_back(InviteActionKey(button.action));
+		}
+	}
+	ExpectEq(actions.join(QChar(' ')), u"share send copy open close"_q, "the order of the buttons");
+	for (const auto point : {
+		"contact", "press", "dialing", "ringing", "active",
+		"ended", "missed", "disconnected", "reconnecting",
+	}) {
+		const auto one = InviteAssignment::Decode(InviteRulesPayload(
+			QByteArray("{\"point\":\"") + point + "\"}"), 42);
+		Expect(one && InvitePointKey(one->rules.front().point) == QLatin1String(point), point);
+	}
 	Expect(!card("[]"), "no buttons");
 	Expect(!card("[{\"action\":\"send\",\"title\":\"A\"},{\"action\":\"send\",\"title\":\"B\"}]"), "twice");
 	Expect(!card("[{\"action\":\"teleport\",\"title\":\"A\"}]"), "unknown action");
@@ -806,6 +835,25 @@ void CheckInviteMatcher() {
 	const auto next = InviteMatcher(1, false).match(
 		InvitePoint::Ringing, assignment, history, 5500);
 	Expect(next && next->stamp == u"v.ringing.1"_q, "the next rule while the first waits");
+
+	// Another contact has a history of their own.
+	const auto other = InviteMatcher(0, false).match(
+		InvitePoint::Ringing, assignment, InviteHistory(), 5500);
+	Expect(other && other->stamp == u"v.ringing.0"_q, "another contact");
+
+	// The limit counts from the show, not from the moment the rule fitted.
+	const auto delayed = InviteAssignment::Decode(InviteRulesPayload(
+		"{\"show_delay_ms\":1250,\"cooldown_seconds\":45}", 1), 42);
+	Expect(delayed && delayed->rules.front().showDelayMs == 1250, "delay");
+	if (delayed) {
+		auto shown = InviteHistory();
+		shown.remember(u"v_2.press.0"_q, 102'000);
+		const auto at = [&](int64_t now) {
+			return InviteMatcher(1, false).match(
+				InvitePoint::Press, *delayed, shown, now).has_value();
+		};
+		Expect(!at(146'999) && at(147'000), "45 seconds after the show");
+	}
 
 	const auto end = [&](bool connected, bool disconnected) {
 		const auto found = InviteMatcher(0, false).matchEnd(
@@ -873,26 +921,42 @@ void CheckInviteExposures() {
 		0).value_or(QString());
 }
 
-// Selects `from` ... `till` of the field and pastes, as QLineEdit does.
+[[nodiscard]] QString PhoneCodeOf(QString full) {
+	static const auto Codes = QStringList{
+		u"1"_q, u"1242"_q, u"7"_q, u"33"_q, u"375"_q, u"380"_q, u"47"_q,
+		u"49"_q, u"55"_q, u"62"_q, u"65"_q, u"81"_q, u"84"_q, u"852"_q,
+		u"960"_q, u"961"_q,
+	};
+	while (!full.isEmpty() && !Codes.contains(full)) {
+		full.chop(1);
+	}
+	return full;
+}
+
+[[nodiscard]] QString Shown(const Telenok::PhoneEntry::Fields &fields) {
+	return fields.code + QChar(' ') + fields.number;
+}
+
+// Selects `from` ... `till` of the number's field and pastes, as QLineEdit
+// does. The code and the number after it.
 [[nodiscard]] QString PasteOver(
 		const QString &was,
 		int from,
 		int till,
 		const QString &text,
 		const QString &code) {
+	using namespace Telenok::PhoneEntry;
 	const auto now = was.left(from) + text + was.mid(till);
-	const auto pasted = Telenok::PhoneEntry::FindPasted(
+	const auto pasted = FindPasted(
 		was,
 		now,
-		from + int(text.size()));
-	return pasted
-		? Telenok::PhoneEntry::AfterPasting(
-			pasted->text,
-			code,
-			pasted->number,
-			pasted->start,
-			pasted->end).value_or(QString())
-		: u"typing"_q;
+		from + int(text.size()),
+		till - from);
+	const auto number = Digits(now);
+	const auto fields = AfterNumberEdit(code, number, pasted, PhoneCodeOf);
+	return !pasted
+		? u"typing"_q
+		: Shown(fields.value_or(Fields{ code, number }));
 }
 
 void CheckPhoneTyping() {
@@ -921,6 +985,27 @@ void CheckPhoneTyping() {
 	for (const auto &[digits, code] : kept) {
 		ExpectEq(TypePhone(digits, code), code + digits, code + digits);
 	}
+}
+
+// One edit in the field: `now` is what stands after the code.
+void CheckPhoneEditing() {
+	using namespace Telenok::PhoneEntry;
+	const auto seven = u"7"_q;
+	Expect(!AfterTyping(seven, u"912345678"_q), "the last digit erased");
+	Expect(!AfterTyping(seven, u"912456789"_q), "a middle digit erased");
+	Expect(!AfterTyping(seven, u"123456789"_q), "the first digit erased");
+	Expect(!AfterTyping(seven, u"9120456789"_q), "a middle digit changed");
+	Expect(!AfterTyping(seven, u"91234567890"_q), "a digit too many");
+	Expect(!AfterTyping(seven, QString()), "all erased");
+	Expect(!AfterTyping(QString(), QString()), "the code erased too");
+	const auto russian = std::make_optional(u"79123456789"_q);
+	Expect(AfterTyping(seven, u"89123456789"_q) == russian, "8 put first");
+	Expect(AfterTyping(seven, u"79123456789"_q) == russian, "7 put first");
+	Expect(!FindPasted(u"912 345"_q, u"912 35"_q, 5, 0), "erasing is no paste");
+	Expect(!FindPasted(u"912 345"_q, u"9"_q, 1, 6), "nor a selection erased");
+	Expect(!FindPasted(u"912 345"_q, u"8"_q, 1, 7), "nor a key over a selection");
+	const auto same = FindPasted(u"+55"_q, u"+55 79 91234-5678"_q, 17, 3);
+	Expect(same && same->text == u"+55 79 91234-5678"_q, "the same beginning");
 }
 
 void CheckPhonePasting() {
@@ -962,7 +1047,7 @@ void CheckPhonePasting() {
 }
 
 void CheckPhonePastingInField() {
-	const auto russian = u"79123456789"_q;
+	const auto russian = u"7 9123456789"_q;
 	const auto seven = u"7"_q;
 	const auto old = u"900 000 0000"_q;
 	const auto all = int(old.size());
@@ -973,14 +1058,182 @@ void CheckPhonePastingInField() {
 	ExpectEq(PasteOver(QString(), 0, 0, u"8 912 345-67-89"_q, seven), russian, "empty");
 	ExpectEq(
 		PasteOver(u"375"_q, 0, 3, u"+375291234567"_q, u"1"_q),
-		u"375291234567"_q,
+		u"375 291234567"_q,
 		"over another code");
+	ExpectEq(
+		PasteOver(QString(), 0, 0, u"+375291234567"_q, u"37"_q),
+		u"375 291234567"_q,
+		"after a part of the code");
 	ExpectEq(PasteOver(u"912 6789"_q, 3, 3, u"345"_q, seven), russian, "a piece");
 	ExpectEq(
 		PasteOver(u"912 000 0678 9"_q, 4, 9, u"345"_q, seven),
 		russian,
 		"a piece over a selection");
 	ExpectEq(PasteOver(u"912"_q, 3, 3, u"3"_q, seven), u"typing"_q, "a key");
+	// No such country: the pasted number goes out, not +7 and its digits.
+	for (const auto &text : { u"+99966 12345"_q, u"0099966 12345"_q }) {
+		ExpectEq(PasteOver(old, 0, all, text, seven), u" 9996612345"_q, text);
+		ExpectEq(PasteOver(QString(), 0, 0, text, seven), u" 9996612345"_q, text);
+	}
+	ExpectEq(
+		PasteOver(QString(), 0, 0, u"+888 1234 5678"_q, seven),
+		u" 88812345678"_q,
+		"a hidden country");
+}
+
+// Selects `from` ... `till` of the code's field and pastes.
+[[nodiscard]] QString PasteOverCode(
+		const QString &was,
+		int from,
+		int till,
+		const QString &text) {
+	const auto fields = Telenok::PhoneEntry::AfterCodeEdit(
+		was,
+		was.left(from) + text + was.mid(till),
+		from + int(text.size()),
+		till - from,
+		PhoneCodeOf);
+	return fields ? Shown(*fields) : u"a code"_q;
+}
+
+void CheckPhonePastingInCode() {
+	const auto russian = u"7 9123456789"_q;
+	const auto belarus = u"375 291234567"_q;
+	const auto seven = u"+7"_q;
+	for (const auto &text : {
+		u"+7 (912) 345-67-89"_q,
+		u"79123456789"_q,
+		u"8 (912) 345-67-89"_q,
+		u"9123456789"_q,
+		u"+7 8 912 345-67-89"_q,
+		u"007 912 345-67-89"_q,
+	}) {
+		ExpectEq(PasteOverCode(seven, 2, 2, text), russian, "after: " + text);
+		ExpectEq(PasteOverCode(seven, 0, 2, text), russian, "all: " + text);
+		ExpectEq(PasteOverCode(seven, 1, 2, text), russian, "the digit: " + text);
+	}
+	for (const auto from : { 0, 1 }) {
+		ExpectEq(PasteOverCode(seven, from, 2, u"84951234567"_q), u"7 4951234567"_q, "8 495");
+		ExpectEq(PasteOverCode(seven, from, 2, u"87012345678"_q), u"7 7012345678"_q, "8 701");
+		ExpectEq(PasteOverCode(seven, from, 2, u"7012345678"_q), u"7 7012345678"_q, "701");
+	}
+	ExpectEq(PasteOverCode(u"+1"_q, 0, 2, u"+79123456789"_q), russian, "over +1");
+	ExpectEq(PasteOverCode(u"+1"_q, 0, 2, u"89123456789"_q), russian, "8 over +1");
+	ExpectEq(PasteOverCode(u"+1"_q, 2, 2, u"89123456789"_q), russian, "8 after +1");
+	ExpectEq(PasteOverCode(u"+"_q, 1, 1, u"89123456789"_q), russian, "no code");
+	ExpectEq(PasteOverCode(u"+8"_q, 2, 2, u"9123456789"_q), russian, "8 as the code");
+
+	// Over the code: the digits are read with their own one.
+	const std::pair<QString, QString> over[] = {
+		{ u"+375 29 123-45-67"_q, belarus },
+		{ u"375291234567"_q, belarus },
+		{ u"380291234567"_q, u"380 291234567"_q },
+		{ u"4915112345678"_q, u"49 15112345678"_q },
+		{ u"33612345678"_q, u"33 612345678"_q },
+		{ u"+55 79 91234-5678"_q, u"55 79912345678"_q },
+		{ u"+62 896 1234 5678"_q, u"62 89612345678"_q },
+		{ u"+9607712345"_q, u"960 7712345"_q },
+		{ u"+9613123456"_q, u"961 3123456"_q },
+		{ u"+6581234567"_q, u"65 81234567"_q },
+		{ u"6581234567"_q, u"65 81234567"_q },
+		{ u"4712345678"_q, u"47 12345678"_q },
+		{ u"85251234567"_q, u"852 51234567"_q },
+		{ u"81312345678"_q, u"81 312345678"_q },
+		{ u"84351234567"_q, u"84 351234567"_q },
+		{ u"+84951234567"_q, u"84 951234567"_q },
+		{ u"12425550123"_q, u"1242 5550123"_q },
+		{ u"+99966 12345"_q, u" 9996612345"_q },
+		{ u"0099966 12345"_q, u" 9996612345"_q },
+		{ u"+888 1234 5678"_q, u" 88812345678"_q },
+	};
+	for (const auto &code : { seven, u"+1"_q, u"+55"_q, u"+62"_q, u"+375"_q }) {
+		const auto size = int(code.size());
+		for (const auto &[text, result] : over) {
+			ExpectEq(PasteOverCode(code, 0, size, text), result, code + " all: " + text);
+			ExpectEq(PasteOverCode(code, 1, size, text), result, code + " digits: " + text);
+			if (text.startsWith(QChar('+')) || text.startsWith(u"00"_q)) {
+				ExpectEq(PasteOverCode(code, size, size, text), result, code + " after: " + text);
+			}
+		}
+	}
+
+	// After the code: a local number of its country.
+	ExpectEq(PasteOverCode(u"+375"_q, 4, 4, u"291234567"_q), belarus, "375, local");
+	ExpectEq(PasteOverCode(u"+375"_q, 4, 4, u"375291234567"_q), belarus, "375, full");
+	ExpectEq(PasteOverCode(u"+1"_q, 2, 2, u"2025550123"_q), u"1 2025550123"_q, "1, local");
+	ExpectEq(PasteOverCode(u"+49"_q, 3, 3, u"15112345678"_q), u"49 15112345678"_q, "49, local");
+	ExpectEq(PasteOverCode(u"+49"_q, 3, 3, u"4915112345678"_q), u"49 15112345678"_q, "49, full");
+	ExpectEq(PasteOverCode(u"+62"_q, 3, 3, u"89612345678"_q), u"62 89612345678"_q, "62 896");
+	ExpectEq(PasteOverCode(u"+55"_q, 3, 3, u"79912345678"_q), u"55 79912345678"_q, "55 79");
+	ExpectEq(PasteOverCode(u"+55"_q, 3, 3, u"55991234567"_q), u"55 55991234567"_q, "55 55");
+	for (const auto &text : { u"3"_q, u"375"_q, u"+375"_q, u"1242"_q }) {
+		ExpectEq(PasteOverCode(seven, 0, 2, text), u"a code"_q, text);
+	}
+}
+
+// Checks as the app does until it is told to start mthell anew: after how
+// many seconds, -1 if not in `seconds`.
+[[nodiscard]] int WatchFor(
+		Telenok::Net::RouterWatch &watch,
+		crl::time &now,
+		int seconds,
+		Telenok::Net::RouterWatch::Signs signs) {
+	const auto began = now;
+	while (now - began < seconds * crl::time(1000)) {
+		now += Telenok::Net::RouterWatch::kCheckInterval;
+		if (watch.check(now, signs)) {
+			return int((now - began) / 1000);
+		}
+	}
+	return -1;
+}
+
+void CheckRouterWatch() {
+	using Watch = Telenok::Net::RouterWatch;
+	const auto hour = 3600;
+	const auto silent = Watch::Signs{ .running = true, .online = true };
+	auto answered = silent;
+	answered.answered = true;
+	auto busy = silent;
+	busy.busy = true;
+	auto offline = silent;
+	offline.online = false;
+	auto stopped = silent;
+	stopped.running = false;
+	auto now = crl::time(1);
+	{
+		auto watch = Watch();
+		// The first check only begins the count.
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "first");
+		ExpectEq(WatchFor(watch, now, hour, silent), 120, "second");
+		ExpectEq(WatchFor(watch, now, hour, silent), 240, "third");
+		ExpectEq(WatchFor(watch, now, hour, silent), 480, "fourth");
+		ExpectEq(WatchFor(watch, now, hour, silent), 960, "fifth");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1800, "longest");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1800, "still longest");
+		// A short answer does not begin the circle again, a long one does.
+		ExpectEq(WatchFor(watch, now, 60, answered), -1, "short answer");
+		ExpectEq(WatchFor(watch, now, hour, silent), 1810, "after a short one");
+		ExpectEq(WatchFor(watch, now, 620, answered), -1, "long answer");
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after a long one");
+		watch.networkChanged();
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "another network");
+	}
+	{
+		auto watch = Watch();
+		ExpectEq(WatchFor(watch, now, 50, silent), -1, "soon");
+		ExpectEq(WatchFor(watch, now, 2 * hour, busy), -1, "a call");
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after the call");
+		ExpectEq(WatchFor(watch, now, 2 * hour, offline), -1, "no network");
+		ExpectEq(WatchFor(watch, now, 2 * hour, stopped), -1, "own proxy");
+		ExpectEq(WatchFor(watch, now, 2 * hour, answered), -1, "all is well");
+	}
+	{
+		auto watch = Watch();
+		ExpectEq(WatchFor(watch, now, 50, silent), -1, "before the sleep");
+		now += 8 * hour * crl::time(1000);
+		ExpectEq(WatchFor(watch, now, hour, silent), 70, "after the sleep");
+	}
 }
 
 void CheckOpenFiles() {
@@ -1017,6 +1270,7 @@ void CheckOpenFiles() {
 		{ "api.reports", CheckReports },
 		{ "calls.relay", CheckCallRelay },
 		{ "calls.invite", CheckCallInviteCopy },
+		{ "net.router-watch", CheckRouterWatch },
 		{ "calls.invite-rules", CheckInviteRulesDecode },
 		{ "calls.invite-match", CheckInviteRulesMatch },
 		{ "calls.invite-cards", CheckInviteRulesCards },
@@ -1024,8 +1278,10 @@ void CheckOpenFiles() {
 		{ "calls.invite-exposures", CheckInviteExposures },
 		{ "accounts.open-files", CheckOpenFiles },
 		{ "phone.typing", CheckPhoneTyping },
+		{ "phone.editing", CheckPhoneEditing },
 		{ "phone.pasting", CheckPhonePasting },
 		{ "phone.field", CheckPhonePastingInField },
+		{ "phone.code-field", CheckPhonePastingInCode },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },

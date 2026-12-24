@@ -46,6 +46,10 @@ public:
 	[[nodiscard]] static std::optional<InviteCopies> Parse(
 		const QByteArray &json);
 
+	[[nodiscard]] int64_t version() const {
+		return _version;
+	}
+
 	// The account's variant in its language: the same choice on all platforms.
 	[[nodiscard]] std::optional<InviteCopy> copy(
 		uint64_t accountId,
@@ -57,12 +61,13 @@ private:
 		int weight = 0;
 		std::map<QString, InviteCopy> languages;
 	};
+	int64_t _version = 0;
 	std::vector<Variant> _variants;
 
 };
 
 // The built-in texts and the invitation: as on iOS, Russian for the Russian,
-// Ukrainian and Belarusian interfaces, English for the others.
+// Ukrainian, Belarusian and Kazakh interfaces, English for the others.
 [[nodiscard]] bool InviteInRussian(const QString &language);
 [[nodiscard]] QString InviteFailed(bool russian);
 
