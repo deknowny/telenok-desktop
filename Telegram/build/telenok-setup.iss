@@ -1,6 +1,6 @@
 ﻿; Telenok's installer for Windows. Telegram's own setup.iss next to it is not used.
 ;
-;   ISCC /DTelenokExe=<Telenok.exe> /DTelenokVersion=0.1.0 /DTelenokOut=<folder> telenok-setup.iss
+;   ISCC /DTelenokExe=<Telenok.exe> /DTelenokUpdater=<Updater.exe> /DTelenokVersion=0.1.0 /DTelenokOut=<folder> telenok-setup.iss
 ;
 ; For one person, without administrator's rights. The app keeps its data next to itself, in tdata: a setup over
 ; the installed one doesn't touch it, an uninstall leaves it unless the person says to delete it.
@@ -51,6 +51,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#TelenokExe}"; DestDir: "{app}"; DestName: "Telenok.exe"; Flags: ignoreversion
+Source: "{#TelenokUpdater}"; DestDir: "{app}"; DestName: "Updater.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#TelenokName}"; Filename: "{app}\Telenok.exe"
@@ -84,8 +85,8 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    // A running app would keep its file. It is asked to quit, then it cleans up the autostart and the links.
-    Exec(ExpandConstant('{app}\Telenok.exe'), '-quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    // A running app would keep its file (and a downloaded update would start it again). It is asked to quit, then it cleans up the autostart and the links.
+    Exec(ExpandConstant('{app}\Telenok.exe'), '-noupdate -quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Tries := 0;
     while (Tries < 50) and IsRunning(ExpandConstant('{app}\Telenok.exe')) do
     begin
@@ -99,6 +100,7 @@ begin
     if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin
       DelTree(ExpandConstant('{app}\tdata'), True, True, True);
+      DelTree(ExpandConstant('{app}\tupdates'), True, True, True);
       DelTree(ExpandConstant('{app}\DebugLogs'), True, True, True);
       DeleteFile(ExpandConstant('{app}\log.txt'));
       RemoveDir(ExpandConstant('{app}'));
