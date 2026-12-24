@@ -8,13 +8,13 @@ permissions:
   contents: read
 jobs:
   chats:
-    # Only 26: macOS 15 does not have the new look.
+    # Only 26: macOS 15 does not have the new look. Intel has a queue of its own.
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
