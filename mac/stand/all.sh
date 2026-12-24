@@ -22,8 +22,12 @@ run() {
   "$work/py/bin/python" "$here/run.py" "$1" "$work/api-$scheme.tl" "$work/prime.cpp" "$work/ru.strings" "$out" "$2"
 }
 code=0
-run "$app" telenok || code=1
-TELENOK_BLUE=1 run "$app" blue || code=1
-TELENOK_PLATES=1 run "$app" plates || code=1
+# Builds on 13.2 have the look that is gone: beside them only Telegram's own app is worth a picture.
+case "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" in
+  13.2*) ;;
+  *) run "$app" telenok || code=1
+     TELENOK_BLUE=1 run "$app" blue || code=1
+     TELENOK_PLATES=1 run "$app" plates || code=1 ;;
+esac
 run "$work/native/Telegram.app" native || code=1
 exit $code

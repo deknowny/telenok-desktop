@@ -20,6 +20,7 @@ import telenok_stand_showcase  # noqa: E402
 
 ADDRESSES = ("149.154.175.50", "149.154.167.50", "149.154.167.51", "95.161.76.100", "149.154.175.100",
              "149.154.167.91", "149.154.171.5")
+TIPS = ("Дальше", "Дальше >", "Дальше>", "Next Tip", "Next Tip >")  # The cards a new account is shown.
 FORMS = ("zero", "one", "two", "few", "many", "other")
 BEGIN, END = b"-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA6LszBcC1LGzyr992", b"-----END RSA PUBLIC KEY-----"
 
@@ -39,6 +40,16 @@ def strings(path):
         forms.setdefault("other_value", next(iter(forms.values())))
         result[key] = {"_": "langPackStringPluralized", "key": key, **forms}
     return result
+
+
+class Telegram(telenok_stand_showcase.Telegram):
+    def on_messages_getHistory(self, session, query):
+        """This client bounds what it asks for by max_id, where the desktop's leaves it out."""
+        result = super().on_messages_getHistory(session, {**query, "max_id": 0})
+        high, low, offset = query["max_id"] or 1 << 31, query["min_id"], query["offset_id"]
+        if offset and query["add_offset"] >= 0:
+            high = min(high, offset)
+        return {**result, "messages": [one for one in result["messages"] if low < one["id"] < high]}
 
 
 def with_key(app, pem, target):
@@ -76,10 +87,14 @@ def fresh_mac(name):
         print("put away", one.name, flush=True)
 
 
+def find(*texts):
+    return subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "find-text"), *texts], capture_output=True, text=True,
+                          check=False).stdout.split()
+
+
 def click(*texts):
     """Click on a text seen on the screen."""
-    found = subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "find-text"), *texts], capture_output=True, text=True,
-                           check=False).stdout.split()
+    found = find(*texts)
     print("click", texts, found, flush=True)
     if found:
         subprocess.run(["cliclick", "c:%s,%s" % tuple(found)], check=False)
@@ -100,7 +115,7 @@ async def run(app, scheme, prime, russian, out, name):
     text = prime.read_text(encoding="utf-8")
     prime = int("".join(re.findall(r"0x([0-9A-F]{2})\b", text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
     log = (out / (name + "-server.log")).open("w")
-    telegram = telenok_stand_showcase.Telegram(
+    telegram = Telegram(
         scheme.read_text(encoding="utf-8"), prime, lambda: [],
         lambda line: print(line, file=log, flush=True), russian=strings(russian))
     for one in ADDRESSES:
@@ -111,10 +126,24 @@ async def run(app, scheme, prime, russian, out, name):
     target.parent.mkdir(parents=True)
     with_key(app, telegram.pem, target)
     binary = next(one for one in (target / "Contents/MacOS").iterdir() if one.name in ("Telenok", "Telegram"))
-    process = subprocess.Popen([str(binary), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
-                               stdout=(out / (name + "-app.log")).open("w"), stderr=subprocess.STDOUT)
+    app_log = (out / (name + "-app.log")).open("w")
+    process = None
     entered = opened = False
-    window = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
+
+    def start():
+        nonlocal process
+        if process:
+            process.terminate()
+            try:
+                process.wait(8)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        process = subprocess.Popen([str(binary), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
+                                   stdout=app_log, stderr=subprocess.STDOUT)
+
+    async def window(what):
+        return await asyncio.to_thread(script, 'tell application "System Events" to tell (first process whose unix id '
+                                       "is %d) to %s" % (process.pid, what))
 
     async def shot(what):
         await asyncio.to_thread(subprocess.run, ["screencapture", "-x", str(out / ("%s-%s.png" % (name, what)))])
@@ -124,7 +153,31 @@ async def run(app, scheme, prime, russian, out, name):
                                 % ("true" if on else "false"))
         await asyncio.sleep(5)
 
+    async def look(kind):
+        """The list and an open chat, in an app started in this look: a change on the go leaves traces on a runner."""
+        await asyncio.to_thread(start)
+        await asyncio.sleep(9)
+        await window("set frontmost to true")
+        await window("set position of window 1 to {220, 60}")
+        await window("set size of window 1 to {1160, 730}")
+        await asyncio.sleep(3)
+        place = await window("get (position of window 1) & (size of window 1)")
+        print(name, kind, "window", place, flush=True)
+        if len(place.split(", ")) == 4 and await asyncio.to_thread(find, *TIPS):
+            x, y, wide, _ = map(int, place.split(", "))
+            subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + 32)], check=False)
+        subprocess.run(["cliclick", "m:5,500"], check=False)
+        await asyncio.sleep(3)
+        await shot("list-" + kind)
+        done = await asyncio.to_thread(click, "Лена")
+        await asyncio.sleep(4)
+        subprocess.run(["cliclick", "m:5,500"], check=False)
+        await asyncio.sleep(2)
+        await shot("chat-" + kind)
+        return done
+
     try:
+        start()
         end = time.monotonic() + 90
         while time.monotonic() < end and process.poll() is None:
             if any(one["event"] == "entered" for one in telegram.events):
@@ -133,32 +186,15 @@ async def run(app, scheme, prime, russian, out, name):
         entered = any(one["event"] == "entered" for one in telegram.events)
         print(name, "entered" if entered else "NOT ENTERED", "app", process.poll(), flush=True)
         await asyncio.sleep(12)
-        await asyncio.to_thread(script, window + "set frontmost to true")
-        await shot("chats-1-start")
+        await window("set frontmost to true")
+        await shot("start")
         if await asyncio.to_thread(click, "Русский"):  # The offer of a language, over everything.
             await asyncio.sleep(1)
             await asyncio.to_thread(click, "OK", "ОК")
             await asyncio.sleep(6)
-        for what in ("set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
-            await asyncio.to_thread(script, window + what)
-        await asyncio.sleep(4)
-        place = await asyncio.to_thread(script, window + "get (position of window 1) & (size of window 1)")
-        print(name, "window", place, flush=True)
-        if len(place.split(", ")) == 4:  # The tips a new account gets have a cross in the window's corner.
-            x, y, wide, _ = map(int, place.split(", "))
-            subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + 32), "m:5,500"], check=False)
-            await asyncio.sleep(3)
-        await shot("chats-2-list")
+        opened = await look("light")
         await dark(True)
-        await shot("chats-2-list-dark")
-        await dark(False)
-        opened = await asyncio.to_thread(click, "Лена")
-        await asyncio.sleep(4)
-        subprocess.run(["cliclick", "m:5,500"], check=False)
-        await asyncio.sleep(2)
-        await shot("chats-3-light")
-        await dark(True)
-        await shot("chats-4-dark")
+        opened = await look("dark") and opened
         await dark(False)
     finally:
         print(name, "unanswered", telegram.unanswered, flush=True)
