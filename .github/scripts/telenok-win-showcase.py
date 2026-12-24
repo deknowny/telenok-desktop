@@ -70,6 +70,17 @@ def usual_desktop(out):
         Image.open(found[0]).resize((1920, 1200)).crop((0, 60, 1920, 1140)).save(out / "wallpaper.png")
 
 
+class Again:
+    """The app after its own restart is another process."""
+
+    def __init__(self, pid):
+        self.pid = pid
+
+    @staticmethod
+    def poll():
+        return None
+
+
 async def run(exe, sources, folder, out, russian):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
@@ -104,10 +115,77 @@ async def run(exe, sources, folder, out, russian):
                 await asyncio.to_thread(screen.click, place)
                 await asyncio.sleep(3)
                 return
-            if process.poll() is not None:
+            if screen.process.poll() is not None:
                 raise enter.Failed("the app ended with %s" % process.returncode)
             await asyncio.sleep(0.3)
         raise enter.Failed("the app does not show %s" % " / ".join(texts))
+
+    async def away():
+        ctypes.windll.user32.SetCursorPos(width - 5, height // 2)
+        await asyncio.sleep(1.5)
+
+    async def end_of_list(name):
+        """The list scrolled to its last chat, and back."""
+        box = (await asyncio.to_thread(screen.window)).rectangle()
+        user = ctypes.windll.user32
+        user.SetCursorPos(box.left + 150, box.top + 400)
+        for step in (-120, 120):
+            for _ in range(12):
+                user.mouse_event(0x0800, 0, 0, ctypes.c_uint32(step).value, 0)
+                await asyncio.sleep(0.1)
+            if step < 0:
+                await away()
+                await asyncio.to_thread(screen.shot, name)
+                user.SetCursorPos(box.left + 150, box.top + 400)
+
+    async def night():
+        """Day becomes night or the other way round: the button in the main menu."""
+        box = (await asyncio.to_thread(screen.window)).rectangle()
+        await asyncio.to_thread(screen.click, (box.left + 24, box.top + 24 + 23))
+        await asyncio.sleep(2)
+        await asyncio.to_thread(screen.shot, "menu")
+        await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode", seconds=15)
+        await asyncio.to_thread(screen.keys, "{ESC}")
+        await away()
+
+    async def chat_settings():
+        await press("Профиль", "Настройки", seconds=15)
+        await press(telegram.russian["lng_settings_section_chat_settings"]["value"], seconds=15)
+        await away()
+
+    async def looks():
+        """The end of the list, the settings, the day theme and the look of Telegram."""
+        await end_of_list("end-dark")
+        await chat_settings()
+        await asyncio.to_thread(screen.shot, "settings-dark")
+        await asyncio.to_thread(screen.keys, "{ESC}")
+        await asyncio.to_thread(screen.keys, "{ESC}")
+        await asyncio.sleep(1)
+        await night()
+        await press("Лена")
+        await away()
+        await asyncio.to_thread(screen.shot, "chat-light")
+        await end_of_list("end-light")
+        await chat_settings()
+        await asyncio.to_thread(screen.shot, "settings-light")
+        await press("Как в Telegram", seconds=15)
+        await asyncio.to_thread(screen.shot, "restart")
+        await press(telegram.russian["lng_settings_restart_now"]["value"], "Restart", seconds=15)
+        await asyncio.sleep(12)
+        found = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-Process Telenok).Id"], capture_output=True,
+                               text=True, check=False).stdout.split()
+        print("started again:", found, flush=True)
+        if not found:
+            raise enter.Failed("the app did not start again")
+        screen.process = Again(int(found[0]))
+        window = await asyncio.to_thread(screen.window)
+        ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, 200, 150, 1040, 720, 0x0004)
+        await asyncio.sleep(3)
+        await press("Лена")
+        await away()
+        await asyncio.to_thread(screen.shot, "telegram-light")
+        await night()
+        await asyncio.to_thread(screen.shot, "telegram-dark")
 
     try:
         link, begin = (telegram.russian[one]["value"] for one in ("lng_switch_to_this", "lng_start_msgs"))
@@ -148,6 +226,8 @@ async def run(exe, sources, folder, out, russian):
         from PIL import ImageGrab
         ImageGrab.grab().save(out / "screen.png")
         ImageGrab.grab(bbox=(box.left, box.top, box.right, box.bottom)).save(out / "windows.png")
+        if desktop:
+            await looks()
     except enter.Failed as failure:
         print("FAIL", failure, flush=True)
         await asyncio.to_thread(screen.shot, "failed")
