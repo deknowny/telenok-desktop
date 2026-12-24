@@ -1084,7 +1084,8 @@ void AccountsLimitBox(
 		return Args::Entry{ user->name(), PaintUserpicCallback(user, false)};
 	}) | ranges::views::take(defaultLimit) | ranges::to_vector;
 
-	const auto premiumPossible = !promotePossible.empty();
+	const auto premiumPossible = !promotePossible.empty()
+		&& (premiumLimit > defaultLimit); // Telenok: Premium adds none.
 	const auto current = int(accounts.size());
 
 	auto text = rpl::combine(

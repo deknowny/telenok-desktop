@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_widget.h"
 
 #include "telenok/feed/telenok_feed_button.h" // Telenok: «Лента».
+#include "telenok/feed/telenok_feed_shown.h"
 
 #include "api/api_authorizations.h"
 #include "api/api_chat_filters.h"
@@ -595,7 +596,7 @@ Widget::Widget(
 	setupSupportMode();
 	setupScrollUpButton();
 	setupTouchChatPreview();
-	if (_layout == Layout::Main) {
+	if (_layout == Layout::Main && Telenok::Feed::Available()) {
 		Telenok::Feed::SetupFeedButton(this, controller); // Telenok: «Лента».
 	}
 
@@ -1109,10 +1110,9 @@ void Widget::setupTopBarSuggestions() {
 		) | rpl::on_next([=] {
 			updateForceDisplayWide();
 		}, lifetime());
-		(owner->chatsListLoaded(nullptr)
-			? rpl::single<Data::Folder*>(nullptr)
-			: owner->chatsListLoadedEvents()
-		) | rpl::filter(_1 == nullptr) | rpl::map([=] {
+		// Telenok: TopBarSuggestionValue() waits for the chats itself, the
+		// notice about connecting is for the time before them.
+		rpl::single(rpl::empty) | rpl::map([=] {
 			auto on = rpl::combine(
 				_chatsFilterForTopBarSuggestion.value(),
 				_openedFolderOrForum.value(),

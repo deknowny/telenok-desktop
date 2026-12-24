@@ -108,6 +108,7 @@ public:
 
 	void showInfoPanel(not_null<Call*> call);
 	void showInfoPanel(not_null<GroupCall*> call);
+	[[nodiscard]] std::shared_ptr<Ui::Show> currentCallShow() const;
 	[[nodiscard]] Call *currentCall() const;
 	[[nodiscard]] rpl::producer<Call*> currentCallValue() const;
 	[[nodiscard]] GroupCall *currentGroupCall() const;

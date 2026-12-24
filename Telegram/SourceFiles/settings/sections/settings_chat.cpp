@@ -2143,7 +2143,8 @@ void SetupDefaultThemes(
 			return (type != Type::DayBlue) && (type != Type::Default);
 		};
 		const auto currentlyIsCustom = (chosen() == Type(-1))
-			&& !Background()->themeObject().cloud.id;
+			&& !Background()->themeObject().cloud.id
+			&& !IsEmbeddedTheme(Background()->themeObject().pathAbsolute);
 		const auto keep = [=] {
 			if (!currentlyIsCustom) {
 				KeepApplied();

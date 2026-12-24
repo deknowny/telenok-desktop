@@ -10,11 +10,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "telenok/feed/telenok_feed_data.h"
+#include "telenok/feed/telenok_feed_shown.h"
 
 namespace Telenok::Feed {
 
 std::vector<ChannelModeAction> ChannelModeActions(
 		not_null<ChannelData*> channel) {
+	if (!Available()) {
+		return {};
+	}
 	const auto now = Subscriptions::For(&channel->session())->mode(channel);
 	const auto action = [&](QString text, ChannelMode mode) {
 		const auto chosen = (now == mode);

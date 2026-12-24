@@ -1,0 +1,17 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+#pragma once
+
+namespace Telenok {
+
+// The first sign-in on this computer puts on the owner's «Rum Highlight»,
+// day and night (OD-426). A theme somebody chose here stays: the app keeps
+// it when the last account logs out, so nothing else is to be remembered.
+// Call before the session is created.
+void PutOnFirstTheme();
+
+} // namespace Telenok

@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwindow.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
+#include "telenok/telenok_first_theme.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/slide_animation.h"
 #include "ui/text/text_utilities.h"
@@ -238,6 +239,8 @@ void Step::createSession(
 		mtpc_dialogFilter,
 		&MTPDialogFilter::type);
 	settings->setDialogsFiltersEnabled(hasFilters);
+
+	Telenok::PutOnFirstTheme();
 
 	const auto account = _account;
 	account->createSession(user, std::move(settings));
