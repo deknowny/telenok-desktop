@@ -39,7 +39,7 @@ CSS = """
 .row .av{position:absolute;left:10px;top:10px;width:50px;height:50px;font-size:20px}
 .n,.x,.d{position:absolute;white-space:nowrap}.n{left:70px;top:10px;font:500 14px/18px -apple-system,Inter,sans-serif}
 .x{left:70px;right:44px;top:30px;color:var(--sec);overflow:hidden;text-overflow:ellipsis}.d{right:10px;top:10px;font-size:12px;color:var(--sec)}
-.b{position:absolute;right:10px;bottom:12px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--ub);color:var(--uf);font:500 11.5px/20px -apple-system,Inter,sans-serif;text-align:center}.b.m{background:var(--mb);color:#fff}
+.b{position:absolute;right:10px;bottom:12px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--ub);color:var(--uf);font:500 11.5px/20px -apple-system,Inter,sans-serif;text-align:center}.b.mu{background:var(--mb);color:#fff}
 .sel:before{content:"";position:absolute;inset:3px 4px 4px;border-radius:14px;background:var(--sel)}.sel:after,.pre:after{display:none}.sel .n{color:var(--selt)}.sel .x,.sel .d{color:var(--sels)}
 .fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,color-mix(in srgb,var(--list) 60%,transparent) 55%,color-mix(in srgb,var(--list) 72%,transparent))}
 .tabs{position:absolute;left:20px;right:20px;bottom:16px;height:48px;border-radius:24px;background:var(--plate);box-shadow:0 0 0 1px var(--pline);display:grid;grid-template-columns:repeat(4,1fr);padding:4px}
@@ -70,12 +70,12 @@ def rows():
     o = ""
     for i, (n, l, c, t, x, b) in enumerate(CH):
         k = " sel" if i == 0 else ""
-        o += f'<div class="row{k}">{av(l,c)}<span class="n">{n}</span><span class="x">{x}</span><span class="d">{t}</span>' + (f'<span class="b{" m" if n=="Работа" else ""}">{b}</span>' if b else "") + "</div>"
+        o += f'<div class="row{k}">{av(l,c)}<span class="n">{n}</span><span class="x">{x}</span><span class="d">{t}</span>' + (f'<span class="b{" mu" if n=="Работа" else ""}">{b}</span>' if b else "") + "</div>"
     return f'<div class="rows">{o}</div>'
 def desk(v, th):
     t = T["now" if v == "now" else th]; px = 84 if v == "3" else 8; cls = f'{"" if v=="now" else "calm"} {th}'
     st = ";".join(f"--{k}:{x}" for k, x in t.items()) + f";--px:{px}px"
-    tabs = {"now": 'four', "1": 'four', "2": "low", "3": "rail"}[v]
+    tabs = {"now": 'four', "1": 'four', "2": "low", "3": "side"}[v]
     bar = ""
     if tabs == "four":
         bar = f'<div class="fade"></div><div class="tabs"><span>{tab("contacts")}</span><span>{tab("calls")}</span><span class="on">{tab("chats","var(--acc)")}<span class="tb">12</span></span><span>{tab("settings")}</span></div>'
