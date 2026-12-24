@@ -463,9 +463,9 @@ async def run(binary, sources, folder, out):
     async def enter(app, left):
         count = len(telegram.events)
         await app.start(left)
-        await screen.wait(app, "Log in by QR code", 60)
+        await screen.wait(app, "Start Messaging", 60)
         screen.shot("start-" + app.name)
-        await screen.click(app, "Log in by QR code")
+        await screen.click(app, "Start Messaging")
         await event("entered", 30, count)
         await asyncio.sleep(4)
         window = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(app.process.pid)],

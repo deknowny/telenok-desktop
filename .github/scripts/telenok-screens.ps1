@@ -5,8 +5,8 @@
 # is typed into it and no login happens, so no keys or user data can appear.
 # Screens (best effort, every step is attempted even if the previous one did not
 # change anything; the whole screen is captured):
-#   01-start           first screen: the guest feed (log-in card, the feed)
-#   02-settings        the log-in column's menu button: language, connection/proxy
+#   01-start           first screen, no feed
+#   02-settings        its settings: language, connection/proxy
 #   03-settings-closed after Escape
 #   04-next            Enter: the QR login screen
 #   05-phone           click on "Log in using phone number" (under the QR code)
@@ -107,8 +107,8 @@ try {
     if ($proc.HasExited) { throw "Telenok exited with code $($proc.ExitCode) after its window opened" }
     Save-Screen '01-start'
 
-    # The log-in column's menu button, under the title bar.
-    Click $h 0.0 20 0.0 51
+    # "Settings", under the title bar on the right.
+    Click $h 1.0 -59 0.0 51
     Start-Sleep -Seconds 3
     Save-Screen '02-settings'
     Send-Key $h '{ESC}'

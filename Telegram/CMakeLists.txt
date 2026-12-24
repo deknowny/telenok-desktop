@@ -2200,6 +2200,7 @@ PRIVATE
     telenok/feed/telenok_feed_list.h
     telenok/feed/telenok_feed_section.cpp
     telenok/feed/telenok_feed_section.h
+    telenok/feed/telenok_feed_shown.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
     telenok/calls/telenok_call_invite.cpp

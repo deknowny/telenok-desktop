@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "intro/intro_widget.h"
 
 #include "telenok/feed/telenok_feed_guest.h" // Telenok: the guest feed.
+#include "telenok/feed/telenok_feed_shown.h"
 
 #include "api/api_text_entities.h"
 #include "base/platform/base_platform_info.h"
@@ -114,23 +115,25 @@ Widget::Widget(
 	case EnterPoint::Start:
 		getNearestDC();
 		appendStep(new StartWidget(this, _account, getData()));
-		_telenokGuest = Telenok::Feed::CreateGuestScreen(this, {
-			.phone = [=] {
-				_account->destroyStaleAuthorizationKeys();
-				moveToStep(
-					new PhoneWidget(this, _account, getData()),
-					StackAction::Forward,
-					Animate::Forward);
-			},
-			.qr = [=] {
-				_account->destroyStaleAuthorizationKeys();
-				moveToStep(
-					new QrWidget(this, _account, getData()),
-					StackAction::Forward,
-					Animate::Forward);
-			},
-			.settings = [=] { _telenokSettings.fire({}); },
-		}); // Telenok: the guest feed.
+		if (Telenok::Feed::Available()) {
+			_telenokGuest = Telenok::Feed::CreateGuestScreen(this, {
+				.phone = [=] {
+					_account->destroyStaleAuthorizationKeys();
+					moveToStep(
+						new PhoneWidget(this, _account, getData()),
+						StackAction::Forward,
+						Animate::Forward);
+				},
+				.qr = [=] {
+					_account->destroyStaleAuthorizationKeys();
+					moveToStep(
+						new QrWidget(this, _account, getData()),
+						StackAction::Forward,
+						Animate::Forward);
+				},
+				.settings = [=] { _telenokSettings.fire({}); },
+			}); // Telenok: the guest feed.
+		}
 		break;
 	case EnterPoint::Phone:
 		appendStep(new PhoneWidget(this, _account, getData()));
