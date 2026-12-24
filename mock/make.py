@@ -29,42 +29,42 @@ CSS = """
 .win:after{content:"";position:absolute;inset:0;border-radius:26px;box-shadow:inset 0 0 0 1px #ffffff1c;pointer-events:none;z-index:9}.light .win:after{box-shadow:none}
 .tl{position:absolute;width:14px;height:14px;border-radius:50%;top:19px;z-index:8}
 .pane{position:absolute;left:var(--px);top:8px;bottom:8px;width:292px;border-radius:18px;background:var(--list);box-shadow:0 0 0 1px var(--line);overflow:hidden}
-.t{position:absolute;top:14px;left:0;right:0;text-align:center;font:600 14px/20px -apple-system,Inter,sans-serif}
+.t{position:absolute;top:14px;left:0;right:0;text-align:center;font:600 14px/20px -apple-system,BlinkMacSystemFont,Inter,sans-serif}
 .i{display:block;flex:none;background:var(--c,var(--ico));-webkit-mask:var(--u) center/contain no-repeat;mask:var(--u) center/contain no-repeat}
 .new{position:absolute;right:9px;top:9px}
 .s{position:absolute;top:50px;left:10px;right:10px;height:30px;border-radius:15px;box-shadow:inset 0 0 0 1px var(--line);color:var(--sec);display:flex;align-items:center;justify-content:center;gap:7px}
 .rows{position:absolute;top:90px;left:0;right:0}.wf .rows{top:124px}
 .fo{position:absolute;top:88px;left:10px;right:0;height:30px;display:flex;gap:2px;overflow:hidden;color:var(--sec);font-weight:500;white-space:nowrap}.fo span{flex:none;display:flex;align-items:center;gap:5px;height:28px;border-radius:14px;padding:0 9px}.fo .on{background:var(--tsel);color:var(--acc)}
-.fo em{font:500 11px/16px -apple-system,Inter,sans-serif;background:var(--ub);color:var(--uf);border-radius:8px;padding:0 5px}.fo em.mu{background:var(--mb);color:#fff}
+.fo em{font:500 11px/16px -apple-system,BlinkMacSystemFont,Inter,sans-serif;background:var(--ub);color:var(--uf);border-radius:8px;padding:0 5px}.fo em.mu{background:var(--mb);color:#fff}
 .row{position:relative;height:70px}.row:after{content:"";position:absolute;left:70px;right:0;bottom:0;height:1px;background:var(--line)}
 .av{border-radius:50%;color:#fff;font-weight:600;display:grid;place-items:center;flex:none}.calm .av{filter:saturate(.8) brightness(.93)}.light .av{filter:none}
 .row .av{position:absolute;left:10px;top:10px;width:50px;height:50px;font-size:20px}
-.n,.x,.d{position:absolute;white-space:nowrap}.n{left:70px;top:10px;font:500 14px/18px -apple-system,Inter,sans-serif}
+.n,.x,.d{position:absolute;white-space:nowrap}.n{left:70px;top:10px;font:500 14px/18px -apple-system,BlinkMacSystemFont,Inter,sans-serif}
 .x{left:70px;right:12px;top:30px;color:var(--sec);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.hb .x{right:44px}.d{right:10px;top:10px;font-size:12px;color:var(--sec)}
-.b{position:absolute;right:10px;bottom:12px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--ub);color:var(--uf);font:500 11.5px/20px -apple-system,Inter,sans-serif;text-align:center}.b.mu{background:var(--mb);color:#fff}
+.b{position:absolute;right:10px;bottom:12px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--ub);color:var(--uf);font:500 11.5px/20px -apple-system,BlinkMacSystemFont,Inter,sans-serif;text-align:center}.b.mu{background:var(--mb);color:#fff}
 .sel:before{content:"";position:absolute;inset:3px 4px 4px;border-radius:14px;background:var(--sel)}.sel:after,.pre:after{display:none}.sel .n{color:var(--selt)}.sel .x,.sel .d{color:var(--sels)}
 .fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,color-mix(in srgb,var(--list) 60%,transparent) 55%,color-mix(in srgb,var(--list) 72%,transparent))}
 .tabs{position:absolute;left:20px;right:20px;bottom:16px;height:48px;border-radius:24px;background:var(--plate);box-shadow:0 0 0 1px var(--pline);display:grid;grid-template-columns:repeat(4,1fr);padding:4px}
 .tabs>span{position:relative;display:grid;place-items:center;border-radius:20px}.tabs .on{background:var(--tsel)}
-.tb{position:absolute;left:54%;top:4px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:var(--red);color:#fff;font:500 11px/18px -apple-system,Inter,sans-serif;text-align:center}
+.tb{position:absolute;left:54%;top:4px;min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:var(--red);color:#fff;font:500 11px/18px -apple-system,BlinkMacSystemFont,Inter,sans-serif;text-align:center}
 .low .fade{height:124px;background:linear-gradient(transparent,color-mix(in srgb,var(--list) 45%,transparent) 18%,color-mix(in srgb,var(--list) 90%,transparent) 36%,var(--list) 46%)}
 .pill{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;height:40px;border-radius:20px;background:var(--plate);box-shadow:0 0 0 1px var(--pline),0 6px 20px var(--sh1),0 1px 4px var(--sh2);display:flex;align-items:center;padding:4px;gap:4px}
 .pill .p{width:44px;height:32px;display:grid;place-items:center}.pill .c{height:32px;border-radius:16px;background:var(--tsel);color:var(--acc);font-weight:600;display:flex;align-items:center;gap:6px;padding:0 13px 0 9px}
-.pill em{font:500 11.5px/18px -apple-system,Inter,sans-serif;background:var(--ub);color:var(--uf);border-radius:9px;padding:0 6px}.pill .av{width:26px;height:26px;font-size:12px;margin:0 9px}
+.pill em{font:500 11.5px/18px -apple-system,BlinkMacSystemFont,Inter,sans-serif;background:var(--ub);color:var(--uf);border-radius:9px;padding:0 6px}.pill .av{width:26px;height:26px;font-size:12px;margin:0 9px}
 .rail{position:absolute;left:0;top:0;bottom:0;width:92px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:52px 0 14px}
 .rail>span{position:relative;width:64px;height:52px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:13px;color:var(--ico)}
 .rail .on{background:var(--tsel);color:var(--acc);font-weight:500}.rail .end{margin-top:auto}.rail .av{width:28px;height:28px;font-size:12px}.rail .tb{left:36px;top:3px;box-shadow:0 0 0 2px var(--tsel)}
 .r{position:absolute;left:calc(var(--px) + 292px);right:0;top:0;bottom:0}
 .pl{position:absolute;background:var(--plate);box-shadow:0 0 0 1px var(--pline);border-radius:20px;height:40px;display:flex;align-items:center;color:var(--pt)}
-.hd{left:12px;right:142px;top:12px;padding:0 4px;gap:9px}.hd .av{width:32px;height:32px;font-size:14px}.hd b{display:block;font-weight:600;line-height:16px}.hd i{display:block;font:400 12px/15px -apple-system,Inter,sans-serif;color:var(--sec)}
+.hd{left:12px;right:142px;top:12px;padding:0 4px;gap:9px}.hd .av{width:32px;height:32px;font-size:14px}.hd b{display:block;font-weight:600;line-height:16px}.hd i{display:block;font:400 12px/15px -apple-system,BlinkMacSystemFont,Inter,sans-serif;color:var(--sec)}
 .ac{right:12px;width:120px;top:12px;justify-content:space-around;padding:0 5px}
 .ms{position:absolute;left:12px;right:12px;bottom:62px;display:flex;flex-direction:column;gap:5px}
 .sv{align-self:center;background:var(--svc);color:var(--svct);border-radius:11px;padding:2px 10px;font-size:12px;line-height:18px;margin-bottom:4px}
 .m{align-self:flex-start;background:var(--bin);color:var(--bt);border-radius:16px;padding:7px 11px;display:flex;gap:9px;max-width:80%}.m.o{align-self:flex-end;background:var(--bout)}
-.m i{font:400 11px/17px -apple-system,Inter,sans-serif;color:var(--tin);transform:translateY(2px)}.m.o i{color:var(--tout)}
+.m i{font:400 11px/17px -apple-system,BlinkMacSystemFont,Inter,sans-serif;color:var(--tin);transform:translateY(2px)}.m.o i{color:var(--tout)}
 .m svg{width:15px;height:9px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-left:4px}
 .cp{bottom:12px}.cp.at{left:12px;width:40px;justify-content:center}.cp.in{left:60px;right:60px;padding:0 8px 0 15px;justify-content:space-between;color:var(--sec)}.cp.mi{right:12px;width:40px;justify-content:center}
-.sheet{width:1600px;background:#101013}.sheet .cap{height:76px;color:#fff;font:600 30px/76px -apple-system,Inter,sans-serif;padding:0 32px}.sheet .cap span{font-weight:400;color:#b5b5bf}.sheet.li{background:#fff}.sheet.li .cap{color:#111}.sheet.li .cap span{color:#666}
+.sheet{width:1600px;background:#101013}.sheet .cap{height:76px;color:#fff;font:600 30px/76px -apple-system,BlinkMacSystemFont,Inter,sans-serif;padding:0 32px}.sheet .cap span{font-weight:400;color:#b5b5bf}.sheet.li{background:#fff}.sheet.li .cap{color:#111}.sheet.li .cap span{color:#666}
 """
 CK = '<svg viewBox="0 0 18 11"><path d="M1 6 4.6 9.6 11.6 1.6M8.2 8.4 9.4 9.6 16.6 1.6"/></svg>'
 def ic(n, w, c="", h=None): return f'<span class="i" style="--u:url(ico/{n}.png);width:{w}px;height:{h or w}px{";--c:"+c if c else ""}"></span>'
