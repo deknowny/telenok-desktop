@@ -6,16 +6,21 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 using "ui/basic.style";
 
-// As high as the field of a message, so both make one line of the window.
-telenokTabBarHeight: 46px;
-telenokTabBarMinKey: 44px;
-telenokTabBarPill: 32px;
-telenokTabBarPillPadding: 12px;
-telenokTabBarPillRadius: 9px;
-telenokTabBarTextSkip: 6px;
-telenokTabBarBadgeSkip: 7px;
-telenokTabBarBadge: 8px;
-telenokTabBarBadgeShift: point(-2px, 2px);
-telenokTabBarUserpic: 24px;
+telenokTabBarHeight: 44px;
+telenokTabBarInset: 4px;
+telenokTabBarKey: 44px;
+telenokTabBarGap: 4px;
+telenokTabBarMargin: 10px;
+telenokTabBarTextLeft: 12px;
+telenokTabBarTextRight: 13px;
+telenokTabBarTextSkip: 7px;
+telenokTabBarBadgeFont: font(12px bold);
+telenokTabBarBadgeHeight: 18px;
+telenokTabBarBadgePadding: 6px;
+telenokTabBarBadgeShift: point(2px, -2px);
+telenokTabBarUserpic: 28px;
+telenokTabBarShadow: 36px;
+// Where the list starts to go out, from the bottom.
+telenokTabBarFade: 104px;
 telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
 telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};

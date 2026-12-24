@@ -84,6 +84,7 @@ set(style_files
     overview/overview.style
     telenok/calls/telenok_call_invite.style
     telenok/feed/telenok_feed.style
+    telenok/telenok_stock_look.style
     telenok/telenok_tab_bar.style
     wallet/wallet.style
     tgw/tgw.style

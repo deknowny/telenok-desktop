@@ -36,6 +36,11 @@ void PaintRoundColorButton(
 	QBrush brush,
 	float64 selected);
 
+void SetupLook(
+	not_null<Window::SessionController*> controller,
+	not_null<Ui::VerticalLayout*> container,
+	HighlightRegistry *highlights = nullptr);
+
 void SetupThemeOptions(
 	not_null<Window::SessionController*> controller,
 	not_null<Ui::VerticalLayout*> container,

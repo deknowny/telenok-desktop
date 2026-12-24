@@ -14,4 +14,7 @@ namespace Telenok {
 // Call before the session is created.
 void PutOnFirstTheme();
 
+// Our themes, day and night, become the stock ones or the other way round.
+void ChangeLookTheme(bool telegram);
+
 } // namespace Telenok
