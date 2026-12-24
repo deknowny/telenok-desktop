@@ -44,9 +44,6 @@ public:
 	int place(QRect area, bool shown);
 	void raise();
 
-	// Takes the mouse exactly over the capsule.
-	[[nodiscard]] not_null<Ui::RpWidget*> mouseArea() const;
-
 private:
 	enum class Tab {
 		Calls,
@@ -77,6 +74,7 @@ private:
 
 	// Paints the capsule with its shadow and is transparent for the mouse.
 	const std::unique_ptr<Ui::RpWidget> _plate;
+	// Takes the mouse exactly over the capsule, passes the wheel to the list.
 	const std::unique_ptr<Ui::RpWidget> _mouse;
 	Ui::AbstractButton *_calls = nullptr;
 	Ui::AbstractButton *_chats = nullptr;
