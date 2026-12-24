@@ -8,7 +8,12 @@ permissions:
   contents: read
 jobs:
   shots:
-    runs-on: macos-26
+    # GitHub often has no free Mac of one kind: both are asked, the first one's screens are enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -34,5 +39,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: logs
+          name: logs-${{ matrix.os }}
           path: shots
