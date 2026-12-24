@@ -100,7 +100,9 @@ class Screen:
         for name, box in self.nodes():
             found.setdefault(name.strip().split("\n")[0].lower(), box)
         for text in texts:
-            box = found.get(text.lower())
+            # A chat's row is named with its state: "Stand B, Online, ...".
+            box = next((found[name] for name in found if name == text.lower() or name.startswith(text.lower() + ",")),
+                       None)
             if box:
                 return (box.left + box.right) // 2, (box.top + box.bottom) // 2
         return None
