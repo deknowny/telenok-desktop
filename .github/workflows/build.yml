@@ -1,0 +1,63 @@
+name: mac-upstream-build
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 350
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      REF: ec221d8560
+    steps:
+      - name: Toolchain and disk
+        run: |
+          sudo find /Applications -maxdepth 1 -name 'Xcode*' ! -name 'Xcode_26.6*' ! -name 'Xcode.app' -exec rm -rf {} +
+          sudo rm -rf /Library/Android "$HOME/Library/Android"
+          xcodebuild -version
+          brew install meson nasm yasm autoconf libtool automake pkg-config ninja
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          df -h /
+      - name: Checkout upstream
+        run: |
+          git clone --filter=blob:none https://github.com/TelegramMessenger/Telegram-macOS src
+          cd src
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git checkout "$REF"
+          git submodule update --init --recursive --jobs 8 --filter=blob:none
+          git submodule status | tee ../submodules.txt
+          df -h /
+      - uses: actions/cache/restore@v4
+        with:
+          path: src/core-xprojects/*/build
+          key: frameworks-ec221d8560
+      - name: Native libraries
+        run: |
+          cd src
+          set -o pipefail
+          time bash scripts/configure_frameworks.sh > ../frameworks.log 2>&1 || { grep -n -m 20 -E "error:|fatal|FAILED" ../frameworks.log; tail -40 ../frameworks.log; exit 1; }
+          grep build-timing ../frameworks.log
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with:
+          path: src/core-xprojects/*/build
+          key: frameworks-ec221d8560
+      - name: App
+        run: |
+          cd src
+          set -o pipefail
+          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath ../dd \
+            ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build \
+            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; tail -40 ../app.log; exit 1; }
+          find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs
+          path: |
+            *.log
+            submodules.txt
