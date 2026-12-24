@@ -2,7 +2,7 @@
 """A call between two running Telenok Desktop apps, by their windows, all on this machine (Linux, a runner of CI).
 
 usage: sudo telenok-call-window.py prepare <folder> <user>
-       telenok-call-window.py run|invite <Telenok> <sources> <folder> <out dir>
+       telenok-call-window.py run|invite|rules <Telenok> <sources> <folder> <out dir>
 
 `prepare` changes the machine and is for a runner only: the user's connections to Telegram go to the stand's
 server, api.telenok.me is this machine, everything else outside is refused, and the stand's certificate is
@@ -14,6 +14,8 @@ microphone with a tone of its own and speakers that are recorded), the relay's c
 middle, A presses End Call. The second call is a control: without the relay it must not connect.
 `invite`: the calls of A are refused instead, and the invitation to Telenok is pressed or not; the server
 counts what the app asks for and sends.
+`rules`: the same with the server's rules of the invitation: none for the control group, a card after the
+refusal, a card while ringing, and rules the app does not know.
 Screenshots, logs and result.json are in the out dir.
 """
 import array
@@ -326,14 +328,36 @@ DRAWER = {"title": "Stand title", "description": "Stand description", "facts": [
           "primary_button": "Send Telenok link", "secondary_button": "Not today"}
 
 
+def rule(point, surface, title, action, button, **more):
+    return {"point": point, "surface": surface, "title": title, "text": "Rule text", "illustration": "phone",
+            "buttons": [{"action": action, "title": button}, {"action": "close", "title": "Later"}], **more}
+
+
 class Feed:
-    """The two requests of the feed's server that a call needs."""
+    """The requests of the feed's server that a call needs."""
 
     def __init__(self, telegram, relay):
         self.telegram, self.relay = telegram, relay
         self.people = {}
         self.grants = True
         self.asked = []
+        self.rules = None  # None: no experiment.
+        self.version = 0
+        self.exposures = []
+
+    def start(self, person):
+        return "ci_%d_%d_stand_%s" % (person, self.version, "0a" * 16)
+
+    def experiment(self, what, person, body):
+        if what == "exposures":
+            self.exposures.extend(body["events"])
+            return 200, {"accepted": len(body["events"])}
+        if sorted(body) != ["build", "language", "policy_revision"]:
+            return 422, {}
+        self.telegram.event("rules given", person=person)
+        return 200, {"experiment": "call_invite", "revision": self.version, "version": self.version,
+                     "variant": "stand", "start": self.start(person), "rules": self.rules,
+                     "expires_at": int(time.time()) + 60}
 
     def answer(self, method, path, headers, body):
         if (method, path) == ("POST", "/v1/auth/telegram"):
@@ -346,6 +370,9 @@ class Feed:
             return 200, {"token": token, "expires_at": until.strftime("%Y-%m-%dT%H:%M:%SZ")}
         if (method, path) == ("GET", "/v1/call-invite-copy/drawer"):
             return 200, {"version": 1, "variants": [{"id": "stand", "weight": 100, "languages": {"en": DRAWER}}]}
+        if method == "POST" and path.startswith("/v1/experiments/call_invite/") and self.rules is not None:
+            person = self.people.get(headers.get("authorization", "").removeprefix("Bearer "))
+            return self.experiment(path.rsplit("/", 1)[1], person, json.loads(body)) if person else (401, {})
         if (method, path) == ("POST", "/v1/calls/relay"):
             person = self.people.get(headers.get("authorization", "").removeprefix("Bearer "))
             if not person:
@@ -396,7 +423,7 @@ def judge_sound(name, seconds, wanted, start=False):
     return []
 
 
-async def run(binary, sources, folder, out, invite=False):
+async def run(binary, sources, folder, out, mode="run"):
     import telenok_stand_server
     calls = stand()
     out.mkdir(parents=True, exist_ok=True)
@@ -517,7 +544,7 @@ async def run(binary, sources, folder, out, invite=False):
         await event("refused", 15, since)
         return since
 
-    def counted(name, since, asked, sent):
+    def counted(name, since, asked, sent, start=""):
         """The requests of the invitation since then: as many as wanted, by A, to the bot, for the chat with B."""
         a_id, b_id = telegram.people
         events = telegram.events[since:]
@@ -529,7 +556,7 @@ async def run(binary, sources, folder, out, invite=False):
             wrong.append("%s: asked %d, sent %d, wanted %d and %d" % (name, len(asks), len(sends), asked, sent))
         for one in asks:
             if (one["person"], one["bot"], one["peer"], one["query"]) != (
-                    a_id, telenok_stand_server.BOT, b_id, "invite-app en"):
+                    a_id, telenok_stand_server.BOT, b_id, ("invite-app en " + start).strip()):
                 wrong.append("%s: asked for %s" % (name, one))
         for one in sends:
             if (one["person"], one["peer"], one["id"], one["asked"]) != (
@@ -604,6 +631,92 @@ async def run(binary, sources, folder, out, invite=False):
         await asyncio.sleep(2)
         counted("another bot by the username", since, 0, 0)
 
+    async def ruled():
+        a_id, button = telegram.people[0], DRAWER["primary_button"]
+
+        async def given(rules):
+            """New rules: the app keeps the old ones for a minute."""
+            if feed.version:
+                await asyncio.sleep(62)
+            feed.rules, feed.version, feed.exposures = rules, feed.version + 1, []
+
+        def told(name, *events):
+            seen = [one["event"] for one in feed.exposures]
+            result["told, " + name] = seen
+            print("%s: the server was told %s" % (name, seen), flush=True)
+            if seen != list(events):
+                wrong.append("%s: the server was told %s, wanted %s" % (name, seen, list(events)))
+            if any(sorted(one) != ["event", "event_id", "revision", "variant"] or one["revision"] != feed.version
+                   for one in feed.exposures):
+                wrong.append("%s: %s" % (name, feed.exposures))
+
+        # The control group sees the reason alone.
+        await given([])
+        since = await refused("PARTICIPANT_VERSION_OUTDATED")
+        await screen.wait(a, "OK")
+        await asyncio.sleep(4)
+        screen.shot("control")
+        if screen.place(a, button) or screen.place(a, "Invite to Telenok"):
+            wrong.append("the control group is offered the invitation")
+        await screen.click(a, "OK")
+        await asyncio.sleep(2)
+        counted("control", since, 0, 0)
+        told("control", "call")
+
+        await given([rule("ended", "sheet", "Rule after call", "send", "Send by rule")])
+        since = await refused("PARTICIPANT_VERSION_OUTDATED")
+        await screen.wait(a, "Rule after call")
+        await asyncio.sleep(1)
+        screen.shot("rule-sheet")
+        screen.tree(a)
+        if screen.place(a, button):
+            wrong.append("the usual sheet is shown together with the rule's")
+        counted("rule, not pressed", since, 0, 0)
+        await screen.click(a, "Send by rule", times=2)
+        await event("invitation sent", 15, since)
+        await asyncio.sleep(3)
+        screen.shot("rule-sent")
+        counted("rule, two quick presses", since, 1, 1, feed.start(a_id))
+        told("rule", "call", "shown", "tap_send", "sent")
+        await screen.click(a, "OK")
+
+        await given([rule("ringing", "banner", "Rule while ringing", "copy", "Copy by rule", show_delay_ms=700)])
+        telegram.refusal = None
+        since = len(telegram.events)
+        await screen.click(a, "Call")
+        await screen.click(a, "Start Call")
+        await event("ringing", 15, since)
+        await screen.wait(a, "Rule while ringing")
+        await asyncio.sleep(1)
+        screen.shot("rule-banner")
+        screen.tree(a)
+        await screen.click(a, "Later")
+        await asyncio.sleep(1)
+        screen.shot("rule-banner-closed")
+        await screen.click(b, "Decline")
+        await event("discarded", 10, since)
+        await asyncio.sleep(5)
+        counted("banner", since, 0, 0)
+        told("banner", "call", "shown", "tap_close")
+        screen.shot("after-banner")
+        if screen.place(a, "Cancel"):  # The line was busy: its window waits.
+            await screen.click(a, "Cancel")
+            await asyncio.sleep(2)
+
+        # One unknown word: the usual sheet, nothing is told.
+        await given([rule("ended", "sheet", "Rule unknown", "teleport", "Teleport")])
+        since = await refused("PARTICIPANT_VERSION_OUTDATED")
+        await screen.wait(a, button)
+        await asyncio.sleep(3)
+        screen.shot("rule-unknown")
+        if screen.place(a, "Rule unknown"):
+            wrong.append("a rule with an unknown action is shown")
+        await screen.click(a, button)
+        await event("invitation sent", 15, since)
+        await asyncio.sleep(2)
+        counted("unknown rule", since, 1, 1)
+        told("unknown rule")
+
     async def relayed():
         since = await ring()
         await asyncio.sleep(3)
@@ -653,7 +766,7 @@ async def run(binary, sources, folder, out, invite=False):
         await asyncio.sleep(2)
         screen.shot("chat")
         screen.tree(a)
-        await (invitations() if invite else relayed())
+        await {"run": relayed, "invite": invitations, "rules": ruled}[mode]()
         for app in (a, b):
             if app.process.poll() is not None:
                 wrong.append("%s ended with %s" % (app.name, app.process.returncode))
@@ -677,7 +790,7 @@ async def run(binary, sources, folder, out, invite=False):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"]) and len(sys.argv) == 6:
-        sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1] == "invite")))
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"]) and len(sys.argv) == 6:
+        sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)

@@ -8,7 +8,7 @@ name: Telenok call window.
 on:
   workflow_dispatch:
   push:
-    branches: [claude-desktop-call-window]
+    branches: [claude-desktop-call-window, claude-desktop-invite-rules]
 
 permissions:
   contents: read
@@ -121,6 +121,8 @@ jobs:
             command: run
           - what: invite
             command: invite
+          - what: rules
+            command: rules
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 25
