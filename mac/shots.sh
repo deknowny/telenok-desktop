@@ -5,7 +5,7 @@ set -uo pipefail
 app="$1"; out="$2"; mkdir -p "$out"
 shot() { screencapture -x "$out/$1.png"; }
 dark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; sleep 4; }
-window() { osascript -e "tell application \"System Events\" to tell process \"Telenok\" to $1"; }
+window() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to $1"; }
 # A point on the window's middle line, <from> its middle or its bottom: the window's height differs between systems.
 click() {
   local x y w h

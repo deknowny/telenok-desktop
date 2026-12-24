@@ -140,7 +140,7 @@ def bubbles():
 
 # --- Name. ---
 
-ENGLISH = """Login.QR.Title 1Xt-HY-uBw.title 4sb-4s-VLi.title 5kV-Vb-QxS.title Cag-YX-WT6.title uQy-DD-JDr.title
+ENGLISH = """Login.QR.Title Login.New.PhoneNumber 1Xt-HY-uBw.title 4sb-4s-VLi.title 5kV-Vb-QxS.title Cag-YX-WT6.title uQy-DD-JDr.title
 StorageUsage.TelegramUsage.Text StorageUsage.TelegramUsage.Empty StorageUsage.Calculating Passcode.TurnOnDescription
 ShareExtension.Unauthorized.Description FastSettings.LockTelegram Passcode.SettingsViewController.LockTelegram
 RequestAcces.Error.HaveNotAccess.Call RequestAcces.Error.HaveNotAccess.VideoMessages
@@ -154,6 +154,7 @@ CrashRecovery.Quit CrashRecovery.ResetInfo CrashRecovery.Title CrashRecovery.UpT
 CrashReport.CardTitle LiteMode.Key.liquidGlass.Title""".split()
 RUSSIAN = {
     "Login.QR.Title": "Вход в Телёнок по QR-коду",
+    "Login.New.PhoneNumber": "Введите номер вашего Telegram.\\nКод придёт туда, а не в СМС",
     "1Xt-HY-uBw.title": "Телёнок", "uQy-DD-JDr.title": "Телёнок",
     "4sb-4s-VLi.title": "Завершить Телёнок", "5kV-Vb-QxS.title": "О приложении Телёнок",
     "Cag-YX-WT6.title": "Скрыть Телёнок", "StatusBar.Activate": "Показать Телёнок",
@@ -191,7 +192,38 @@ def name():
           2))
     edit("Telegram-Mac/Info.plist",
          ("\t<key>CFBundleName</key>\n", "\t<key>CFBundleDisplayName</key>\n\t<string>$(PRODUCT_NAME)</string>\n"
+          "\t<key>LSHasLocalizedDisplayName</key>\n\t<true/>\n"
           "\t<key>CFBundleName</key>\n", 1))
+    # On a Russian Mac the menu bar and the Dock say Телёнок.
+    (SRC / "Telegram-Mac/ru.lproj/InfoPlist.strings").write_text(
+        '"CFBundleName" = "Телёнок";\n"CFBundleDisplayName" = "Телёнок";\n', encoding="utf-8")
+    edit("Telegram.xcodeproj/project.pbxproj",
+         ("/* Begin PBXBuildFile section */\n", "/* Begin PBXBuildFile section */\n"
+          "\t\t7E1E40AA0000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; "
+          "fileRef = 7E1E40AA0000000000000002 /* InfoPlist.strings */; };\n", 1),
+         ("/* Begin PBXFileReference section */\n", "/* Begin PBXFileReference section */\n"
+          "\t\t7E1E40AA0000000000000003 /* ru */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = "
+          "text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = \"<group>\"; };\n", 1),
+         ("\t\t\t\tC253A9721D92F9F100CDC850 /* Localizable.strings */,\n",
+          "\t\t\t\tC253A9721D92F9F100CDC850 /* Localizable.strings */,\n"
+          "\t\t\t\t7E1E40AA0000000000000002 /* InfoPlist.strings */,\n", 1),
+         ("\t\t\t\tD098C71E1D7E175A007784E4 /* MainMenu.xib in Resources */,\n",
+          "\t\t\t\tD098C71E1D7E175A007784E4 /* MainMenu.xib in Resources */,\n"
+          "\t\t\t\t7E1E40AA0000000000000001 /* InfoPlist.strings in Resources */,\n", 1),
+         ("/* Begin PBXVariantGroup section */\n", "/* Begin PBXVariantGroup section */\n"
+          "\t\t7E1E40AA0000000000000002 /* InfoPlist.strings */ = {\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = (\n"
+          "\t\t\t\t7E1E40AA0000000000000003 /* ru */,\n\t\t\t);\n\t\t\tname = InfoPlist.strings;\n"
+          "\t\t\tsourceTree = \"<group>\";\n\t\t};\n", 1))
+    # Upstream shows a country's English name in every language, though Telegram sends the translated one too.
+    edit("packages/PhoneNumberUtils/Sources/PhoneNumberUtils/CountryDisplay.swift",
+         ("extension Country {\n", "extension Country {\n    public var shownName: String {\n"
+          "        return self.localizedName ?? self.name\n    }\n", 1),
+         ("\" \" + name + \" +", "\" \" + shownName + \" +", 1),
+         ("            return self.name\n", "            return self.shownName\n", 2),
+         ("+ \" \" + self.name\n", "+ \" \" + self.shownName\n", 1))
+    edit("packages/PhoneInputUI/Sources/PhoneInputUI/Auth_PhoneInput.swift",
+         ("            return lhs.name < rhs.name\n",
+          "            return lhs.shownName.localizedStandardCompare(rhs.shownName) == .orderedAscending\n", 1))
 
 
 # The menu bar as upstream has it, then Telenok's English where it differs, then Russian.
