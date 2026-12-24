@@ -1392,7 +1392,6 @@ void Widget::setupTabBar() {
 	_tabBar = std::make_unique<Telenok::TabBar>(this, controller(), [=] {
 		scrollToDefaultChecked();
 	});
-	trackScroll(_tabBar->mouseArea());
 
 	rpl::merge(
 		Telenok::TelegramTabBarValue() | rpl::to_empty,
@@ -1440,6 +1439,7 @@ void Widget::updateTabBar() {
 		}
 	}
 	updateScrollUpPosition();
+	controller()->floatPlayerAreaUpdated();
 }
 
 void Widget::setupMoreChatsBar() {
@@ -3072,7 +3072,8 @@ bool Widget::floatPlayerHandleWheelEvent(QEvent *e) {
 }
 
 QRect Widget::floatPlayerAvailableRect() {
-	return mapToGlobal(_scroll->geometry());
+	return mapToGlobal(_scroll->geometry().marginsRemoved(
+		{ 0, 0, 0, _tabBarHeight.current() }));
 }
 
 void Widget::slideFinished() {
