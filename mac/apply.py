@@ -252,6 +252,21 @@ def menu():
           "    DispatchQueue.main.async {\n        if let menu = NSApp.mainMenu {\n            apply(menu)\n        }\n    }\n}\n\n"
           "private func updateDeviceModel(_ network: Network, _ deviceModel: String) {"
           % ",\n".join("    (%s, %s, %s)" % (swift(one), swift(two or one), swift(three)) for one, two, three in MENU), 1))
+    # A titled item asks Telegram's translation by its identifier each time, over any title set: ours go first there.
+    ours = {"1Xt-HY-uBw": ("Telenok", "Телёнок"), "uQy-DD-JDr": ("Telenok", "Телёнок"),
+            "5kV-Vb-QxS": ("About Telenok", "О программе «Телёнок»"), "Cag-YX-WT6": ("Hide Telenok", "Скрыть Телёнок"),
+            "4sb-4s-VLi": ("Quit Telenok", "Завершить Телёнок")}
+    edit("Telegram-Mac/app/MMMenuItem.swift",
+         ("                return _NSLocalizedString(\"\\(identifier).title\")\n",
+          "                return telenokTitle(identifier) ?? _NSLocalizedString(\"\\(identifier).title\")\n", 2),
+         ("class MMMenuItem: NSMenuItem {\n",
+          "private let telenokTitles: [String: (String, String)] = [\n%s\n]\n\n"
+          "private func telenokTitle(_ identifier: String) -> String? {\n"
+          "    guard let title = telenokTitles[identifier] else {\n        return nil\n    }\n"
+          "    return appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? title.1 : title.0\n}\n\n"
+          "class MMMenuItem: NSMenuItem {\n"
+          % ",\n".join("    %s: (%s, %s)" % (swift(one), swift(two), swift(three))
+                       for one, (two, three) in ours.items()), 1))
 
 
 def identity():
