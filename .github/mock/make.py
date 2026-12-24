@@ -1,7 +1,7 @@
 from pathlib import Path
 D=Path(__file__).parent
 CH=[("Лена","Л","g","19:49","Давай в восемь, я наберу",0,"sent"),("Аня","А","g","19:29","Встречаемся у метро в семь?",3,""),("Папа","П","c","19:04","Дозвонился с первого раза, слышно отлично",0,""),("Костя","К","bl","18:39","Скинул фотографии с катка",0,""),("Марина","М","p","18:14","Спасибо, получилось очень вкусно",0,""),("Игорь","И","r","17:49","Завтра в силе, билеты у меня",3,""),("Соня","С","o","17:24","Включи серию, она короткая",0,""),("Тимур","Т","v","16:59","Поставил на ноутбук, всё на месте",0,""),("Бабушка","Б","g","16:34","Позвони, когда доедешь",0,""),("Работа","Р","c","16:09","Отчёт приняли, спасибо",6,""),("Дима","Д","bl","15:44","Ключи у соседей",0,""),("Оля","О","p","15:19","Увидимся в субботу",0,"")]
-MS=[(0,"Ты уже поставил Телёнок на компьютер?","19:46"),(1,"Да, только что. Все чаты на месте","19:47"),(0,"И панель внизу такая же, как на телефоне?","19:47"),(1,"Такая же: звонки, чаты и мой профиль","19:48"),(0,"Здорово. А цвета?","19:48"),(1,"Тоже как на телефоне, ничего не настраивал","19:49"),(0,"Тогда вечером созвонимся отсюда","19:49"),(1,"Давай в восемь, я наберу","19:49")]
+MS=[(0,"Ты уже поставил Телёнок на компьютер?","19:46"),(1,"Да, только что. Все чаты на месте","19:47"),(0,"А звонить отсюда можно?","19:47"),(1,"Да, звонки внизу, рядом с чатами","19:48"),(0,"Удобно?","19:48"),(1,"Да, всё под рукой, ничего не настраивал","19:49"),(0,"Тогда вечером созвонимся отсюда","19:49"),(1,"Давай в восемь, я наберу","19:49")]
 AV=dict(g="#9ad164,#46ba43",c="#5bcbe3,#359ad4",bl="#5caffa,#408acf",p="#ff8aac,#d95574",r="#ff845e,#d45246",o="#febb5b,#f68136",v="#b694f9,#6c61df")
 # Each colour is a role; "now" has today's values of the app.
 T={('now','dark'):dict(title='#000000',list='#000000',lhead='#000000',chat='#000000',head='#1a1a1a',comp='#1a1a1a',field='#1c1c1d',text='#ffffff',name='#ffffff',sec='#8d8e93',sel='#3f3d55',selt='#ffffff',sels='#ffffff',acc='#67648c',bin='#1d1d1d',bout='#3f3d55',bt='#ffffff',bot='#ffffff',tin='#8e8e8e',tout='#9f9eaa',badge='#666666',badgef='#ffffff',line='transparent',ico='#8d8e93',svc='#1f1f1f',svct='#ffffff',bar='#1c1c1d',barline='#2c2c2d',barsel='#262630',barfg='#ffffff',on='#ffffff',ub='#67648c',uf='#ffffff'),
@@ -53,7 +53,7 @@ CSS='''
 .now .bar{height:64px;padding:4px;gap:4px;bottom:8px}.now .k1{width:56px;height:56px}.now .chats{height:56px;padding:0 18px;gap:8px;font-size:16px}
 .now .chats em{font-size:13px;line-height:22px;height:22px;padding:0 7px;background:var(--acc);color:#fff;margin-left:-2px}
 .now .bar .av{position:static;width:56px;height:56px;font-size:22px}
-.a .zone{height:60px}.a .bar{height:44px;padding:4px;gap:4px;bottom:8px}.a .k1{width:44px;height:36px}.a .chats{height:36px;padding:0 14px 0 12px;gap:7px;font-size:13px}
+.a .zone{height:56px}.a .bar{height:44px;padding:4px;gap:4px;bottom:6px}.a .k1{width:44px;height:36px}.a .chats{height:36px;padding:0 14px 0 12px;gap:7px;font-size:13px}
 .a .chats em,.b .chats em{padding:0 6px;height:18px}
 .a .bar .av{position:static;width:28px;height:28px;font-size:12px;margin:0 8px}
 .b .zone{height:46px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;justify-items:center}
@@ -66,13 +66,13 @@ CK='<svg class="k" viewBox="0 0 14 12"><path d="M1 6.5 4.8 10 13 1.8"/></svg>'
 def bd(n,b): return f'<span class="bd{"" if n=="Работа" else " u"}">{b}</span>' if b else ''
 def window(v,th):
     now=v=='now'; t=T['now' if now else 'new',th]
-    m=dict(col='315px',hh='54px',fh='35px',fr='18px',rh='62px',al='10px',**{'as':'46px'},af='17px',nt='10px',tt='34px',ts='13px',bh='19px',bf='12px',br='16px',mg='8px') if now else dict(col='300px',hh='46px',fh='30px',fr='8px',rh='56px',al='14px',**{'as':'40px'},af='15px',nt='9px',tt='29px',ts='12px',bh='18px',bf='11px',br='13px',mg='6px')
+    m=dict(col='315px',hh='54px',fh='35px',fr='18px',rh='62px',al='10px',**{'as':'46px'},af='17px',nt='10px',tt='34px',ts='13px',bh='19px',bf='12px',br='16px',mg='8px') if now else dict(col='315px',hh='46px',fh='30px',fr='8px',rh='54px',al='14px',**{'as':'40px'},af='15px',nt='8px',tt='28px',ts='12px',bh='18px',bf='11px',br='13px',mg='6px')
     st=t['acc']
     var=';'.join(f'--{k}:{x}' for k,x in {**t,**m,'st':st}.items())
     rows=''
     for i,(n,l,c,tm,tx,b,s) in enumerate(CH):
         bg='<span class="bg"%s></span>'%('' if now else ' style="inset:2px 6px;border-radius:9px"')
-        on=f'<span class="on" style="left:{46 if now else 43}px;top:{43 if now else 38}px"></span>' if i==0 else ''
+        on=f'<span class="on" style="left:{46 if now else 43}px;top:{43 if now else 37}px"></span>' if i==0 else ''
         rows+=f'<div class="row{" sel" if i==0 else ""}{" has" if b else ""}">{bg}{av(l,c)}{on}<span class="nm">{n}</span>{CK if s else ""}<span class="tm">{tm}</span><span class="tx">{tx}</span>{bd(n,b)}</div>'
     if now: bar=f'<div class="bar"><span class="k1">{ic("telenok_tab_calls",28,"var(--barfg)")}</span><span class="chats">{ic("telenok_tab_chats",28,"var(--acc)")}Чаты<em>12</em></span>{av("В","v")}</div>'
     else:
@@ -80,7 +80,7 @@ def window(v,th):
         bar=f'<div class="zone"><div class="bar">{inner}</div></div>' if v=='a' else f'<div class="zone">{inner}</div>'
     msgs=''.join(f'<div class="m{" o" if o else ""}"><span>{x}</span><i>{tm}{CK if o else ""}</i></div>' for o,x,tm in MS)
     b='<svg viewBox="0 0 36 24"><path d="%s"/></svg>'
-    return f'''<div class="win {v}{' dim' if not now else ''}" style="{var}"><div class="title" style="{"" if now else "background:linear-gradient(90deg,var(--list) 300px,var(--head) 300px)"}">{b%"M13 15.5h10"}{b%"M13.5 7.5h9v9h-9z"}{b%"M13.5 7.5l9 9m0-9l-9 9"}</div>
+    return f'''<div class="win {v}{' dim' if not now else ''}" style="{var}"><div class="title" style="{"" if now else "background:linear-gradient(90deg,var(--list) 315px,var(--head) 315px)"}">{b%"M13 15.5h10"}{b%"M13.5 7.5h9v9h-9z"}{b%"M13.5 7.5l9 9m0-9l-9 9"}</div>
 <div class="left"><div class="lh">{ic("dialogs_dialogs_menu",32)}<div class="f">Поиск</div><svg viewBox="0 0 22 22"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.500v9A2.500 2.500 0 0 0 6.500 18h9a2.500 2.500 0 0 0 2.500-2.500V12M9 13l.6-2.700L16.500 3.500l2 2-6.900 6.900z"/></svg></div>{rows}{bar}</div>
 <div class="right"><div class="h"><div><b>Лена</b><span>в сети</span></div>{ic("top_bar_search",32)}{ic("top_bar_call",32)}{ic("top_bar_profile",32)}<svg width="24" height="32" fill="{t['ico']}"><circle cx="12" cy="10" r="1.700"/><circle cx="12" cy="16" r="1.700"/><circle cx="12" cy="22" r="1.700"/></svg></div>
 <div class="ms"><span class="svc">24 декабря</span>{msgs}</div><div class="c">{ic("chat_input_attach",40)}<span>Сообщение…</span><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="var(--ico)" stroke-width="1.5" stroke-linecap="round"><circle cx="20" cy="20" r="9.500"/><path d="M16 23q4 3.500 8 0"/><path d="M16.800 17.200v.6m6.400-.6v.6" stroke-width="2.200"/></svg>{ic("chat_input_record",40)}</div></div></div>'''
