@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info_profile_actions.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "telenok/calls/telenok_call_invite_timeline.h"
 #include "ui/text/custom_emoji_helper.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
@@ -161,6 +162,12 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
 				original->load(Data::FileOriginFullUser{ id });
 			}
 		}, lifetime());
+		if (!_topic // Telenok.
+			&& !_sublist
+			&& !_savedMessages
+			&& _controller->wrap() != Wrap::Side) {
+			lifetime().add(Telenok::Calls::InviteProfileShown(user));
+		}
 	}
 
 	auto result = object_ptr<Ui::VerticalLayout>(parent);

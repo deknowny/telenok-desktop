@@ -17,13 +17,17 @@ namespace Telenok::Calls {
 // most once in five minutes. The last good ones are kept.
 void RefreshInviteCopy();
 
-// Shows `reason` with the invitation. False: it does not fit this call and
-// the caller shows the reason itself.
-[[nodiscard]] bool OfferInvite(
+// The usual sheet: `reason` with the invitation. When it is shown and when the
+// server's rules are in its place: telenok_call_invite_timeline.h.
+void OfferInvite(not_null<UserData*> user, const QString &reason);
+void ShowInviteReason(not_null<UserData*> user, const QString &reason);
+
+// Only from the person's press. `start` of an experiment's assignment goes to
+// the bot; `done` is called when it was sent or not.
+void SendInvite(
 	not_null<UserData*> user,
-	bool outgoing,
-	const QString &error,
-	const QString &reason);
+	const QString &start = QString(),
+	Fn<void(bool sent)> done = nullptr);
 
 // The same sheet without a call, for the CI screenshots: the button only
 // closes it.
