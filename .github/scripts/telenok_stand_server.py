@@ -3,7 +3,8 @@
 Speaks MTProto with a key made for the run and the application's own schema (mtproto/scheme/api.tl), so the
 layer always matches the app. Knows two people, "Stand A" and "Stand B", one chat between them, the bot that
 gives the feed its init data, and phone.*: it passes the key exchange and the signaling of a call between the
-two and decides nothing about its sound. Everything else is answered with an error and written to the log.
+two and decides nothing about its sound. It can refuse a call and answers for the bot's invitation to Telenok,
+well or badly, and writes down each request of it. Everything else is answered with an error and written to the log.
 
 This is a stand: it checks what the call needs and trusts its clients in the rest.
 """
@@ -22,7 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 DC = 2
-BOT = 777000100
+BOT = 9051442554  # @telenokapp: the app takes the invitation from this one only.
 VECTOR, TRUE, FALSE = 0x1CB5C415, 0x997275B5, 0xBC799737
 RPC_RESULT, RPC_ERROR, GZIP, CONTAINER = 0xF35C6D01, 0x2144CA19, 0x3072CFA1, 0x73F1F8DC
 
@@ -209,6 +210,14 @@ class RpcError(Exception):
     pass
 
 
+class Late(Exception):
+    """The answer goes out later."""
+
+    def __init__(self, seconds, result):
+        super().__init__(seconds)
+        self.seconds, self.result = seconds, result
+
+
 class Telegram:
     """`turn` and `reflector` are what a call's two sides are told to connect through."""
 
@@ -229,6 +238,11 @@ class Telegram:
         self.events = []
         self.unanswered = {}
         self.last_id = 0
+        self.bot = BOT
+        self.refusal = None  # The error a call is answered with.
+        self.invitation = "given"  # Or "refused", "late", "another".
+        self.asked = None
+        self.sent, self.pts = [], 1
 
     def event(self, name, **more):
         self.events.append({"at": round(time.time(), 3), "event": name, **more})
@@ -409,7 +423,7 @@ class Telegram:
         name = "?"
         try:
             query = self.schema.read(Reader(body))
-            while isinstance(query, dict) and "query" in query:
+            while isinstance(query.get("query"), dict):
                 query = query["query"]
             name = query["_"]
             method = getattr(self, "on_" + name.replace(".", "_"), None)
@@ -423,6 +437,10 @@ class Telegram:
                 answer = struct.pack("<II", VECTOR, len(result)) + b"".join(map(self.schema.write, result))
             else:
                 answer = self.schema.write(result)
+        except Late as late:
+            answer = struct.pack("<IQ", RPC_RESULT, number) + self.schema.write(late.result)
+            asyncio.get_running_loop().call_later(late.seconds, self.send, session, answer)
+            return
         except RpcError as error:
             answer = struct.pack("<II", RPC_ERROR, 400) + pack_bytes(str(error).encode())
         except Exception as error:
@@ -448,8 +466,8 @@ class Telegram:
         return self.people[1 - self.people.index(person)]
 
     def user(self, person, viewer):
-        if person == BOT:
-            return {"_": "user", "id": BOT, "access_hash": 7, "bot": True, "first_name": "Stand Bot",
+        if person not in self.people:
+            return {"_": "user", "id": person, "access_hash": 7, "bot": True, "first_name": "Stand Bot",
                     "username": "telenokapp", "bot_info_version": 1}
         mine = person == viewer
         return {"_": "user", "id": person, "access_hash": person * 7, "self": mine, "contact": not mine,
@@ -457,7 +475,7 @@ class Telegram:
                 "phone": "9990%d" % person, "status": {"_": "userStatusOnline", "expires": int(time.time()) + 3600}}
 
     def users(self, person):
-        return [self.user(one, person) for one in self.people]
+        return [self.user(one, person) for one in self.people + ([BOT] if self.sent else [])]
 
     def updates(self, person, *updates):
         return {"_": "updates", "updates": list(updates), "users": self.users(person), "chats": [],
@@ -475,12 +493,21 @@ class Telegram:
         return {"_": "message", "id": 1, "out": person == self.people[0], "from_id": self.peer(self.people[0]),
                 "peer_id": self.peer(self.other(person)), "date": int(time.time()) - 600, "message": "Stand"}
 
+    def invited(self, person):
+        """The invitations as the person has them."""
+        return [{"_": "message", "id": number, "out": person == sender, "from_id": self.peer(sender),
+                 "peer_id": self.peer(self.other(person)), "date": date, "via_bot_id": BOT,
+                 "message": "Stand invitation %d" % (number - 1)} for number, sender, date in self.sent]
+
+    def last(self, person):
+        return self.invited(person)[-1] if self.sent else self.text(person)
+
     def dialog(self, person):
-        return {"_": "dialog", "peer": self.peer(self.other(person)), "top_message": 1, "read_inbox_max_id": 1,
-                "read_outbox_max_id": 1}
+        return {"_": "dialog", "peer": self.peer(self.other(person)), "top_message": self.last(person)["id"],
+                "read_inbox_max_id": 1, "read_outbox_max_id": 1}
 
     def state(self):
-        return {"_": "updates.state", "pts": 1, "qts": 0, "date": int(time.time()), "seq": 0}
+        return {"_": "updates.state", "pts": self.pts, "qts": 0, "date": int(time.time()), "seq": 0}
 
     def on_help_getConfig(self, session, query):
         now = int(time.time())
@@ -534,7 +561,7 @@ class Telegram:
     def on_users_getUsers(self, session, query):
         person = self.me(session)
         asked = [self.target(person, value) for value in query["id"]]
-        return [self.user(one, person) for one in asked if one in self.people + [BOT]]
+        return [self.user(one, person) for one in asked if one in self.people + [self.bot]]
 
     def on_users_getFullUser(self, session, query):
         person = self.me(session)
@@ -553,20 +580,20 @@ class Telegram:
     def on_messages_getDialogs(self, session, query):
         person = self.me(session)
         return {"_": "messages.dialogs", "dialogs": [] if query.get("folder_id") else [self.dialog(person)],
-                "messages": [self.text(person)], "users": self.users(person)}
+                "messages": [self.last(person)], "users": self.users(person)}
 
     def on_messages_getPinnedDialogs(self, session, query):
         return {"_": "messages.peerDialogs", "users": self.users(self.me(session)), "state": self.state()}
 
     def on_messages_getPeerDialogs(self, session, query):
         person = self.me(session)
-        return {"_": "messages.peerDialogs", "dialogs": [self.dialog(person)], "messages": [self.text(person)],
+        return {"_": "messages.peerDialogs", "dialogs": [self.dialog(person)], "messages": [self.last(person)],
                 "users": self.users(person), "state": self.state()}
 
     def on_messages_getHistory(self, session, query):
         person = self.me(session)
         known = self.target(person, query["peer"]) == self.other(person) and not query["max_id"]
-        return {"_": "messages.messages", "messages": [self.text(person)] if known else [],
+        return {"_": "messages.messages", "messages": self.invited(person)[::-1] + [self.text(person)] if known else [],
                 "users": self.users(person)}
 
     def on_messages_getPeerSettings(self, session, query):
@@ -585,8 +612,8 @@ class Telegram:
         person = self.me(session)
         if query["username"].lower() != "telenokapp":
             raise RpcError("USERNAME_NOT_OCCUPIED")
-        return {"_": "contacts.resolvedPeer", "peer": self.peer(BOT),
-                "users": [self.user(BOT, person)]}
+        return {"_": "contacts.resolvedPeer", "peer": self.peer(self.bot),
+                "users": [self.user(self.bot, person)]}
 
     def on_messages_requestWebView(self, session, query):
         person = self.me(session)
@@ -599,6 +626,40 @@ class Telegram:
             query.get("url", ""), urllib.parse.quote(data, safe=""))}
 
     on_messages_requestSimpleWebView = on_messages_requestWebView
+
+    # The invitation to Telenok after a call.
+
+    def on_messages_getInlineBotResults(self, session, query):
+        person = self.me(session)
+        self.event("invitation asked", person=person, bot=self.target(person, query["bot"]),
+                   peer=self.target(person, query["peer"]), query=query["query"])
+        if self.invitation == "refused":
+            raise RpcError("BOT_RESPONSE_TIMEOUT")
+        self.asked = secrets.randbits(62)
+        result = {"_": "messages.botResults", "query_id": self.asked, "cache_time": 0, "results": [{
+            "_": "botInlineResult", "type": "article", "title": "Stand",
+            "id": "another" if self.invitation == "another" else "telenok-app-invite-v1",
+            "send_message": {"_": "botInlineMessageText", "message": "Stand invitation"}}]}
+        if self.invitation == "late":
+            raise Late(18, result)
+        return result
+
+    def on_messages_sendInlineBotResult(self, session, query):
+        person = self.me(session)
+        whom = self.target(person, query["peer"])
+        self.event("invitation sent", person=person, peer=whom, id=query["id"],
+                   asked=query["query_id"] == self.asked, random=query["random_id"])
+        if whom != self.other(person):
+            raise RpcError("PEER_ID_INVALID")
+        self.sent.append((len(self.sent) + 2, person, int(time.time())))
+        self.pts += 1
+
+        def new(viewer):
+            return {"_": "updateNewMessage", "message": self.last(viewer), "pts": self.pts, "pts_count": 1}
+
+        self.push(whom, new(whom))
+        return self.updates(person, {"_": "updateMessageID", "id": self.sent[-1][0],
+                                     "random_id": query["random_id"]}, new(person))
 
     # Calls.
 
@@ -653,6 +714,9 @@ class Telegram:
         whom = self.target(person, query["user_id"])
         if whom != self.other(person):
             raise RpcError("USER_ID_INVALID")
+        if self.refusal:
+            self.event("refused", person=person, error=self.refusal)
+            raise RpcError(self.refusal)
         self.call = {"id": secrets.randbits(62), "hash": secrets.randbits(62), "date": int(time.time()),
                      "from": person, "to": whom, "versions": [query["protocol"]["library_versions"]],
                      "ended": None, "signaling": {person: 0, whom: 0}}
