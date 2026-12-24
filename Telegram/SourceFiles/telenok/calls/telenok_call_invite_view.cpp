@@ -59,7 +59,7 @@ void LoadImage(
 		&QNetworkReply::finished,
 		reply,
 		&QObject::deleteLater);
-	QObject::connect(reply, &QNetworkReply::finished, context, [=] {
+	QObject::connect(reply, &QNetworkReply::finished, context.get(), [=] {
 		const auto status = reply->attribute(
 			QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		const auto type = reply->header(
@@ -303,7 +303,7 @@ Fn<void()> ShowInviteCard(const InviteRule &full, InviteCardArgs &&args) {
 		};
 	} else {
 		const auto box = args.show->show(
-			Ui::Box(
+			Box(
 				FillSheet,
 				rule,
 				args.overCall,

@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/telenok_server_sign_in.h"
 #include "ui/layers/show.h"
 #include "window/window_controller.h"
+#include "window/window_session_controller.h"
 
 #include <QtCore/QDateTime>
 #include <QtCore/QJsonDocument>
@@ -317,7 +318,7 @@ private:
 	void answered(
 		const SessionPtr &session,
 		std::optional<InviteAssignment> assignment);
-	void settle(const SessionPtr &session);
+	void settle(SessionPtr session);
 	void terminate();
 	void reset();
 	void cancelPending();
@@ -512,7 +513,7 @@ void Timeline::released(not_null<Call*> call) {
 
 // Shows what was left until the answer: the reason of the refusal, then, when
 // the call's window is closed, the card of its end.
-void Timeline::settle(const SessionPtr &session) {
+void Timeline::settle(SessionPtr session) {
 	if (!session->main || Core::Quitting()) {
 		return;
 	} else if (session->waiting) {
