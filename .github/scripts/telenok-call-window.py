@@ -552,7 +552,10 @@ async def run(binary, sources, folder, out, invite=False):
 
         since = await refused("PARTICIPANT_VERSION_OUTDATED")
         await screen.wait(a, button)
-        await asyncio.sleep(3)
+        await asyncio.sleep(1)
+        # The call's window must not stay over the invitation.
+        if screen.place(a, "End Call"):
+            wrong.append("the call's window is over the invitation")
         screen.shot("offered")
         screen.tree(a)
         for text in ("Stand title", "Stand description", "First fact", "Second fact"):
@@ -564,6 +567,7 @@ async def run(binary, sources, folder, out, invite=False):
         counted("closed", since, 0, 0)
 
         since = await refused("PARTICIPANT_VERSION_OUTDATED")
+        await asyncio.sleep(1)
         await screen.click(a, button, times=2)
         await event("invitation sent", 15, since)
         await asyncio.sleep(4)
@@ -574,6 +578,7 @@ async def run(binary, sources, folder, out, invite=False):
                 wrong.append("%s does not see the invitation in the chat" % app.name)
 
         since = await refused("CALL_PROTOCOL_LAYER_INVALID")
+        await asyncio.sleep(1)
         await screen.click(a, button)
         await event("invitation sent", 15, since)
         await asyncio.sleep(3)
@@ -586,6 +591,7 @@ async def run(binary, sources, folder, out, invite=False):
         for name, answer in (("the bot fails", "refused"), ("no such result", "another"),
                              ("the answer after 18 s", "late")):
             since = await refused("PARTICIPANT_VERSION_OUTDATED", answer)
+            await asyncio.sleep(1)
             await screen.click(a, button)
             await event("invitation asked", 15, since)
             await screen.wait(a, "send the invitation", 20)
@@ -597,6 +603,7 @@ async def run(binary, sources, folder, out, invite=False):
         # A look-alike has the username.
         telegram.bot = telenok_stand_server.BOT + 1
         since = await refused("PARTICIPANT_VERSION_OUTDATED")
+        await asyncio.sleep(1)
         await screen.click(a, button)
         await screen.wait(a, "send the invitation", 20)
         screen.shot("failed-look-alike")

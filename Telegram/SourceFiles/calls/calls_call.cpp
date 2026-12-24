@@ -1781,12 +1781,18 @@ void Call::handleRequestError(const QString &error) {
 			"{user}",
 			_user->name())
 		: error;
-	if (!inform.isEmpty()
-		&& !Telenok::Calls::OfferInvite( // Telenok.
+	const auto offered = !inform.isEmpty()
+		&& Telenok::Calls::OfferInvite( // Telenok.
 			_user,
 			(_type == Type::Outgoing) && !conferenceInvite(),
 			error,
-			inform)) {
+			inform);
+	if (offered && !_id) {
+		// Telenok: no call was made, so there is nothing to wait for. finish()
+		// would keep the call's window over the invitation for five seconds.
+		setState(State::Failed);
+		return;
+	} else if (!inform.isEmpty() && !offered) {
 		if (const auto window = Core::App().windowFor(
 				::Window::SeparateId(_user))) {
 			window->show(Ui::MakeInformBox(inform));
