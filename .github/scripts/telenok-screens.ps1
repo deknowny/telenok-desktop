@@ -6,7 +6,7 @@
 # Screens (best effort, every step is attempted even if the previous one did not
 # change anything; the whole screen is captured):
 #   01-start           first screen, no feed
-#   02-settings        its settings: language, connection/proxy
+#   02-settings        settings, from the QR screen: language, connection/proxy
 #   03-settings-closed after Escape
 #   04-next            Enter: the QR login screen
 #   05-phone           click on "Log in using phone number" (under the QR code)
@@ -107,17 +107,17 @@ try {
     if ($proc.HasExited) { throw "Telenok exited with code $($proc.ExitCode) after its window opened" }
     Save-Screen '01-start'
 
-    # "Settings", under the title bar on the right.
+    Send-Key $h '{ENTER}'
+    Start-Sleep -Seconds 8
+    Save-Screen '04-next'
+
+    # "Settings", under the title bar on the right: the QR screen has it, the start one does not.
     Click $h 1.0 -59 0.0 51
     Start-Sleep -Seconds 3
     Save-Screen '02-settings'
     Send-Key $h '{ESC}'
     Start-Sleep -Seconds 2
     Save-Screen '03-settings-closed'
-
-    Send-Key $h '{ENTER}'
-    Start-Sleep -Seconds 8
-    Save-Screen '04-next'
 
     # "Log in using phone number" link under the QR code.
     Click $h 0.5 0 0.0 490
