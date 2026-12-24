@@ -165,7 +165,8 @@ class App:
 
     def spawn(self, *command, env=None, log=None):
         with (self.out / (log or "tools.log")).open("ab") as file:
-            process = subprocess.Popen(command, stdout=file, stderr=file, env={**os.environ, **(env or {})})
+            process = subprocess.Popen(command, stdout=file, stderr=file, cwd=self.folder,
+                                       env={**os.environ, **(env or {})})
         self.processes.append(process)
         return process
 
