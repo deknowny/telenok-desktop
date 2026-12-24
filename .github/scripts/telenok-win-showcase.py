@@ -36,6 +36,30 @@ def larger_screen():
     return user.GetSystemMetrics(0), user.GetSystemMetrics(1)
 
 
+def usual_desktop(out):
+    """The wallpaper of Windows, its taskbar and a window of files, as on anybody's screen."""
+    from PIL import ImageGrab
+    from pywinauto import Desktop
+    user = ctypes.windll.user32
+    found = [one for one in (Path(r"C:\Windows\Web\Wallpaper\Windows\img0.jpg"),
+                             *Path(r"C:\Windows\Web").rglob("*.jpg")) if one.exists()]
+    print("wallpapers", [str(one) for one in found][:8], flush=True)
+    if found:
+        subprocess.run(["reg", "add", r"HKCU\Control Panel\Desktop", "/v", "WallpaperStyle", "/d", "10", "/f"], check=False)
+        user.SystemParametersInfoW(20, 0, str(found[0]), 3)
+    for window in Desktop(backend="win32").windows():  # The runner's own console and what greets on the server.
+        if window.is_visible() and window.window_text() and window.class_name() not in ("Shell_TrayWnd", "Progman"):
+            print("window", window.class_name(), window.window_text()[:60], flush=True)
+            user.ShowWindow(wintypes.HWND(window.handle), 6)
+    subprocess.Popen(["explorer.exe", r"C:\Users\Public"])
+    time.sleep(6)
+    for window in Desktop(backend="win32").windows(class_name="CabinetWClass"):
+        user.SetWindowPos(wintypes.HWND(window.handle), 0, 1120, 90, 700, 560, 0x0004)
+    user.SetCursorPos(1910, 700)
+    time.sleep(2)
+    ImageGrab.grab().save(out / "desktop.png")
+
+
 async def run(exe, sources, folder, out, russian):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
@@ -51,12 +75,15 @@ async def run(exe, sources, folder, out, russian):
     width, height = await asyncio.to_thread(larger_screen)
     print("screen %dx%d" % (width, height), flush=True)
     large = width >= 1600
+    desktop = os.environ.get("SHOWCASE") == "desktop"
+    if desktop:
+        await asyncio.to_thread(usual_desktop, out)
 
     app = folder / "Telenok.exe"
     stand.with_key(exe, sources, telegram.pem, app)
     data = folder / "data"
     data.mkdir()
-    process = subprocess.Popen([str(app), "-noupdate", "-scale", "150" if large else "100", "-workdir", str(data)])
+    process = subprocess.Popen([str(app), "-noupdate", "-scale", "150" if large and not desktop else "100", "-workdir", str(data)])
     screen = enter.Screen(process, out)
 
     async def press(*texts, seconds=40):
@@ -89,7 +116,7 @@ async def run(exe, sources, folder, out, russian):
             await asyncio.sleep(0.3)
         await asyncio.sleep(5)
         window = await asyncio.to_thread(screen.window)
-        area = (60, 30, 1340, 980) if large else (10, 10, 1004, 700)
+        area = (200, 150, 1040, 720) if desktop else (60, 30, 1340, 980) if large else (10, 10, 1004, 700)
         ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, *area, 0x0004)
         await asyncio.sleep(3)
         await asyncio.to_thread(screen.shot, "chats")
@@ -104,6 +131,7 @@ async def run(exe, sources, folder, out, russian):
         await asyncio.to_thread(screen.shot, "russian-chat")
         box = (await asyncio.to_thread(screen.window)).rectangle()
         from PIL import ImageGrab
+        ImageGrab.grab().save(out / "screen.png")
         ImageGrab.grab(bbox=(box.left, box.top, box.right, box.bottom)).save(out / "windows.png")
     except enter.Failed as failure:
         print("FAIL", failure, flush=True)
