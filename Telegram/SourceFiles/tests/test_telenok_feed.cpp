@@ -1186,8 +1186,8 @@ void CheckPhonePastingInCode() {
 }
 
 // Lead 24.12, the same on iOS and Android: a number without a code that begins
-// with 79 or 89 is local in Brazil, in Indonesia and where the person chose
-// the country, a Russian one where the app guessed it.
+// with 79 or 89 is local where the person chose the country and when it is a
+// real mobile of Brazil or Indonesia, else a Russian one.
 void CheckPhoneCountryKept() {
 	using namespace Telenok::PhoneEntry;
 	const auto russian = u"7 9123456789"_q;
@@ -1201,7 +1201,19 @@ void CheckPhoneCountryKept() {
 		const auto brazil = u"55 79991234567"_q;
 		const auto indonesia = u"62 89612345678"_q;
 		ExpectEq(local(u"79991234567"_q, u"55"_q, chosen), brazil, "55");
+		ExpectEq(
+			local(u"(89) 99123-4567"_q, u"55"_q, chosen),
+			u"55 89991234567"_q,
+			"55 89");
 		ExpectEq(local(u"89612345678"_q, u"62"_q, chosen), indonesia, "62");
+		ExpectEq(
+			local(u"89512345678"_q, u"62"_q, chosen),
+			u"62 89512345678"_q,
+			"62 895");
+		ExpectEq(
+			local(u"89912345678"_q, u"62"_q, chosen),
+			u"62 89912345678"_q,
+			"62 899");
 		ExpectEq(
 			PasteOver(u"11 91234-5678"_q, 0, 13, u"79991234567"_q, u"55"_q, chosen),
 			brazil,
@@ -1225,6 +1237,21 @@ void CheckPhoneCountryKept() {
 			"55, typed");
 	}
 	const auto text = u"89123456789"_q;
+	for (const auto &code : { u"55"_q, u"62"_q }) {
+		ExpectEq(local(u"8 912 345-67-89"_q, code, false), russian, code);
+		ExpectEq(local(u"79123456789"_q, code, false), russian, code);
+		ExpectEq(local(text, code, true), code + u" 89123456789"_q, code);
+		const auto field = QString(QChar('+') + code);
+		ExpectEq(PasteOverCode(field, 3, 3, text), russian, field);
+	}
+	ExpectEq(
+		local(u"89612345678"_q, u"55"_q, false),
+		u"7 9612345678"_q,
+		"no 896 in Brazil");
+	ExpectEq(
+		local(u"79991234567"_q, u"62"_q, false),
+		u"7 9991234567"_q,
+		"no 79 in Indonesia");
 	ExpectEq(local(text, u"49"_q, false), russian, "49, guessed");
 	ExpectEq(local(text, u"49"_q, true), u"49 89123456789"_q, "49, chosen");
 	ExpectEq(PasteOverCode(u"+49"_q, 3, 3, text), russian, "after a guess");

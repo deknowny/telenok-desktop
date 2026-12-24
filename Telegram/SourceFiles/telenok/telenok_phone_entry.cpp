@@ -55,6 +55,19 @@ constexpr auto kLongerThanLocal = 12;
 		&& (Starts(digits, "89") || Starts(digits, "79"));
 }
 
+// Those of them that are real mobiles of the country. Brazil: the area codes
+// 79 and 89, then the 9 of the mobiles. Indonesia: 895 to 899, the only 89x
+// in use.
+[[nodiscard]] bool IsLocal(const QString &code, const QString &digits) {
+	if (code == QLatin1String("55")) {
+		return Starts(digits, "799") || Starts(digits, "899");
+	}
+	return (code == QLatin1String("62"))
+		&& Starts(digits, "89")
+		&& (digits.size() > 2)
+		&& (digits[2] >= QChar('5'));
+}
+
 [[nodiscard]] bool HasTrunkPrefix(const QString &number) {
 	return (number.size() == 11)
 		&& (Starts(number, "7") || Starts(number, "8"))
@@ -128,7 +141,7 @@ constexpr auto kLongerThanLocal = 12;
 			0,
 			0,
 			kept).value_or(code + digits);
-	} else if (!kept && IsRussianMobile(digits)) {
+	} else if (!kept && IsRussianMobile(digits) && !IsLocal(code, digits)) {
 		return Seven(digits);
 	}
 	// Local numbers may begin with the digits of the code: +55 55 9....
@@ -154,9 +167,7 @@ QString Digits(const QString &text) {
 bool KeepsCountry(bool chosen, bool known, const QString &code) {
 	return known
 		&& (code != QLatin1String("7"))
-		&& (chosen
-			|| code == QLatin1String("55")
-			|| code == QLatin1String("62"));
+		&& chosen;
 }
 
 bool NamesCountry(const QString &text) {
@@ -209,7 +220,7 @@ std::optional<QString> AfterPasting(
 	} else if (Starts(digits, "00") && digits.size() > 9) {
 		return Corrected(digits.mid(2));
 	}
-	if (digits.size() == 11 && !kept) {
+	if (digits.size() == 11 && !kept && !IsLocal(code, digits)) {
 		const auto trunk = Starts(digits, "8") || Starts(digits, "7");
 		const auto shared = (code == QLatin1String("7"))
 			|| (code == QLatin1String("1"));
