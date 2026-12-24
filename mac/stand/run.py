@@ -200,12 +200,13 @@ async def run(app, scheme, prime, russian, out, name):
         place = await window("get (position of window 1) & (size of window 1)")
         print(name, kind, "window", place, flush=True)
         await russian_chosen()
-        for _ in range(3):
+        for attempt in range(4):
             if len(place.split(", ")) != 4 or not await asyncio.to_thread(find, *TIPS):
                 break
             x, y, wide, _ = map(int, place.split(", "))
-            print(name, kind, "a tip is closed", flush=True)
-            subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + 32)], check=False)
+            down = 98 if attempt % 2 else 32  # Lower when a strip is over the window's contents.
+            print(name, kind, "closing a tip", down, flush=True)
+            subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + down)], check=False)
             await asyncio.sleep(2)
         subprocess.run(["cliclick", "m:5,500"], check=False)
         await asyncio.sleep(3)
@@ -237,6 +238,10 @@ async def run(app, scheme, prime, russian, out, name):
         await dark(True)
         opened = await look("dark") and opened
         await dark(False)
+        if name.startswith("store"):  # 13.3.0's first light start had a strip over its contents, the next one none.
+            for kind in ("list-light", "chat-light"):
+                (out / ("%s-%s.png" % (name, kind))).rename(out / ("%s-%s-first.png" % (name, kind)))
+            opened = await look("light") and opened
     finally:
         print(name, "unanswered", telegram.unanswered, flush=True)
         process.kill()

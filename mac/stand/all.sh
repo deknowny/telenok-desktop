@@ -22,13 +22,20 @@ run() {
   local scheme=235
   case "$(defaults read "$1/Contents/Info" CFBundleShortVersionString)" in 13.2*) scheme=233 ;; esac
   scheme="${3:-$scheme}"
+  echo "$2 is $(defaults read "$1/Contents/Info" CFBundleShortVersionString) build $(defaults read "$1/Contents/Info" CFBundleVersion)"
   "$work/py/bin/python" "$here/run.py" "$1" "$work/api-$scheme.tl" "$work/prime.cpp" "$work/ru.strings" "$out" "$2"
 }
 # The App Store has 13.3.0 yet, and that is the look people know.
 curl -fsSL -m 180 -o "$work/133.zip" https://osx.telegram.org/updates/Telegram-13.3.0.283611.app.zip
 mkdir -p "$work/133"; ditto -x -k "$work/133.zip" "$work/133"
 # Its sign-in screens come before the stand takes Telegram's addresses.
-[ -n "${SIGN_IN:-}" ] && ONLY=store bash "$here/../shots.sh" "$work/133/Telegram.app" "$out"
+# On a copy: with a network the app updates itself in place, and the stand would then show another version.
+version() { defaults read "$1/Contents/Info" CFBundleShortVersionString; }
+if [ -n "${SIGN_IN:-}" ]; then
+  ditto "$work/133/Telegram.app" "$work/133-sign-in/Telegram.app"
+  ONLY=store bash "$here/../shots.sh" "$work/133-sign-in/Telegram.app" "$out"
+  echo "sign-in copy after its shots: $(version "$work/133-sign-in/Telegram.app")"
+fi
 code=0
 # Builds on 13.2 have the look that is gone: beside them only Telegram's own app is worth a picture.
 case "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" in
