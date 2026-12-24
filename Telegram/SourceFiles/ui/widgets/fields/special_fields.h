@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "ui/widgets/fields/masked_input_field.h"
+#include "telenok/telenok_phone_entry.h" // Telenok.
 
 namespace Ui {
 
@@ -62,6 +63,11 @@ public:
 	void addedToNumber(const QString &added);
 	void chooseCode(const QString &code);
 
+	// Telenok: the sign-in corrects a typed or pasted number.
+	void replaceNumber(const QString &digits);
+	[[nodiscard]] auto takePasted()
+	-> std::optional<Telenok::PhoneEntry::Insertion>;
+
 protected:
 	void keyPressEvent(QKeyEvent *e) override;
 
@@ -82,6 +88,7 @@ private:
 	rpl::event_stream<not_null<QKeyEvent*>> _frontBackspaceEvent;
 	GroupsCallback _groupsCallback;
 	bool _addingToNumber = false;
+	std::optional<Telenok::PhoneEntry::Insertion> _pasted; // Telenok.
 
 };
 

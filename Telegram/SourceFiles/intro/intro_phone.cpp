@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "telenok/telenok_phone_entry.h" // Telenok.
 #include "ui/boxes/confirm_box.h"
 #include "ui/widgets/fields/special_fields.h"
 #include "ui/widgets/buttons.h"
@@ -154,7 +155,44 @@ void PhoneWidget::countryChanged() {
 	}
 }
 
+void PhoneWidget::correctNumber() { // Telenok.
+	if (_correctingNumber) {
+		return;
+	}
+	_correctingNumber = true;
+	const auto guard = gsl::finally([&] {
+		_correctingNumber = false;
+	});
+
+	namespace Entry = Telenok::PhoneEntry;
+	const auto code = Entry::Digits(_code->getLastText());
+	const auto number = Entry::Digits(_phone->getLastText());
+	const auto pasted = _phone->takePasted();
+	const auto full = pasted
+		? Entry::AfterPasting(
+			pasted->text,
+			code,
+			pasted->number,
+			pasted->start,
+			pasted->end)
+		: Entry::AfterTyping(code, number);
+	if (!full || *full == code + number) {
+		return;
+	}
+	const auto same = !code.isEmpty() && full->startsWith(code);
+	const auto now = same
+		? code
+		: Countries::Instance().validPhoneCode(*full);
+	if (!same) {
+		_code->codeSelected(now);
+		_country->onChooseCode(now);
+		_phone->chooseCode(now);
+	}
+	_phone->replaceNumber(full->mid(now.size()));
+}
+
 void PhoneWidget::phoneChanged() {
+	correctNumber();
 	_changed = true;
 	hidePhoneError();
 }

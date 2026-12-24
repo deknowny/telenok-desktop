@@ -7,7 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_guest.h"
 
 #include "lang/lang_cloud_manager.h"
+#include "base/call_delayed.h"
 #include "lang/lang_keys.h"
+#include "telenok/calls/telenok_call_invite.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/feed/telenok_feed_card.h"
 #include "telenok/feed/telenok_feed_demo.h"
@@ -166,6 +168,11 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 	setupRight();
 	if (_demo) {
 		showTab(Demo::StartTab());
+		if (Demo::CallInvite()) {
+			base::call_delayed(crl::time(3000), this, [] {
+				Calls::ShowInviteDemo();
+			});
+		}
 		if (Demo::StartThread()) {
 			const auto posts = Demo::New();
 			if (!posts.empty()) {

@@ -2202,6 +2202,10 @@ PRIVATE
     telenok/feed/telenok_feed_section.h
     telenok/feed/telenok_feed_thread.cpp
     telenok/feed/telenok_feed_thread.h
+    telenok/calls/telenok_call_invite.cpp
+    telenok/calls/telenok_call_invite.h
+    telenok/calls/telenok_call_invite_copy.cpp
+    telenok/calls/telenok_call_invite_copy.h
     telenok/calls/telenok_call_relay.cpp
     telenok/calls/telenok_call_relay.h
     telenok/calls/telenok_call_relay_rules.cpp

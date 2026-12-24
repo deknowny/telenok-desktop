@@ -442,6 +442,8 @@ PRIVATE
     statistics/widgets/chart_lines_filter_widget.h
     statistics/widgets/point_details_widget.cpp
     statistics/widgets/point_details_widget.h
+    telenok/telenok_phone_entry.cpp
+    telenok/telenok_phone_entry.h
 
     ui/boxes/boost_box.cpp
     ui/boxes/boost_box.h
