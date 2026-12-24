@@ -1,0 +1,90 @@
+name: telenok-mac-intel
+# The same build and the same pictures on Intel: its queue moves when the other one stands. Pictures only, nothing is stored.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: [.github/workflows/build-intel.yml]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 350
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      REF: 46a3378ec0
+    steps:
+      - name: Toolchain and disk
+        run: |
+          sudo find /Applications -maxdepth 1 -name 'Xcode*' ! -name 'Xcode_26.6*' ! -name 'Xcode.app' -exec rm -rf {} +
+          sudo rm -rf /Library/Android "$HOME/Library/Android"
+          xcodebuild -version
+          brew install meson nasm yasm autoconf libtool automake pkg-config ninja
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          df -h /
+      - name: Checkout upstream
+        run: |
+          git clone --filter=blob:none https://github.com/TelegramMessenger/Telegram-macOS src
+          cd src
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git checkout "$REF"
+          git submodule update --init --recursive --jobs 8 --filter=blob:none
+          git submodule status | tee ../submodules.txt
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          path: telenok
+      - name: Make it Telenok
+        run: |
+          python3 telenok/mac/apply.py src
+          cd src
+          plutil -lint Telegram-Mac/Info.plist Telegram.xcodeproj/project.pbxproj
+          for f in packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift packages/Localization/Sources/Localization/LocalizableExtension.swift \
+            packages/AuthUI/Sources/AuthUI/AuthLoomMedia.swift packages/AuthUI/Sources/AuthUI/AuthLoomLibrary.swift Telegram-Mac/app/MMMenuItem.swift \
+            packages/LoomNative/Sources/LoomNative/Support/System.swift packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
+            swiftc -frontend -parse "$f"
+          done
+          git grep -n -i -E "appcenter|MSCrashes" -- Telegram-Mac/app packages/*/Sources | head -5 || true
+      # The key comes last and only into this file; it is never printed.
+      - name: Key
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: python3 telenok/mac/apply.py src --key
+      - uses: actions/cache/restore@v4
+        with:
+          path: src/core-xprojects/*/build
+          key: frameworks-46a3378ec0
+      - name: Native libraries
+        run: |
+          cd src
+          set -o pipefail
+          time bash scripts/configure_frameworks.sh > ../frameworks.log 2>&1 || { grep -n -m 20 -E "error:|fatal|FAILED" ../frameworks.log; tail -40 ../frameworks.log; exit 1; }
+          grep build-timing ../frameworks.log
+      - name: App
+        run: |
+          cd src
+          set -o pipefail
+          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
+            -destination 'platform=macOS,arch=x86_64' -derivedDataPath ../dd \
+            ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -IDEBuildingContinueBuildingAfterErrors=YES build \
+            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; exit 1; }
+          find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
+      - name: Launch to the login screen
+        run: |
+          APP="$PWD/dd/Build/Products/Debug/Telenok.app"
+          bash telenok/mac/stand/sign.sh "$APP" 2>&1 | tail -2
+          PLATES=1 BLUE=1 NATIVE=1 bash telenok/mac/shots.sh "$APP" shots
+      - name: Addresses as they were
+        run: git config --global --unset-all url."https://github.com/".insteadOf
+      - name: Chats on the stand
+        run: bash telenok/mac/stand/all.sh "$PWD/dd/Build/Products/Debug/Telenok.app" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs
+          path: |
+            frameworks.log
+            shots
+            submodules.txt
