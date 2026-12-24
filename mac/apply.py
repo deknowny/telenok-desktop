@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns a checkout of Telegram-macOS 13.2 (ec221d8560) into Telenok: name, icon, theme, bubbles, no Telegram updates.
+"""Turns a checkout of Telegram-macOS 13.2 (ec221d8560) into Telenok: name, icon, theme, bubbles, plates, no Telegram updates.
 
     apply.py <checkout>        applies everything; fails when upstream's text is not what it expects
     apply.py <checkout> --key  writes TELENOK_API_ID / TELENOK_API_HASH from the environment, prints neither
@@ -141,13 +141,14 @@ Chat.Unsupported.MessageInfo Chat.Unsupported.BlockInfo PasscodeController.Text 
 EmptyChat.StorageUsage.CacheDesc EmptyChat.StorageUsage.CacheDescEmpty CrashOnLaunch.Information
 CrashRecovery.CheckingDetail CrashRecovery.Description CrashRecovery.Failed CrashRecovery.InstallingDetail
 CrashRecovery.Quit CrashRecovery.ResetInfo CrashRecovery.Title CrashRecovery.UpToDateDetail CrashRecovery.Update
-CrashReport.CardTitle""".split()
+CrashReport.CardTitle LiteMode.Key.liquidGlass.Title""".split()
 RUSSIAN = {
     "Login.QR.Title": "Вход в Телёнок по QR-коду",
     "1Xt-HY-uBw.title": "Телёнок", "uQy-DD-JDr.title": "Телёнок",
     "4sb-4s-VLi.title": "Завершить Телёнок", "5kV-Vb-QxS.title": "О приложении Телёнок",
     "Cag-YX-WT6.title": "Скрыть Телёнок", "StatusBar.Activate": "Показать Телёнок",
     "FastSettings.LockTelegram": "Заблокировать Телёнок",
+    "LiteMode.Key.liquidGlass.Title": "Стекло Telegram",
     "Passcode.SettingsViewController.LockTelegram": "Заблокировать Телёнок",
 }
 
@@ -168,6 +169,7 @@ def name():
           "    guard telenokKeys.contains(key) else {\n        return value\n    }\n"
           "    if language.hasPrefix(\"ru\") {\n"
           "        return telenokRussian[key] ?? value.replacingOccurrences(of: \"Telegram\", with: \"Телёнок\")\n    }\n"
+          "    if key == \"LiteMode.Key.liquidGlass.Title\" {\n        return \"Telegram Glass\"\n    }\n"
           "    return value.replacingOccurrences(of: \"Telegram\", with: \"Telenok\")\n}\n\n"
           "public func translate(key: String, _ args: [CVarArg]) -> String {"
           % (", ".join(swift(one) for one in ENGLISH),
@@ -240,6 +242,32 @@ def updates():
         file.write_text(text)
 
 
+def plates():
+    """Plates instead of Liquid Glass (OD-506), the iPhone's colours; upstream's own switch brings the glass back."""
+    edit("packages/InAppSettings/Sources/InAppSettings/BaseApplicationSettings.swift",
+         ("forKey: LiteMode.CodingKeys.liquidGlassEnabled)) ?? true", "forKey: LiteMode.CodingKeys.liquidGlassEnabled)) ?? false", 1),
+         ("keys: [LiteModeKey], liquidGlassEnabled: Bool = true)", "keys: [LiteModeKey], liquidGlassEnabled: Bool = false)", 1),
+         ("keys: LiteMode.allKeys, liquidGlassEnabled: true)", "keys: LiteMode.allKeys, liquidGlassEnabled: false)", 1))
+    # Before the settings are read (the login screen) there is no glass either.
+    edit("packages/TGUIKit/Sources/System.swift",
+         ("public static var liquidGlass: Bool = liquidGlassAvailable {", "public static var liquidGlass: Bool = false {", 1))
+    edit("packages/TGUIKit/Sources/LiquidGlassView.swift",
+         # forceBlur asks for a blur by name (over photos and video): it stays a blur.
+         ("            if newState.blurEnabled {\n", "            if newState.blurEnabled && forceBlur {\n", 1),
+         ("                solid.backgroundColor = presentation.colors.background\n",
+          "                solid.backgroundColor = LiquidGlassView.plate(presentation.colors)\n", 1),
+         ("            solid.layer?.backgroundColor = palette.background.cgColor\n",
+          "            solid.layer?.backgroundColor = LiquidGlassView.plate(palette).cgColor\n", 1),
+         ("? NSColor.white.withAlphaComponent(0.10)\n                : NSColor.black.withAlphaComponent(0.04)",
+          "? NSColor.white.withAlphaComponent(0.07)\n                : NSColor.black.withAlphaComponent(0.06)", 1),
+         ("effectView.layer?.borderWidth = 0.5", "effectView.layer?.borderWidth = 1.0 / System.backingScale", 1),
+         ("    private var usesGlass: Bool {\n",
+          "    // Telenok: the plate, as on the iPhone.\n"
+          "    private static func plate(_ colors: ColorPalette) -> NSColor {\n"
+          "        return colors.isDark ? NSColor(0x2c2c31) : NSColor(0xebebf0)\n    }\n\n"
+          "    private var usesGlass: Bool {\n", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -250,3 +278,4 @@ if __name__ == "__main__":
         identity()
         icon()
         updates()
+        plates()
