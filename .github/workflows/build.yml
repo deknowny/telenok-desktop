@@ -78,7 +78,7 @@ jobs:
       - name: Launch to the login screen
         run: |
           APP="$PWD/dd/Build/Products/Debug/Telenok.app"
-          codesign --force --deep --sign - "$APP" 2>&1 | tail -2
+          bash telenok/mac/stand/sign.sh "$APP" 2>&1 | tail -2
           PLATES=1 BLUE=1 NATIVE=1 bash telenok/mac/shots.sh "$APP" shots
       # The app itself has the key inside: only to the private repository, as Windows does.
       - name: Store the build privately

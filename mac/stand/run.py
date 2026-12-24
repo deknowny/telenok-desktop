@@ -20,7 +20,7 @@ import telenok_stand_showcase  # noqa: E402
 
 ADDRESSES = ("149.154.175.50", "149.154.167.50", "149.154.167.51", "95.161.76.100", "149.154.175.100",
              "149.154.167.91", "149.154.171.5")
-TIPS = ("Дальше", "Дальше >", "Дальше>", "Next Tip", "Next Tip >")  # The cards a new account is shown.
+TIPS = ("Тема оформления", "Оформление чата", "Дальше", "Дальше >", "Дальше>", "Next Tip", "Next Tip >")  # The cards a new account is shown.
 FORMS = ("zero", "one", "two", "few", "many", "other")
 BEGIN, END = b"-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA6LszBcC1LGzyr992", b"-----END RSA PUBLIC KEY-----"
 
@@ -96,7 +96,7 @@ def with_key(app, pem, target):
     print("Telegram's key replaced", changed, flush=True)
     if not changed:
         sys.exit("no key of Telegram in the app")
-    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(target)], check=True)
+    subprocess.run(["bash", str(Path(__file__).with_name("sign.sh")), str(target)], check=True)
 
 
 def fresh_mac(name):
@@ -190,12 +190,19 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(3)
         place = await window("get (position of window 1) & (size of window 1)")
         print(name, kind, "window", place, flush=True)
-        if len(place.split(", ")) == 4 and await asyncio.to_thread(find, *TIPS):
+        for _ in range(3):
+            if len(place.split(", ")) != 4 or not await asyncio.to_thread(find, *TIPS):
+                break
             x, y, wide, _ = map(int, place.split(", "))
+            print(name, kind, "a tip is closed", flush=True)
             subprocess.run(["cliclick", "c:%d,%d" % (x + wide - 32, y + 32)], check=False)
+            await asyncio.sleep(2)
         subprocess.run(["cliclick", "m:5,500"], check=False)
         await asyncio.sleep(3)
         await shot("list-" + kind)
+        circles = subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "circles"), str(out / ("%s-list-%s.png" % (name, kind)))],
+                                 capture_output=True, text=True, check=False).stdout.strip()
+        print(name, kind, "circles", circles or "not counted", flush=True)
         done = await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
         subprocess.run(["cliclick", "m:5,500"], check=False)
