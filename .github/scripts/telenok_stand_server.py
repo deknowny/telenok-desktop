@@ -425,7 +425,7 @@ class Telegram:
         name = "?"
         try:
             query = self.schema.read(Reader(body))
-            while isinstance(query.get("query"), dict):
+            while isinstance(query.get("query"), dict):  # An inline bot's query is a string.
                 query = query["query"]
             name = query["_"]
             method = getattr(self, "on_" + name.replace(".", "_"), None)

@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dh_utils.h"
 #include "platform/platform_specific.h"
+#include "telenok/calls/telenok_call_invite_timeline.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/toast/toast.h"
 
@@ -469,6 +470,7 @@ void Instance::createCall(
 			refreshDhConfig();
 		}
 		_currentCallChanges.fire_copy(raw);
+		Telenok::Calls::InviteCallCreated(raw, video); // Telenok.
 	});
 	performer.callback(args.video, args.isConfirmed, performer);
 }
@@ -962,6 +964,12 @@ void Instance::hidePanelLayers() {
 	if (_currentGroupCallPanel) {
 		_currentGroupCallPanel->uiShow()->hideLayer();
 	}
+}
+
+std::shared_ptr<Ui::Show> Instance::currentCallShow() const { // Telenok.
+	return (_currentCallPanel && _currentCallPanel->isVisible())
+		? _currentCallPanel->uiShow()
+		: nullptr;
 }
 
 Call *Instance::currentCall() const {
