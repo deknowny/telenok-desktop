@@ -38,7 +38,7 @@ CSS = """
 .av{border-radius:50%;color:#fff;font-weight:600;display:grid;place-items:center;flex:none}.calm .av{filter:saturate(.8) brightness(.93)}.light .av{filter:none}
 .row .av{position:absolute;left:10px;top:10px;width:50px;height:50px;font-size:20px}
 .n,.x,.d{position:absolute;white-space:nowrap}.n{left:70px;top:10px;font:500 14px/18px -apple-system,Inter,sans-serif}
-.x{left:70px;right:44px;top:30px;color:var(--sec);overflow:hidden;text-overflow:ellipsis}.d{right:10px;top:10px;font-size:12px;color:var(--sec)}
+.x{left:70px;right:12px;top:30px;color:var(--sec);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.hb .x{right:44px}.d{right:10px;top:10px;font-size:12px;color:var(--sec)}
 .b{position:absolute;right:10px;bottom:12px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--ub);color:var(--uf);font:500 11.5px/20px -apple-system,Inter,sans-serif;text-align:center}.b.mu{background:var(--mb);color:#fff}
 .sel:before{content:"";position:absolute;inset:3px 4px 4px;border-radius:14px;background:var(--sel)}.sel:after,.pre:after{display:none}.sel .n{color:var(--selt)}.sel .x,.sel .d{color:var(--sels)}
 .fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,color-mix(in srgb,var(--list) 60%,transparent) 55%,color-mix(in srgb,var(--list) 72%,transparent))}
@@ -70,7 +70,7 @@ def rows():
     o = ""
     for i, (n, l, c, t, x, b) in enumerate(CH):
         k = " sel" if i == 0 else ""
-        o += f'<div class="row{k}">{av(l,c)}<span class="n">{n}</span><span class="x">{x}</span><span class="d">{t}</span>' + (f'<span class="b{" mu" if n=="Работа" else ""}">{b}</span>' if b else "") + "</div>"
+        o += f'<div class="row{k}{" hb" if b else ""}">{av(l,c)}<span class="n">{n}</span><span class="x">{x}</span><span class="d">{t}</span>' + (f'<span class="b{" mu" if n=="Работа" else ""}">{b}</span>' if b else "") + "</div>"
     return f'<div class="rows">{o}</div>'
 def desk(v, th):
     t = T["now" if v == "now" else th]; px = 84 if v == "3" else 8; cls = f'{"" if v=="now" else "calm"} {th}'
