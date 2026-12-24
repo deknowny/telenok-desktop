@@ -102,6 +102,9 @@ try {
     Write-Host "window $h after $([int]($WindowTimeout - ($deadline - (Get-Date)).TotalSeconds)) s"
     Start-Sleep -Seconds 8   # first paint, animations
     Focus-Window $h
+    # 01-start.png is the proof that the app works: the workflow is red without it.
+    $proc.Refresh()
+    if ($proc.HasExited) { throw "Telenok exited with code $($proc.ExitCode) after its window opened" }
     Save-Screen '01-start'
 
     # The log-in column's menu button, under the title bar.
