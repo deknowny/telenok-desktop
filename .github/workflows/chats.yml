@@ -37,7 +37,7 @@ jobs:
       - name: Chats
         run: |
           set +e; source mac/desktop.sh shots; set -e
-          bash mac/stand/all.sh "$RUNNER_TEMP/app/Telenok.app" shots
+          SIGN_IN=1 bash mac/stand/all.sh "$RUNNER_TEMP/app/Telenok.app" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

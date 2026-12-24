@@ -57,6 +57,8 @@ screens() {
   if kill -0 $pid 2>/dev/null; then echo "$name alive at the end"; else echo "$name exited"; tail -40 "$out/$name.log"; fi
   kill $pid 2>/dev/null; sleep 3
 }
+# Another app alone: ONLY=<name>, for a version of Telegram's own.
+if [ -n "${ONLY:-}" ]; then screens "$ONLY" "$app/Contents/MacOS/Telegram"; exit 0; fi
 screens telenok "$app/Contents/MacOS/Telenok"
 cp ~/Library/Logs/DiagnosticReports/Telenok* "$out/" 2>/dev/null
 # The same app in Telegram's own blue.
