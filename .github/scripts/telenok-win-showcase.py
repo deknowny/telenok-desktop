@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""One large picture of a stored Windows build in Russian, with the stand's server as Telegram.
+
+usage: telenok-win-showcase.py <Telenok.exe> <sources> <work folder> <out dir> <ru.strings>
+"""
+import asyncio
+import ctypes
+from ctypes import wintypes
+import importlib.util
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import telenok_stand_showcase  # noqa: E402
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def larger_screen():
+    """1920x1080 when the machine's screen can."""
+    script = ("Set-DisplayResolution -Width 1920 -Height 1080 -Force")
+    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=60)
+    time.sleep(3)
+    user = ctypes.windll.user32
+    user.SetProcessDPIAware()
+    return user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+
+
+async def run(exe, sources, folder, out, russian):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("only for a runner of CI")
+    enter, stand = load("telenok-win-enter"), load("telenok-call-window")
+    folder.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    text = (sources / "Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp").read_text(encoding="utf-8")
+    prime = int("".join(re.findall(r"0x([0-9A-F]{2})\b", text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
+    telegram = telenok_stand_showcase.Telegram(
+        (sources / "Telegram/SourceFiles/mtproto/scheme/api.tl").read_text(encoding="utf-8"), prime, lambda: [],
+        lambda line: print("server:", line, flush=True), russian=telenok_stand_showcase.strings(russian))
+    await asyncio.start_server(telegram.serve, "0.0.0.0", 443)
+    width, height = await asyncio.to_thread(larger_screen)
+    print("screen %dx%d" % (width, height), flush=True)
+    large = width >= 1600
+
+    app = folder / "Telenok.exe"
+    stand.with_key(exe, sources, telegram.pem, app)
+    data = folder / "data"
+    data.mkdir()
+    process = subprocess.Popen([str(app), "-noupdate", "-scale", "150" if large else "100", "-workdir", str(data)])
+    screen = enter.Screen(process, out)
+
+    async def press(*texts, seconds=40):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            place = await asyncio.to_thread(screen.place, *texts)
+            if place:
+                await asyncio.to_thread(screen.click, place)
+                await asyncio.sleep(3)
+                return
+            if process.poll() is not None:
+                raise enter.Failed("the app ended with %s" % process.returncode)
+            await asyncio.sleep(0.3)
+        raise enter.Failed("the app does not show %s" % " / ".join(texts))
+
+    try:
+        await press(telegram.russian["lng_switch_to_this"]["value"], seconds=90)
+        await asyncio.to_thread(screen.shot, "start")
+        await press(telegram.russian["lng_start_msgs"]["value"], "Начать общение", "Start Messaging")
+        end = time.monotonic() + 40
+        while not any(one["event"] == "entered" for one in telegram.events):
+            if time.monotonic() > end:
+                raise enter.Failed("nobody has entered")
+            await asyncio.sleep(0.3)
+        await asyncio.sleep(5)
+        window = await asyncio.to_thread(screen.window)
+        area = (60, 30, 1560, 980) if large else (10, 10, 1004, 700)
+        ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, *area, 0x0004)
+        await asyncio.sleep(3)
+        await asyncio.to_thread(screen.shot, "chats")
+        await press("Лена")
+        try:
+            await press("Отключить", "Disable", seconds=6)
+            await press("Отключить", "Disable", seconds=4)  # A question may follow.
+        except enter.Failed as error:
+            print(error, flush=True)
+        ctypes.windll.user32.SetCursorPos(width - 5, height // 2)
+        await asyncio.sleep(2)
+        await asyncio.to_thread(screen.shot, "russian-chat")
+        box = (await asyncio.to_thread(screen.window)).rectangle()
+        from PIL import ImageGrab
+        ImageGrab.grab(bbox=(box.left, box.top, box.right, box.bottom)).save(out / "windows.png")
+    except enter.Failed as failure:
+        print("FAIL", failure, flush=True)
+        await asyncio.to_thread(screen.shot, "failed")
+        for name, _ in await asyncio.to_thread(lambda: list(screen.nodes())[:60]):
+            print("  on the screen:", name[:80].replace("\n", " | "), flush=True)
+        return 1
+    finally:
+        if process.poll() is None:
+            process.kill()
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 6:
+        sys.exit(__doc__)
+    sys.exit(asyncio.run(run(*map(Path, sys.argv[1:]))))

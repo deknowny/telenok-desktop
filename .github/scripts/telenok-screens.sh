@@ -64,7 +64,11 @@ click() {   # x y relative to the window
 
 shot 01-start
 
-click 750 59                        # "Settings" of the first screen
+xdotool key --window "$WIN" Return  # the QR screen
+sleep 8
+shot 04-next
+
+click 750 59                        # "Settings": the QR screen has it, the start one does not
 sleep 3
 shot 02-settings
 click 349 146                       # "Language"
@@ -75,10 +79,6 @@ sleep 2
 xdotool key --window "$WIN" Escape
 sleep 2
 shot 03-settings-closed
-
-xdotool key --window "$WIN" Return
-sleep 8
-shot 04-next
 
 kill "$PID" 2>/dev/null
 sleep 2

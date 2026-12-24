@@ -440,6 +440,8 @@ class Telegram:
             else:
                 answer = self.schema.write(result)
         except Late as late:
+            # As Telegram does: after 4 s of silence the app connects anew and sends the request again.
+            self.send(session, struct.pack("<IIIQ", 0x62D6B459, VECTOR, 1, number), False)
             answer = struct.pack("<IQ", RPC_RESULT, number) + self.schema.write(late.result)
             asyncio.get_running_loop().call_later(late.seconds, self.send, session, answer)
             return
@@ -574,11 +576,18 @@ class Telegram:
 
     def on_auth_exportLoginToken(self, session, query):
         permanent = session.key.permanent
+        if permanent.person is None and not self.waiting:
+            return {"_": "auth.loginToken", "expires": int(time.time()) + 600, "token": b"stand"}
         if permanent.person is None:
             permanent.person = self.waiting.pop(0)
             self.event("entered", person=permanent.person)
         return {"_": "auth.loginTokenSuccess", "authorization": {
             "_": "auth.authorization", "user": self.user(permanent.person, permanent.person)}}
+
+    def on_auth_sendCode(self, session, query):
+        """Nobody enters by a number here, the number itself is what is checked."""
+        self.event("number", number=query["phone_number"])
+        raise RpcError("PHONE_NUMBER_INVALID")
 
     def on_updates_getState(self, session, query):
         self.me(session)
