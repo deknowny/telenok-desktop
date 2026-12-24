@@ -63,6 +63,29 @@ def with_key(app, pem, target):
     subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(target)], check=True)
 
 
+def fresh_mac(name):
+    """No keychain items or settings of the app signed before: a new signature is asked for a password over them."""
+    chain = Path(os.environ["RUNNER_TEMP"]) / (name + ".keychain-db")
+    for command in (["create-keychain", "-p", "", chain], ["set-keychain-settings", chain],
+                    ["unlock-keychain", "-p", "", chain], ["list-keychains", "-d", "user", "-s", chain],
+                    ["default-keychain", "-d", "user", "-s", chain]):
+        subprocess.run(["security", *map(str, command)], check=True)
+    groups = Path.home() / "Library/Group Containers"
+    for one in groups.glob("*me.telenok.app*") if groups.is_dir() else ():
+        one.rename(Path(os.environ["RUNNER_TEMP"]) / ("before-%s-%s" % (name, one.name)))
+        print("put away", one.name, flush=True)
+
+
+def click(*texts):
+    """Click on a text seen on the screen."""
+    found = subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "find-text"), *texts], capture_output=True, text=True,
+                           check=False).stdout.split()
+    print("click", texts, found, flush=True)
+    if found:
+        subprocess.run(["cliclick", "c:%s,%s" % tuple(found)], check=False)
+    return bool(found)
+
+
 def script(text):
     done = subprocess.run(["osascript", "-e", text], capture_output=True, text=True, check=False)
     if done.returncode:
@@ -83,12 +106,14 @@ async def run(app, scheme, prime, russian, out, name):
     for one in ADDRESSES:
         subprocess.run(["sudo", "ifconfig", "lo0", "alias", one, "255.255.255.255"], check=True)
     server = await asyncio.start_server(telegram.serve, "0.0.0.0", 443)
+    fresh_mac(name)
     target = Path(os.environ["RUNNER_TEMP"]) / ("stand-" + name) / app.name
     target.parent.mkdir(parents=True)
     with_key(app, telegram.pem, target)
     binary = next(one for one in (target / "Contents/MacOS").iterdir() if one.name in ("Telenok", "Telegram"))
     process = subprocess.Popen([str(binary), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
                                stdout=(out / (name + "-app.log")).open("w"), stderr=subprocess.STDOUT)
+    entered = opened = False
     window = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
 
     async def shot(what):
@@ -110,16 +135,16 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(12)
         await asyncio.to_thread(script, window + "set frontmost to true")
         await shot("chats-1-start")
+        if await asyncio.to_thread(click, "Русский"):  # The offer of a language, over everything.
+            await asyncio.sleep(1)
+            await asyncio.to_thread(click, "OK", "ОК")
+            await asyncio.sleep(6)
         for what in ("set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
             await asyncio.to_thread(script, window + what)
-        await asyncio.sleep(3)
+        await asyncio.sleep(4)
         await shot("chats-2-list")
-        place = await asyncio.to_thread(script, window + "get (position of window 1) & (size of window 1)")
-        print(name, "window", place, flush=True)
-        x, y, _, _ = map(int, place.split(", "))
-        for down in (125, 160):  # The first chat of the list, with the search above it or a tip.
-            subprocess.run(["cliclick", "c:%d,%d" % (x + 150, y + down)], check=False)
-            await asyncio.sleep(4)
+        opened = await asyncio.to_thread(click, "Лена")
+        await asyncio.sleep(4)
         subprocess.run(["cliclick", "m:5,500"], check=False)
         await asyncio.sleep(2)
         await shot("chats-3-light")
@@ -130,7 +155,7 @@ async def run(app, scheme, prime, russian, out, name):
         print(name, "unanswered", telegram.unanswered, flush=True)
         process.kill()
         server.close()
-    return 0 if entered else 1
+    return 0 if entered and opened else 1
 
 
 if __name__ == "__main__":
