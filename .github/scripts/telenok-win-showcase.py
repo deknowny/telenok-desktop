@@ -194,8 +194,8 @@ async def run(exe, sources, folder, out, russian):
         window = await asyncio.to_thread(screen.window)
         ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, 200, 150, 1040, 720, 0x0004)
         await asyncio.sleep(3)
-        # The first click only activates the window.
-        await asyncio.to_thread(screen.click, (500, 162))
+        # Telegram Desktop opens its settings after such a restart, a click beside them closes them.
+        await asyncio.to_thread(screen.click, (240, 590))
         await asyncio.sleep(1)
         await press("Лена")
         await away()
