@@ -1211,6 +1211,8 @@ async def run(binary, sources, folder, out, mode="run"):
         await away()
         screen.shot("telegram-light")
         await night()
+        await press("Лена")  # Escape has closed the chat too.
+        await away()
         screen.shot("telegram-dark")
 
     if mode == "numbers":
