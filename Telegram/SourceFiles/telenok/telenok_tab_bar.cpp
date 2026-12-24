@@ -182,7 +182,6 @@ void TabBar::refreshBadge() {
 	const auto owner = &_controller->session().data();
 	const auto count = owner->unreadBadge();
 	_badge = (count > 0) ? Lang::FormatCountToShort(count).string : QString();
-	_badgeMuted = owner->unreadBadgeMuted();
 }
 
 QString TabBar::chatsTitle() const {
@@ -393,13 +392,19 @@ void TabBar::paintChats(QPainter &p, QRect rect, QColor accent) {
 }
 
 void TabBar::paintBadge(QPainter &p, QRect rect) {
+	// As on iPhone: always the accent, also when all the chats are muted, and
+	// the count reads on it by its lightness.
+	const auto accent = st::windowActiveTextFg->c;
+	const auto light = (0.299 * accent.redF()
+		+ 0.587 * accent.greenF()
+		+ 0.114 * accent.blueF()) > 0.6;
 	const auto &font = st::telenokTabBarBadgeFont;
 	const auto radius = rect.height() / 2.;
 	p.setPen(Qt::NoPen);
-	p.setBrush(_badgeMuted ? st::dialogsUnreadBgMuted : st::dialogsUnreadBg);
+	p.setBrush(accent);
 	p.drawRoundedRect(rect, radius, radius);
 	p.setFont(font);
-	p.setPen(st::dialogsUnreadFg);
+	p.setPen(light ? Qt::black : Qt::white);
 	p.drawText(rect, _badge, style::al_center);
 }
 
