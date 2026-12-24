@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "telenok/telenok_look.h"
 
 namespace Telenok {
 namespace {
@@ -17,7 +18,7 @@ constexpr auto kPref = "telenok_bubble_tails";
 // Read for every painted bubble, so the preference is looked up once.
 [[nodiscard]] rpl::variable<bool> &Shown() {
 	static auto result = rpl::variable<bool>(
-		Core::App().settings().readPref<bool>(kPref));
+		TelegramLook() || Core::App().settings().readPref<bool>(kPref));
 	return result;
 }
 

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_chat.h"
 
 #include "telenok/telenok_bubble_tails.h"
+#include "telenok/telenok_look.h"
 #include "telenok/telenok_tab_bar.h"
 
 #include "base/platform/base_platform_info.h"
@@ -721,6 +722,23 @@ void ChooseFromFile(
 		crl::guard(parent, callback));
 }
 
+void BuildLookSection(SectionBuilder &builder) { // Telenok.
+	const auto controller = builder.controller();
+	const auto highlights = builder.highlights();
+
+	builder.add([controller, highlights](const WidgetContext &ctx) {
+		SetupLook(controller, ctx.container.get(), highlights);
+		return SectionBuilder::WidgetToAdd{};
+	}, [] {
+		return SearchEntry{
+			.id = u"chat/look"_q,
+			.title = tr::lng_telenok_look(tr::now),
+			.keywords = { u"look"_q, u"telegram"_q, u"appearance"_q },
+			.icon = { &st::menuIconPalette },
+		};
+	});
+}
+
 void BuildThemeOptionsSection(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	const auto highlights = builder.highlights();
@@ -786,27 +804,29 @@ void BuildThemeSettingsSection(SectionBuilder &builder) {
 		};
 	});
 
-	builder.add(nullptr, [] {
-		return SearchEntry{
-			.id = u"chat/bubble-tails"_q,
-			.title = tr::lng_telenok_bubble_tails(tr::now),
-			.keywords = { u"bubble"_q, u"tail"_q, u"message"_q },
-			.checkIcon = Telenok::BubbleTails()
-				? SearchEntryCheckIcon::Checked
-				: SearchEntryCheckIcon::Unchecked,
-		};
-	});
+	if (!Telenok::TelegramLook()) {
+		builder.add(nullptr, [] {
+			return SearchEntry{
+				.id = u"chat/bubble-tails"_q,
+				.title = tr::lng_telenok_bubble_tails(tr::now),
+				.keywords = { u"bubble"_q, u"tail"_q, u"message"_q },
+				.checkIcon = Telenok::BubbleTails()
+					? SearchEntryCheckIcon::Checked
+					: SearchEntryCheckIcon::Unchecked,
+			};
+		});
 
-	builder.add(nullptr, [] {
-		return SearchEntry{
-			.id = u"chat/telegram-tab-bar"_q,
-			.title = tr::lng_telenok_telegram_tab_bar(tr::now),
-			.keywords = { u"tab"_q, u"bar"_q, u"calls"_q },
-			.checkIcon = Telenok::TelegramTabBar()
-				? SearchEntryCheckIcon::Checked
-				: SearchEntryCheckIcon::Unchecked,
-		};
-	});
+		builder.add(nullptr, [] {
+			return SearchEntry{
+				.id = u"chat/telegram-tab-bar"_q,
+				.title = tr::lng_telenok_telegram_tab_bar(tr::now),
+				.keywords = { u"tab"_q, u"bar"_q, u"calls"_q },
+				.checkIcon = Telenok::TelegramTabBar()
+					? SearchEntryCheckIcon::Checked
+					: SearchEntryCheckIcon::Unchecked,
+			};
+		});
+	}
 
 	builder.add(nullptr, [] {
 		return SearchEntry{
@@ -1249,6 +1269,7 @@ void BuildSupportSection(SectionBuilder &builder) {
 }
 
 void BuildChatSectionContent(SectionBuilder &builder) {
+	BuildLookSection(builder);
 	BuildThemeOptionsSection(builder);
 	BuildThemeSettingsSection(builder);
 	BuildCloudThemesSection(builder);
@@ -2359,6 +2380,66 @@ void SetupDefaultThemes(
 	Ui::AddSkip(container);
 }
 
+void SetupLook(
+		not_null<Window::SessionController*> controller,
+		not_null<Ui::VerticalLayout*> container,
+		HighlightRegistry *highlights) {
+	Ui::AddSkip(container, st::settingsPrivacySkip);
+	const auto title = Ui::AddSubsectionTitle(
+		container,
+		tr::lng_telenok_look());
+	if (highlights) {
+		highlights->push_back({ u"chat/look"_q, {
+			title.get(),
+			SubsectionTitleHighlight(),
+		} });
+	}
+	Ui::AddSkip(container, st::settingsSendTypeSkip);
+
+	const auto shown = Telenok::TelegramLook();
+	const auto was = Telenok::TelegramLookChosen();
+	const auto group = std::make_shared<Ui::RadiobuttonGroup>(was ? 1 : 0);
+	const auto add = [&](int value, const QString &label) {
+		container->add(
+			object_ptr<Ui::Radiobutton>(
+				container,
+				group,
+				value,
+				label,
+				st::settingsSendType),
+			st::settingsSendTypePadding);
+	};
+	add(0, tr::lng_telenok_look_telenok(tr::now));
+	add(1, tr::lng_telenok_look_telegram(tr::now));
+
+	const auto raw = group.get(); // The buttons in the container own it.
+	group->setChangedCallback([=](int value) {
+		const auto telegram = (value == 1);
+		if (telegram == Telenok::TelegramLookChosen()) {
+			return;
+		} else if (telegram == shown) { // The restart was put off.
+			Telenok::SetTelegramLook(telegram);
+			Local::writeSettings();
+			return;
+		}
+		controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_settings_need_restart(),
+			.confirmed = [=] {
+				Telenok::SetTelegramLook(telegram);
+				Local::writeSettings();
+				Core::Restart();
+			},
+			.cancelled = crl::guard(container, [=](Fn<void()> close) {
+				raw->setValue(Telenok::TelegramLookChosen() ? 1 : 0);
+				close();
+			}),
+			.confirmText = tr::lng_settings_restart_now(),
+		}));
+	});
+	Ui::AddSkip(container, st::settingsCheckboxesSkip);
+	Ui::AddDividerText(container, tr::lng_telenok_look_about());
+}
+
 void SetupThemeOptions(
 		not_null<Window::SessionController*> controller,
 		not_null<Ui::VerticalLayout*> container,
@@ -2592,6 +2673,11 @@ void SetupThemeSettings(
 			u"chat/font"_q,
 			{ fontButton.get(), { .rippleShape = true } },
 		});
+	}
+
+	if (Telenok::TelegramLook()) {
+		Ui::AddSkip(container, st::settingsCheckboxesSkip);
+		return;
 	}
 
 	Ui::AddSkip(container, st::settingsCheckboxesSkip);

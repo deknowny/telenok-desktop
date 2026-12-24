@@ -9488,6 +9488,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_telenok_connecting_title" = "Telenok is butting through";
 "lng_telenok_connecting_about" = "Trying ways to connect";
 "lng_telenok_bubble_tails" = "Message tails";
+"lng_telenok_look" = "Look";
+"lng_telenok_look_telenok" = "Telenok";
+"lng_telenok_look_telegram" = "As in Telegram";
+"lng_telenok_look_about" = "“As in Telegram” is the usual colors, sizes and messages of Telegram Desktop, without the bar at the bottom. Themes, wallpapers and the scale can be changed in both.";
 "lng_telenok_telegram_tab_bar" = "Telegram Tab Bar";
 "lng_telenok_calls_tab" = "Show Calls Tab";
 "lng_telenok_tab_chats" = "Chats";
