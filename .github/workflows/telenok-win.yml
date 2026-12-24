@@ -8,10 +8,15 @@ name: Telenok Windows.
 #   the time limit, so a re-run continues from the last finished library.
 # - Artifact: Telenok.exe and Telenok-win-x64.zip with sha256 sums; screenshots
 #   of the screens before login (.github/scripts/telenok-screens.ps1).
-# - Manual start only (workflow_dispatch).
+# - Starts by hand (workflow_dispatch) or by a label of a pull request.
 
 on:
   workflow_dispatch:
+  # A branch started by hand doesn't see the libraries of another branch and builds
+  # them for hours. A pull request sees the ones of its base: label it "windows".
+  pull_request:
+    types: [labeled]
+    branches: [claude-desktop-parity-2212]
 
 concurrency:
   group: telenok-win-${{ github.ref }}
@@ -25,6 +30,7 @@ jobs:
 
   windows:
     name: Windows x64 Release
+    if: github.event_name != 'pull_request' || github.event.label.name == 'windows'
     runs-on: windows-latest
     timeout-minutes: 360
 
