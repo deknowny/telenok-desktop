@@ -112,7 +112,15 @@ jobs:
           key: telenok-call-window-ccache-${{ github.run_id }}
 
   call:
-    name: Call by the windows
+    name: By the windows, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: call
+            command: run
+          - what: invite
+            command: invite
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -164,7 +172,7 @@ jobs:
           sleep 2
           openbox > /opt/out/openbox.log 2>&1 &
           exec /usr/bin/python3 /opt/src/.github/scripts/telenok-call-window.py \
-            run /opt/src/app/Telenok /opt/src /opt/stand /opt/out
+            ${{ matrix.command }} /opt/src/app/Telenok /opt/src /opt/stand /opt/out
           END
           # sudo here keeps the runner's own XDG folders, closed to the other user.
           sudo -u stand -H env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
@@ -175,5 +183,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: call-window
+          name: ${{ matrix.what }}-window
           path: /opt/out
