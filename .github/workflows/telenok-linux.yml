@@ -198,7 +198,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEEP: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          gh cache list -R "$GITHUB_REPOSITORY" --key telenok-linux-ccache- --limit 100 --json id,key \
+          gh cache list -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key telenok-linux-ccache- --limit 100 --json id,key \
             --jq ".[] | select(.key | endswith(\"-$KEEP\") | not) | .id" |
           while read -r id; do echo "delete cache $id"; gh cache delete "$id" -R "$GITHUB_REPOSITORY"; done
 
@@ -251,6 +251,10 @@ jobs:
           done
           xvfb-run -a -s "-screen 0 1280x800x24" \
             .github/scripts/telenok-screens.sh "$RUNNER_TEMP/Telenok" screens
+
+      # A click that misses must not fail the build, an app that does not start must.
+      - name: The app opens its window.
+        run: test -s screens/01-start.png || { echo "::error::Telenok did not open its window, see Screenshots"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         name: Upload screenshots.
