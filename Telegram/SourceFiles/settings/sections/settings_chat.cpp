@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
 
+#include "telenok/telenok_attach_invite.h"
 #include "telenok/telenok_bubble_tails.h"
 #include "telenok/telenok_look.h"
 #include "telenok/telenok_tab_bar.h"
@@ -2675,12 +2676,25 @@ void SetupThemeSettings(
 		});
 	}
 
+	Ui::AddSkip(container, st::settingsCheckboxesSkip);
+	const auto invite = container->add(
+		object_ptr<Ui::Checkbox>(
+			container,
+			tr::lng_telenok_attach_invite_show(tr::now),
+			Telenok::AttachInviteShown(),
+			st::settingsCheckbox),
+		st::settingsCheckboxPadding);
+	invite->checkedChanges(
+	) | rpl::on_next([](bool checked) {
+		Telenok::SetAttachInviteShown(checked);
+		Core::App().saveSettingsDelayed();
+	}, invite->lifetime());
+
 	if (Telenok::TelegramLook()) {
 		Ui::AddSkip(container, st::settingsCheckboxesSkip);
 		return;
 	}
 
-	Ui::AddSkip(container, st::settingsCheckboxesSkip);
 	const auto tails = container->add(
 		object_ptr<Ui::Checkbox>(
 			container,

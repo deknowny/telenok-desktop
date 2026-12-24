@@ -175,6 +175,16 @@ std::optional<InviteCopies> InviteCopies::Parse(const QByteArray &json) {
 			.id = id.toString(),
 			.weight = int(*weight),
 		};
+		const auto every = InviteInteger(
+			entry.value(QLatin1String("chat_line_every_messages")));
+		const auto hours = InviteInteger(
+			entry.value(QLatin1String("chat_line_min_hours")));
+		if (every && *every <= 10'000) {
+			variant.line.everyMessages = int(*every);
+		}
+		if (hours && *hours <= 24 * 365) {
+			variant.line.minSeconds = int(*hours) * 3600;
+		}
 		const auto map = languages.toObject();
 		for (auto i = map.begin(); i != map.end(); ++i) {
 			auto copy = ParseCopy(i.value());
@@ -193,6 +203,29 @@ std::optional<InviteCopies> InviteCopies::Parse(const QByteArray &json) {
 	return result;
 }
 
+const InviteCopies::Variant *InviteCopies::variant(
+		uint64_t accountId) const {
+	auto bucket = Bucket(accountId);
+	for (const auto &variant : _variants) {
+		if (bucket < variant.weight) {
+			return &variant;
+		}
+		bucket -= variant.weight;
+	}
+	return nullptr;
+}
+
+ChatLineRules InviteCopies::chatLine(uint64_t accountId) const {
+	const auto found = variant(accountId);
+	return found ? found->line : ChatLineRules();
+}
+
+bool ChatLineRules::due(int64_t now, int64_t previous, int after) const {
+	return (everyMessages > 0)
+		&& (!previous
+			|| (after >= everyMessages && now - previous >= minSeconds));
+}
+
 std::optional<InviteCopy> InviteCopies::copy(
 		uint64_t accountId,
 		const QString &language) const {
@@ -202,24 +235,20 @@ std::optional<InviteCopy> InviteCopies::copy(
 		|| (base == QLatin1String("uk"))
 		|| (base == QLatin1String("be"))
 		|| (base == QLatin1String("kk"));
-	auto bucket = Bucket(accountId);
-	for (const auto &variant : _variants) {
-		if (bucket >= variant.weight) {
-			bucket -= variant.weight;
-			continue;
-		}
-		for (const auto &key : {
-			locale,
-			base,
-			cyrillic ? QStringLiteral("ru") : base,
-			QStringLiteral("en"),
-		}) {
-			const auto i = variant.languages.find(key);
-			if (i != variant.languages.end()) {
-				return i->second;
-			}
-		}
+	const auto found = variant(accountId);
+	if (!found) {
 		return std::nullopt;
+	}
+	for (const auto &key : {
+		locale,
+		base,
+		cyrillic ? QStringLiteral("ru") : base,
+		QStringLiteral("en"),
+	}) {
+		const auto i = found->languages.find(key);
+		if (i != found->languages.end()) {
+			return i->second;
+		}
 	}
 	return std::nullopt;
 }
@@ -236,6 +265,18 @@ QString InviteFailed(bool russian) {
 	return russian
 		? QStringLiteral("Не удалось отправить приглашение.")
 		: QStringLiteral("Couldn\u2019t send the invitation.");
+}
+
+QString ChatLineText(bool russian, const QString &name) {
+	return name + (russian
+		? QStringLiteral(" пока не в Телёнке")
+		: QStringLiteral(" isn't on Telenok yet"));
+}
+
+QString ChatLineButton(bool russian) {
+	return russian
+		? QStringLiteral("Пригласить в Телёнок")
+		: QStringLiteral("Invite to Telenok");
 }
 
 QString InviteQuery(bool russian, const QString &start) {

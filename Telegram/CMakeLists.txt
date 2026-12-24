@@ -2215,6 +2215,8 @@ PRIVATE
     telenok/calls/telenok_call_invite_timeline.h
     telenok/calls/telenok_call_invite_view.cpp
     telenok/calls/telenok_call_invite_view.h
+    telenok/calls/telenok_chat_invite_line.cpp
+    telenok/calls/telenok_chat_invite_line.h
     telenok/calls/telenok_call_relay.cpp
     telenok/calls/telenok_call_relay.h
     telenok/calls/telenok_call_relay_rules.cpp
@@ -2225,6 +2227,8 @@ PRIVATE
     telenok/net/telenok_local_router.h
     telenok/net/telenok_router_watch.cpp
     telenok/net/telenok_router_watch.h
+    telenok/telenok_attach_invite.cpp
+    telenok/telenok_attach_invite.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp

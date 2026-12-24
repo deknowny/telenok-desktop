@@ -76,6 +76,12 @@ void Show(not_null<UserData*> user, object_ptr<Ui::BoxContent> box) {
 
 } // namespace
 
+ChatLineRules CurrentChatLineRules(uint64 accountId) {
+	const auto kept = InviteCopies::Parse(
+		Core::App().settings().readPref<QByteArray>(kCopyPref));
+	return kept ? kept->chatLine(accountId) : ChatLineRules();
+}
+
 void RefreshInviteCopy() {
 	static auto Asked = crl::time(0);
 	static const auto Network = new QNetworkAccessManager(

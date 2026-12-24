@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/calls/telenok_call_invite_copy.h"
 #include "telenok/calls/telenok_call_invite_rules.h"
 #include "telenok/calls/telenok_call_invite_view.h"
+#include "telenok/calls/telenok_chat_invite_line.h"
 #include "telenok/feed/telenok_feed_link.h"
 #include "telenok/telenok_server_sign_in.h"
 #include "ui/layers/show.h"
@@ -291,6 +292,24 @@ void Session::record(const QString &event) const {
 	}
 }
 
+// After any call, also an incoming one, when this device knows that the other
+// side is without Telenok.
+void AddLineAfter(not_null<::Calls::Call*> call) {
+	const auto user = call->user();
+	const auto weak = base::make_weak(&user->session());
+	call->lifetime().add([=] {
+		crl::on_main(weak, [=] {
+			const auto history = InviteHistory::FromSerialized(
+				weak->local().readPref<QByteArray>(InviteHistoryKey(
+					weak->userId().bare,
+					peerToUser(user->id).bare).toStdString()));
+			if (history.withoutTelenok && !Core::Quitting()) {
+				AddChatInviteLine(user);
+			}
+		});
+	});
+}
+
 class Timeline final : public base::has_weak_ptr {
 public:
 	using Call = ::Calls::Call;
@@ -369,7 +388,9 @@ void Timeline::created(not_null<Call*> call, bool video) {
 	if (call->conferenceInvite()) {
 		reset();
 		return;
-	} else if (call->state() == State::WaitingUserConfirmation) {
+	}
+	AddLineAfter(call);
+	if (call->state() == State::WaitingUserConfirmation) {
 		// The answer is here by the time the call is started.
 		Server::For(&call->user()->session()).assignment([](auto&&) {});
 		return;

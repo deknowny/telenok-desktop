@@ -17,6 +17,9 @@ namespace Telenok::Calls {
 // most once in five minutes. The last good ones are kept.
 void RefreshInviteCopy();
 
+struct ChatLineRules;
+[[nodiscard]] ChatLineRules CurrentChatLineRules(uint64 accountId);
+
 // The usual sheet: `reason` with the invitation. When it is shown and when the
 // server's rules are in its place: telenok_call_invite_timeline.h.
 void OfferInvite(not_null<UserData*> user, const QString &reason);

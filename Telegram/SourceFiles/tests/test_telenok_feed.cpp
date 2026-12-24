@@ -1363,6 +1363,33 @@ void CheckOpenFiles() {
 	Expect(Telenok::RaiseOpenFilesLimit(), "the system's answer");
 }
 
+void CheckChatLine() {
+	using namespace Telenok::Calls;
+	const auto rules = ChatLineRules();
+	const auto day = 24 * 3600;
+	Expect(rules.due(1000, 0, 0), u"first"_q);
+	Expect(!rules.due(1000 + day, 1000, 49), u"few messages"_q);
+	Expect(!rules.due(999 + day, 1000, 50), u"early"_q);
+	Expect(rules.due(1000 + day, 1000, 50), u"due"_q);
+	Expect(!ChatLineRules{ .everyMessages = 0 }.due(1000, 0, 0), u"off"_q);
+
+	const auto parsed = [](const QByteArray &fields) {
+		const auto copies = InviteCopies::Parse(
+			R"({"version":1,"variants":[{"id":"a","weight":100,)"
+			+ fields
+			+ R"("languages":{}}]})");
+		return copies ? copies->chatLine(1) : ChatLineRules{ -1, -1 };
+	};
+	Expect(parsed("") == rules, u"bundled"_q);
+	Expect(
+		parsed(R"("chat_line_every_messages":0,"chat_line_min_hours":2,)")
+			== ChatLineRules{ 0, 7200 },
+		u"of the server"_q);
+	Expect(
+		parsed(R"("chat_line_every_messages":10001,)") == rules,
+		u"out of the limits"_q);
+}
+
 // A package of the server: signed with a key made here, chosen by the rules
 // of iOS and Android.
 void CheckServerNotices() {
@@ -1588,6 +1615,7 @@ void CheckServerNotices() {
 		{ "phone.code-field", CheckPhonePastingInCode },
 		{ "phone.country", CheckPhoneCountryKept },
 		{ "notices.server", CheckServerNotices },
+		{ "calls.chat-line", CheckChatLine },
 		{ "inline.queries", CheckInlineQueries },
 		{ "inline.codec", CheckInlineCodec },
 		{ "inline.server-fixtures", CheckFixtures },

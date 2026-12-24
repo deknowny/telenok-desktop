@@ -69,6 +69,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_premium.h"
 #include "storage/storage_account.h"
 #include "storage/storage_domain.h"
+#include "telenok/telenok_attach_invite.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/chat/attach/attach_bot_webview.h"
 #include "ui/controls/location_picker.h"
@@ -3085,6 +3086,11 @@ std::unique_ptr<Ui::DropdownMenu> MakeAttachBotsMenu(
 		raw->addAction(tr::lng_attach_document(tr::now), [=] {
 			attach(false);
 		}, &st::menuIconFile);
+	}
+	if (peer->isUser() && Telenok::AttachInviteShown()) {
+		raw->addAction(tr::lng_telenok_attach_invite(tr::now), [=] {
+			Telenok::ChooseWhoToInvite(controller);
+		}, &st::menuIconInvite);
 	}
 	const auto moneyIndex = int(raw->actions().size());
 	if (peer->canCreatePolls(false)) {
