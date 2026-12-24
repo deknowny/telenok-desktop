@@ -13,6 +13,7 @@ namespace {
 
 constexpr auto kMaxCode = 4;
 constexpr auto kShortestFullNumber = 7;
+constexpr auto kLongerThanLocal = 12;
 
 // The lengths after the code that have no exceptions.
 [[nodiscard]] int ExactLength(const QString &code) {
@@ -77,6 +78,54 @@ constexpr auto kShortestFullNumber = 7;
 		? full.left(1)
 		: QString();
 	return AfterTyping(code, full.mid(code.size())).value_or(full);
+}
+
+// A number without its country put over the code 7: 912..., 701..., 8 912...,
+// 8 495... The eleven digits of +81, +82, +852 and most of +84 do not look so.
+[[nodiscard]] bool LocalOverSeven(const QString &digits) {
+	if (digits.size() == 10) {
+		return Starts(digits, "9") || Starts(digits, "7");
+	} else if (digits.size() != 11 || !Starts(digits, "8")) {
+		return false;
+	}
+	const auto area = digits.mid(1);
+	return Starts(area, "3")
+		|| (Starts(area, "4") && !Starts(area, "43") && !Starts(area, "45"))
+		|| Starts(area, "7")
+		|| Starts(area, "8")
+		|| Starts(area, "9");
+}
+
+// The full number after pasting into the code's field.
+[[nodiscard]] QString PastedInCode(const Insertion &pasted) {
+	const auto &code = pasted.number;
+	const auto digits = Digits(pasted.text);
+	if (StartsWithPlus(pasted.text)) {
+		return Corrected(digits);
+	} else if (Starts(digits, "00") && digits.size() > 9) {
+		return Corrected(digits.mid(2));
+	} else if (pasted.start == 0 && pasted.end == code.size()) {
+		// The code is gone, so the digits have their own one.
+		if (code != QLatin1String("7") || !LocalOverSeven(digits)) {
+			return Corrected(digits);
+		}
+		return code + digits.right(10);
+	} else if (pasted.start < code.size()) {
+		return Corrected(code.left(pasted.start)
+			+ digits
+			+ code.mid(pasted.end));
+	} else if (ExactLength(code)) {
+		return AfterPasting(
+			pasted.text,
+			code,
+			QString(),
+			0,
+			0).value_or(code + digits);
+	}
+	// Local numbers may begin with the digits of the code: +55 55 9....
+	return (digits.startsWith(code) && digits.size() >= kLongerThanLocal)
+		? digits
+		: Corrected(code + digits);
 }
 
 } // namespace
@@ -165,56 +214,65 @@ std::optional<QString> AfterPasting(
 std::optional<Insertion> FindPasted(
 		const QString &was,
 		const QString &now,
-		int cursor) {
-	if (was == now || cursor <= 0 || cursor > now.size()) {
-		return std::nullopt;
-	}
-	const auto after = int(now.size()) - cursor;
-	const auto till = std::max(int(was.size()) - after, 0);
-	const auto limit = std::min(till, cursor);
-	auto from = 0;
-	while (from < limit && was[from] == now[from]) {
-		++from;
-	}
-	const auto text = now.mid(from, cursor - from);
-	if (text.size() < 2) {
+		int cursor,
+		int selected) {
+	const auto size = int(now.size()) - (int(was.size()) - selected);
+	const auto from = cursor - size;
+	const auto till = from + selected;
+	if (size < 2
+		|| from < 0
+		|| till > was.size()
+		|| was.left(from) != now.left(from)
+		|| was.mid(till) != now.mid(cursor)) {
 		return std::nullopt;
 	}
 	return Insertion{
-		.text = text,
+		.text = now.mid(from, size),
 		.number = Digits(was),
 		.start = int(Digits(was.left(from)).size()),
 		.end = int(Digits(was.left(till)).size()),
 	};
 }
 
-std::optional<QString> AfterPastingCode(
-		const QString &was,
-		const QString &now,
-		int cursor) {
-	const auto pasted = FindPasted(was, now, cursor);
-	const auto digits = pasted ? Digits(pasted->text) : QString();
-	if (digits.size() <= kMaxCode) {
+std::optional<Fields> AfterNumberEdit(
+		const QString &code,
+		const QString &number,
+		const std::optional<Insertion> &pasted,
+		const CodeOf &codeOf) {
+	const auto full = pasted
+		? AfterPasting(
+			pasted->text,
+			code,
+			pasted->number,
+			pasted->start,
+			pasted->end)
+		: AfterTyping(code, number);
+	if (!full || *full == code + number) {
 		return std::nullopt;
 	}
-	// Pasted over the code: what both numbers begin with, the plus first of
-	// all, is not seen as pasted. A local +7 number is still told by its look.
-	const auto &code = pasted->number;
-	const auto local = (code == QLatin1String("7"))
-		&& (digits.size() == ExactLength(code))
-		&& Starts(digits, "9");
-	const auto whole = (pasted->start < pasted->end)
-		&& StartsWithPlus(now)
-		&& !local;
-	const auto result = AfterPasting(
-		whole ? now.left(cursor) : pasted->text,
-		code,
-		QString(),
-		0,
-		0);
-	return (result && result->size() >= kShortestFullNumber)
-		? result
-		: std::nullopt;
+	const auto same = !code.isEmpty()
+		&& full->startsWith(code)
+		&& (codeOf(code) == code);
+	const auto now = same ? code : codeOf(*full);
+	return Fields{ now, full->mid(now.size()) };
+}
+
+std::optional<Fields> AfterCodeEdit(
+		const QString &was,
+		const QString &now,
+		int cursor,
+		int selected,
+		const CodeOf &codeOf) {
+	const auto pasted = FindPasted(was, now, cursor, selected);
+	if (!pasted || Digits(pasted->text).size() <= kMaxCode) {
+		return std::nullopt;
+	}
+	const auto full = PastedInCode(*pasted);
+	if (full.size() < kShortestFullNumber) {
+		return std::nullopt;
+	}
+	const auto code = codeOf(full);
+	return Fields{ code, full.mid(code.size()) };
 }
 
 } // namespace Telenok::PhoneEntry

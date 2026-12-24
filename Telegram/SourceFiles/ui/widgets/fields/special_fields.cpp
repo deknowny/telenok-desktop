@@ -30,21 +30,17 @@ constexpr auto kMaxPhoneCodeLength = 4;
 
 } // namespace
 
-QString PhoneCodeFor(const QString &full, const QString &code) { // Telenok.
-	const auto &countries = Countries::Instance();
-	return (!code.isEmpty()
-		&& full.startsWith(code)
-		&& countries.validPhoneCode(code) == code)
-		? code
-		: countries.validPhoneCode(full);
-}
-
 CountryCodeInput::CountryCodeInput(
 	QWidget *parent,
 	const style::InputField &st)
 : MaskedInputField(parent, st) {
 	setInputMethodHints(Qt::ImhDialableCharactersOnly
 		| Qt::ImhNoPredictiveText);
+	// Telenok: QLineEdit tells of an edit before it tells that the selection
+	// is gone, so in correctValue() this is still the length before it.
+	connect(this, &QLineEdit::selectionChanged, this, [=] {
+		_selected = int(selectedText().size());
+	});
 }
 
 void CountryCodeInput::startErasing(QKeyEvent *e) {
@@ -78,18 +74,21 @@ void CountryCodeInput::correctValue(
 		QString &now,
 		int &nowCursor) {
 	if (!_nosignal && was != now) { // Telenok.
-		using namespace Telenok::PhoneEntry;
-		const auto full = AfterPastingCode(was, now, nowCursor);
-		const auto code = full
-			? PhoneCodeFor(*full, Digits(was))
-			: QString();
-		if (!code.isEmpty()) {
-			const auto corrected = QString('+' + code);
+		const auto fields = Telenok::PhoneEntry::AfterCodeEdit(
+			was,
+			now,
+			nowCursor,
+			_selected,
+			[](const QString &full) {
+				return Countries::Instance().validPhoneCode(full);
+			});
+		if (fields) {
+			const auto corrected = QString('+' + fields->code);
 			setCorrectedText(now, nowCursor, corrected, int(corrected.size()));
 			if (was != corrected) {
-				_codeChanged.fire_copy(code);
+				_codeChanged.fire_copy(fields->code);
 			}
-			_numberPasted.fire(full->mid(code.size()));
+			_numberPasted.fire_copy(fields->number);
 			return;
 		}
 	}
@@ -143,6 +142,11 @@ PhonePartInput::PhonePartInput(
 , _groupsCallback(std::move(groupsCallback)) {
 	setInputMethodHints(Qt::ImhDialableCharactersOnly
 		| Qt::ImhNoPredictiveText);
+	// Telenok: QLineEdit tells of an edit before it tells that the selection
+	// is gone, so in correctValue() this is still the length before it.
+	connect(this, &QLineEdit::selectionChanged, this, [=] {
+		_selected = int(selectedText().size());
+	});
 }
 
 void PhonePartInput::paintAdditionalPlaceholder(QPainter &p) {
@@ -176,7 +180,11 @@ void PhonePartInput::correctValue(
 		QString &now,
 		int &nowCursor) {
 	if (was != now) { // Telenok.
-		_pasted = Telenok::PhoneEntry::FindPasted(was, now, nowCursor);
+		_pasted = Telenok::PhoneEntry::FindPasted(
+			was,
+			now,
+			nowCursor,
+			_selected);
 	}
 	if (!now.isEmpty() && (_lastDigits != now)) {
 		_lastDigits = now;
@@ -271,6 +279,7 @@ void PhonePartInput::addedToNumber(const QString &added) {
 	setText(newText);
 	setCursorPosition(added.length());
 	correctValue(wasText, wasCursor, newText, newCursor);
+	_pasted = std::nullopt; // Telenok.
 	startPlaceholderAnimation();
 }
 

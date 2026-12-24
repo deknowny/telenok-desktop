@@ -181,27 +181,21 @@ void PhoneWidget::correctNumber() { // Telenok.
 	namespace Entry = Telenok::PhoneEntry;
 	const auto code = Entry::Digits(_code->getLastText());
 	const auto number = Entry::Digits(_phone->getLastText());
-	const auto pasted = _phone->takePasted();
-	const auto full = pasted
-		? Entry::AfterPasting(
-			pasted->text,
-			code,
-			pasted->number,
-			pasted->start,
-			pasted->end)
-		: Entry::AfterTyping(code, number);
-	if (!full || *full == code + number) {
+	const auto fields = Entry::AfterNumberEdit(
+		code,
+		number,
+		_phone->takePasted(),
+		[](const QString &full) {
+			return Countries::Instance().validPhoneCode(full);
+		});
+	if (!fields) {
 		return;
+	} else if (fields->code != code) {
+		_code->codeSelected(fields->code);
+		_country->onChooseCode(fields->code);
+		_phone->chooseCode(fields->code);
 	}
-	const auto now = Ui::PhoneCodeFor(*full, code);
-	if (now.isEmpty()) {
-		return;
-	} else if (now != code) {
-		_code->codeSelected(now);
-		_country->onChooseCode(now);
-		_phone->chooseCode(now);
-	}
-	_phone->replaceNumber(full->mid(now.size()));
+	_phone->replaceNumber(fields->number);
 }
 
 void PhoneWidget::phoneChanged() {
