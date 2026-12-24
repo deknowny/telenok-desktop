@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -127,9 +128,9 @@ async def run(exe, sources, folder, out):
                         lambda: [], lambda line: print("server:", line, flush=True))
     await asyncio.start_server(telegram.serve, "0.0.0.0", 443)
     for address in ("149.154.167.51", "149.154.175.50"):
+        with socket.socket() as own:  # Fails when the address is not this machine's.
+            own.bind((address, 0))
         _, probe = await asyncio.wait_for(asyncio.open_connection(address, 443), 5)
-        if probe.get_extra_info("sockname")[0] != address:
-            sys.exit("%s is not this machine" % address)
         probe.close()
 
     app = folder / "Telenok.exe"

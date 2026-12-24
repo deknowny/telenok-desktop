@@ -58,7 +58,7 @@ jobs:
           $addresses = [regex]::Matches($text, '"(\d+\.\d+\.\d+\.\d+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
           $loopback = (Get-NetIPInterface -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -like 'Loopback*' }).InterfaceIndex
           foreach ($one in $addresses) {
-              New-NetIPAddress -InterfaceIndex $loopback -IPAddress $one -PrefixLength 32 -SkipAsSource $true | Out-Null
+              New-NetIPAddress -InterfaceIndex $loopback -IPAddress $one -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
           }
           Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Allow -DefaultOutboundAction Allow
           New-NetFirewallRule -DisplayName 'Telenok stays here' -Direction Outbound -Action Block -Program "$env:RUNNER_TEMP\stand\Telenok.exe" | Out-Null
