@@ -166,9 +166,7 @@ void FillSheet(
 		const InviteRule &rule,
 		bool dark,
 		Fn<void(InviteAction)> pressed) {
-	if (dark) {
-		box->setStyle(st::groupCallBox);
-	}
+	box->setStyle(dark ? st::telenokInviteSheetDark : st::telenokInviteSheet);
 	box->setNoContentMargin(true);
 	box->setWidth(st::boxWideWidth);
 	if (!HasClose(rule.buttons)) {

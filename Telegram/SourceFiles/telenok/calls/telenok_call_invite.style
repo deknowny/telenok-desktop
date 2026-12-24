@@ -12,6 +12,14 @@ using "ui/widgets/widgets.style";
 telenokInviteIconPhone: icon {{ "menu/phone", activeButtonFg }};
 telenokInviteIconMessage: icon {{ "menu/chat_bubble", activeButtonFg }};
 
+// The card has buttons of its own, no row of them below.
+telenokInviteSheet: Box(defaultBox) {
+	buttonPadding: margins(0px, 0px, 0px, 0px);
+	buttonHeight: 0px;
+}
+telenokInviteSheetDark: Box(telenokInviteSheet) {
+	bg: groupCallMembersBg;
+}
 telenokInviteSheetPicture: 72px;
 telenokInviteSheetPictureMargin: margins(24px, 28px, 24px, 14px);
 telenokInviteSheetTitle: FlatLabel(boxTitle) {
