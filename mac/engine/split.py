@@ -38,14 +38,15 @@ static long telenok_engine_none(void) { return 0; }
 void *telenok_engine_slots[COUNT] = { [0 ... COUNT - 1] = (void *)telenok_engine_none };
 static const char *const names[COUNT] = { NAMES };
 
-/* The program's extensions do not run the engine: there every call answers 0. */
+/* "Share" takes the library of the program it is in; the services do not run the engine, there every call answers 0. */
 __attribute__((constructor)) static void telenok_engine_load(void) {
     char raw[PATH_MAX], path[PATH_MAX + 64];
     uint32_t size = sizeof(raw);
-    if (_NSGetExecutablePath(raw, &size) != 0 || realpath(raw, path) == NULL || strstr(path, ".appex/") || strstr(path, ".xpc/")) return;
-    char *end = strrchr(path, '/');
-    if (end == NULL) return;
-    strcpy(end, "/../Frameworks/libTelenokEngine.dylib");
+    if (_NSGetExecutablePath(raw, &size) != 0 || realpath(raw, path) == NULL || strstr(path, ".xpc/")) return;
+    char *end = strstr(path, "/Contents/PlugIns/TelegramShare.appex/");
+    if (end != NULL) strcpy(end, "/Contents/Frameworks/libTelenokEngine.dylib");
+    else if (strstr(path, ".appex/") || (end = strrchr(path, '/')) == NULL) return;
+    else strcpy(end, "/../Frameworks/libTelenokEngine.dylib");
     void *library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (library == NULL) { fprintf(stderr, "engine: %s\n", dlerror()); abort(); }
     for (int i = 0; i < COUNT; i++) {
@@ -126,9 +127,9 @@ def link(source, out):
 
 def put(out, app):
     shutil.copy2(out / NAME, app / "Contents/Frameworks" / NAME)
-    main = app / "Contents/MacOS/Telenok"
-    if b"libTelenokEngine.dylib" not in main.read_bytes():
-        sys.exit("the program does not look for " + NAME)
+    for one in ("Contents/MacOS/Telenok", "Contents/PlugIns/TelegramShare.appex/Contents/MacOS/TelegramShare"):
+        if NAME.encode() not in (app / one).read_bytes():
+            sys.exit("%s does not look for %s" % (one, NAME))
     print("engine in", app)
 
 
