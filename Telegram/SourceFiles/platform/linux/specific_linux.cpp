@@ -745,6 +745,17 @@ void psDoCleanup() {
 		psSendToMenu(false, true);
 		for (const auto &descriptor : Core::Application::UrlSchemes()) {
 			base::Platform::UnregisterUrlScheme(descriptor);
+			// Telenok: and the menu's file with its place in the list of
+			// apps for links, or the app would open them when it is back.
+			auto apps = Gio::AppInfo::get_recommended_for_type(
+				"x-scheme-handler/" + descriptor.protocol.toStdString());
+			for (auto &app : apps) {
+				const auto line = std::string(app.get_commandline());
+				if (QString::fromStdString(line).contains(
+						descriptor.executable)) {
+					app.delete_();
+				}
+			}
 		}
 	} catch (...) {
 	}
