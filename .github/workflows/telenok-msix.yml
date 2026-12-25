@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  BUILD: ${{ inputs.build || 'builds/windows-51679456625-1' }}
+  BUILD: ${{ inputs.build || 'builds/windows-store-51718940703-1' }}
 
 jobs:
   package:
