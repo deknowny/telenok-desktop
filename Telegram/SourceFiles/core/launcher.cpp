@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "base/concurrent_timer.h"
 #include "base/options.h"
+#include "telenok/telenok_open_files.h"
 
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStandardPaths>
@@ -395,6 +396,9 @@ int Launcher::exec() {
 
 	// Must be started before Platform is started.
 	Logs::start();
+	if (!Telenok::RaiseOpenFilesLimit()) { // Telenok: 100 accounts.
+		LOG(("App Error: could not raise the open files limit."));
+	}
 	base::options::init(cWorkingDir() + "tdata/experimental_options.json");
 
 	// Must be called after options are inited.

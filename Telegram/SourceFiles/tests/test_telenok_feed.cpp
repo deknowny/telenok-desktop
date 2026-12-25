@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_config.h"
 #include "telenok/feed/telenok_feed_inline.h"
 #include "telenok/net/telenok_router_watch.h"
+#include "telenok/telenok_open_files.h"
 #include "telenok/telenok_phone_entry.h"
 #include "tests/test_telenok_feed_fixtures.h"
 
@@ -1235,6 +1236,28 @@ void CheckRouterWatch() {
 	}
 }
 
+void CheckOpenFiles() {
+	const auto unlimited = ~uint64_t(0);
+	const auto check = [](
+			uint64_t soft,
+			uint64_t hard,
+			uint64_t wanted,
+			std::optional<uint64_t> expected,
+			const char *what) {
+		ExpectEq(
+			Telenok::OpenFilesLimitToSet(soft, hard, wanted),
+			expected,
+			what);
+	};
+	check(256, unlimited, 1024, 1024, "macOS");
+	check(1024, 524288, 8192, 8192, "Linux");
+	check(1024, 4096, 8192, 4096, "up to the hard limit");
+	check(4096, 4096, 8192, std::nullopt, "nothing to raise");
+	check(65536, unlimited, 8192, std::nullopt, "never lowered");
+	check(unlimited, unlimited, 8192, std::nullopt, "unlimited");
+	Expect(Telenok::RaiseOpenFilesLimit(), "the system's answer");
+}
+
 [[nodiscard]] std::vector<Check> Checks() {
 	return {
 		{ "api.requests", CheckRequests },
@@ -1253,6 +1276,7 @@ void CheckRouterWatch() {
 		{ "calls.invite-cards", CheckInviteRulesCards },
 		{ "calls.invite-call", CheckInviteMatcher },
 		{ "calls.invite-exposures", CheckInviteExposures },
+		{ "accounts.open-files", CheckOpenFiles },
 		{ "phone.typing", CheckPhoneTyping },
 		{ "phone.editing", CheckPhoneEditing },
 		{ "phone.pasting", CheckPhonePasting },
