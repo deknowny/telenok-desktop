@@ -113,6 +113,16 @@ def shown(line):
     return line[:600] + "".join(" | %d x %s" % (count, what.strip()) for what, count in counts.items())
 
 
+# What the sessions say of their connections: only these words are printed, nothing of what follows them.
+STEPS = re.compile("|".join((
+    r"Connection Info: Connecting to", r"MTP Info: can't connect", r"MTP Info: bad connection", r"MTP Info: immediate restart",
+    r"MTP Info: restarting Connection", r"MTP Info: restart timeout", r"This connection marked as (?:not )?old",
+    r"Could not send ping for some seconds", r"AuthKey Info: No key in updateAuthKey\(\), (?:creating|but someone)",
+    r"AuthKey Info: sending (?:Req_\w+|request)", r"AuthKey Info: receiving (?:Req_\w+ answer|answer for \w+)", r"AuthKey Error",
+    r"Connection Info: [A-Za-z -]+", r"TCP Info: [A-Za-z -]+", r"TCP Error: [A-Za-z -]+", r"MTP Error: [A-Za-z -]+",
+    r"Message Info: (?:new server session created|pong received|bad server salt)", r"MTP Info: sending ping")))
+
+
 class App:
     def __init__(self, app, folder):
         self.app, self.folder = app, folder
@@ -135,6 +145,13 @@ class App:
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
                 if "Telenok Net: [" in line:
                     yield shown(line)
+
+    def steps(self):
+        for log in sorted(self.folder.glob("DebugLogs/*log*.txt")):
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                when, found = re.match(r"\[(\d\d:\d\d:\d\d\.\d+) (\d\d)-", line), STEPS.search(line)
+                if when and found:
+                    yield "step %s %s %s" % (when[1], when[2], found[0])
 
     def routes(self, after=0):
         return [found[1] for line in self.lines()[after:] if (found := re.search(ROUTE, line))]
@@ -164,6 +181,7 @@ class App:
     def fail(self, what):
         print(*self.lines(), sep="\n")
         print("-- the engine", *list(self.engine())[-120:], sep="\n")
+        print("-- the sessions", *list(self.steps())[:400], sep="\n")
         self.process.kill()
         self.process.wait()
         print("failed:", what, flush=True)

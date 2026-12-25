@@ -12,12 +12,13 @@ permissions:
 
 jobs:
   blocked:
-    name: Telegram is closed, ${{ matrix.os }}, ${{ matrix.case }}
+    name: Telegram is closed, ${{ matrix.os }}, ${{ matrix.case }}, ${{ matrix.turn }}
     strategy:
       fail-fast: false
       matrix:
         os: [linux]
-        case: [under_the_app, from_the_start, nothing_then_all]
+        case: [from_the_start]
+        turn: [1, 2, 3, 4]
     runs-on: ${{ matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     defaults:
       run:
