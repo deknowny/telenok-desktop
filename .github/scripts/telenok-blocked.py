@@ -52,6 +52,17 @@ def lead(away):
     powershell(script + "exit 0")  # No routes to take away is no error.
 
 
+def cut(process):
+    """Windows keeps the connections that are there on their old way: these go silent by their own ports."""
+    powershell("$ports = @(Get-NetTCPConnection -OwningProcess %d -State Established -ErrorAction SilentlyContinue | "
+               "Where-Object { $_.RemoteAddress -notlike '127.*' } | ForEach-Object { $_.LocalPort } | Sort-Object -Unique); "
+               "if (!$ports) { throw 'no connections to cut' }; "
+               "Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Allow -DefaultOutboundAction Allow; "
+               "foreach ($way in 'Outbound', 'Inbound') { New-NetFirewallRule -DisplayName 'Silent' -Direction $way "
+               "-Action Block -Protocol TCP -LocalPort $ports -RemoteAddress %s | Out-Null }; exit 0"
+               % (process.pid, ",".join("'%s'" % one for one in TELEGRAM.split(","))))
+
+
 def silent():
     """Telegram neither answers nor refuses."""
     begin = time.monotonic()
@@ -172,6 +183,8 @@ def under_the_app(exe, work):
     one.quiet("Telegram answers", 80, 0)
     seen = len(one.lines())
     closed()
+    if WINDOWS:
+        cut(one.process)
     one.until("a way around", 240, lambda: AROUND & set(one.routes(seen)))
     one.quiet("Telegram answers by it", 80, len(one.lines()))
     one.stop()
