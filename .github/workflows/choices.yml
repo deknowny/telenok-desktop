@@ -35,6 +35,7 @@ jobs:
           cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
           shasum -a 256 -c SHA256SUMS
           ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+          # The same colours the signed build gets.
           python3 "$GITHUB_WORKSPACE/mac/recolor.py" "$RUNNER_TEMP/app/Telenok.app"
       - name: Choices
         run: |
