@@ -586,6 +586,12 @@ class Telegram:
         return {"_": "auth.loginTokenSuccess", "authorization": {
             "_": "auth.authorization", "user": self.user(permanent.person, permanent.person)}}
 
+    def on_auth_logOut(self, session, query):
+        """The button of the app itself; a session ended elsewhere is another way out."""
+        self.event("left", person=self.me(session))
+        session.key.permanent.person = None
+        return {"_": "auth.loggedOut"}
+
     def on_auth_sendCode(self, session, query):
         """Nobody enters by a number here, the number itself is what is checked."""
         self.event("number", number=query["phone_number"])

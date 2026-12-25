@@ -177,6 +177,32 @@ def enter(app, server, out, name):
     return process, False
 
 
+def button_out(app, server, out):
+    """Out of the account as a person goes: Settings, Edit, Log Out, Log Out, and yes. True when the server was told."""
+    process, alive = launch(app, 15, out, "4-telenok-before-out")
+    front = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
+    for one in ("set frontmost to true", "set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
+        stand.script(front + one)
+    time.sleep(3)
+    stand.click("OK", "ОК")  # The offer of a language.
+    time.sleep(4)
+    subprocess.run(["cliclick", "c:466,742"], check=False)  # The last tab of the list, Settings: a picture, no text.
+    time.sleep(4)
+    left = lambda: any(one["event"] == "left" for one in server.events)
+    words = ("Log Out", "Выйти", "Выход")
+    for step, texts in enumerate((("Edit", "Изм.", "Изменить профиль"), words, words, ("OK", "ОК", *words), ("OK", "ОК")), 1):
+        if left():
+            break
+        stand.click(*texts)
+        time.sleep(4)
+        subprocess.run(["screencapture", "-x", str(out / ("4-telenok-out-%d.png" % step))], check=False)
+    time.sleep(12)
+    subprocess.run(["screencapture", "-x", str(out / "4-telenok-out.png")], check=False)
+    print("left by the button", left(), flush=True)
+    stop(process)
+    return left()
+
+
 def main(theirs_from, ours_from, scheme, prime, russian, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
@@ -222,6 +248,16 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
         process, alive = launch(ours, 25, out, "3-telenok-again")
         stop(process)
         compare("ours was started again", first, state(tool), wrong)
+        if button_out(ours, server, out):
+            compare("ours left its account by the button", first, state(tool), wrong)
+            server.waiting.append(her)
+            process, entered = enter(ours, server, out, "4-telenok-back")
+            if not entered:
+                wrong.append("ours did not enter again after the button")
+            stop(process)
+            compare("ours entered again", first, state(tool), wrong)
+        else:
+            wrong.append("the button did not lead out of the account: that way out is not checked")
         server.revoked.add(her)
         process, alive = launch(ours, 40, out, "4-telenok-signed-out")
         stop(process)

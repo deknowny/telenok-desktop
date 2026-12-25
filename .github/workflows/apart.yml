@@ -11,7 +11,11 @@ permissions:
 jobs:
   apart:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        time: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
@@ -44,10 +48,11 @@ jobs:
           curl -fsSL -m 60 -o "$T/api.tl" "$D/38dc2f5bb8/Telegram/SourceFiles/mtproto/scheme/api.tl"
           curl -fsSL -m 60 -o "$T/prime.cpp" "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
           curl -fsSL -m 60 -o "$T/ru.strings" https://translations.telegram.org/ru/macos/export
+          brew install cliclick >/dev/null 2>&1; swiftc -O -o "$T/find-text" mac/stand/find-text.swift
           python3 -m venv "$T/py"; "$T/py/bin/pip" install -q cryptography==46.0.3
           "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" apart
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: apart
+          name: apart-${{ matrix.time }}
           path: apart
