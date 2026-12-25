@@ -153,6 +153,22 @@ async def main(app, scheme, prime, russian, out):
         points("c:1214,%d" % (Y + y))
         await wait(3)
 
+    async def paper(y, name):
+        """A wallpaper from the first column of the window with them; the first of all is the theme's own."""
+        points("c:716,%d" % (Y + 594))
+        await wait(5)
+        await shot("paper-%s-list" % name)
+        points("c:682,%d" % (Y + y))
+        await wait(4)
+        await shot("paper-%s-chosen" % name)
+        if not await aside(stand.click, "Применить"):
+            wrong.append("the wallpaper %s was not offered" % name)
+        await wait(4)
+        await shot("paper-%s-set" % name)
+        for _ in range(2):
+            await front("key code 53")
+            await wait(1)
+
     async def again(step):
         await picture(step + "-now")
         await ready()
@@ -195,19 +211,7 @@ async def main(app, scheme, prime, russian, out):
 
         # A wallpaper: the green one of the three the stand has.
         await appearance()
-        points("c:716,%d" % (Y + 594))
-        await wait(5)
-        await shot("step-4-papers")
-        points("c:682,%d" % (Y + 471))
-        await wait(4)
-        await shot("step-4-paper-chosen")
-        if not await aside(stand.click, "Применить", "Установить", "Готово", "Установить обои", "Применить обои"):
-            print("no question about the wallpaper", flush=True)
-        await wait(4)
-        await shot("step-4-paper-set")
-        for _ in range(2):
-            await front("key code 53")
-            await wait(1)
+        await paper(471, "green")
         await again("paper")
         compare("changed-again", "paper-again", False, "chat")
 
@@ -223,6 +227,7 @@ async def main(app, scheme, prime, russian, out):
         await toggle(553)
         points("c:838,%d" % (Y + 721))
         await wait(3)
+        await paper(297, "own")
         await shot("step-8-ours")
         await general()
         await toggle(472)
