@@ -31,8 +31,9 @@ def engine():
     # Who had Telenok before the question used those servers already; a new Mac is asked.
     first = "        if isMainProcess && !isTemporary && !isReadOnly {\n            migrateWalletKeychainScopeIfNeeded("
     edit("Telegram-Mac/account/AccountManagerSetup.swift",
-         (first, "        if isMainProcess && !isTemporary && !isReadOnly && UserDefaults.standard.object(forKey: \"telenok.otherRoutes\") == nil {\n"
-          "            UserDefaults.standard.set(!isFreshInstallation, forKey: \"telenok.otherRoutes\")\n        }\n" + first, 1))
+         (first, "        if isMainProcess && !isTemporary && !isReadOnly &&\n"
+          "            let shared = UserDefaults(suiteName: \"%s.%s\"), shared.object(forKey: \"telenok.otherRoutes\") == nil {\n"
+          "            shared.set(!isFreshInstallation, forKey: \"telenok.otherRoutes\")\n        }\n" % (apply.TEAM, apply.BUNDLE) + first, 1))
 
 
 def sheet():
@@ -89,7 +90,11 @@ def sign_in():
           "        TelenokSecondLayer.shared.codeRequested(.init(window: { [weak self] in\n            self?.resolveWindow(nil)\n"
           "        }, network: { [weak self] in\n            self?.account.network\n        }, declined: declined))\n    }\n\n"
           "    private func sendCode(_ phoneNumber: String) {\n", 1),
-         # The QR code comes from Telegram too.
+         # The QR code comes from Telegram too, and it is the first screen: the sheet comes to it by itself once.
+         ("            } else {\n                step = .token\n                self.token?.session.update(nil, cancel: { [weak self] in\n",
+          "            } else {\n                step = .token\n                if !telenokAskedAtCode {\n                    telenokAskedAtCode = true\n"
+          "                    telenokWaits()\n                }\n                self.token?.session.update(nil, cancel: { [weak self] in\n", 1),
+         ("    private var currentStep: Step?\n", "    private var currentStep: Step?\n    private var telenokAskedAtCode = false\n", 1),
          ("takeToken: { [weak self] in\n", "takeToken: { [weak self] in\n                    self?.telenokWaits()\n", 1),
          ("                case let .displayToken(token):\n                    step = .token\n",
           "                case let .displayToken(token):\n                    TelenokSecondLayer.shared.codeAnswered()\n                    step = .token\n", 1),

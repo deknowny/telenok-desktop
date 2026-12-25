@@ -272,7 +272,8 @@ public final class TelenokSecondLayer {
             return
         }
         let route = Route(rawValue: engine.directRoute()) ?? .unknown
-        if route != self.route {
+        // Also while the sheet has not found its window: it shows as soon as there is one.
+        if route != self.route || (isUnreachable && shown == nil) {
             self.route = route
             update()
         }
