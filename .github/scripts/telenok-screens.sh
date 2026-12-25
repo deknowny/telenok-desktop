@@ -142,7 +142,7 @@ demo() {   # name tab thread scrolls [extra] [theme]
         xdotool windowmove "$WIN" 0 0 windowsize "$WIN" 1280 800 2>/dev/null
         sleep 8
         if [ "$4" -gt 0 ]; then
-            xdotool mousemove --window "$WIN" 900 500
+            xdotool mousemove --window "$WIN" "${SCROLL_X:-900}" 500
             for _ in $(seq "$4"); do
                 xdotool click 5
                 sleep 0.2
@@ -170,6 +170,18 @@ export TELENOK_FEED_DEMO_INVITE=1
 demo 17-call-invite-dark 0 "" 0
 demo 18-call-invite-light 0 "" 0 "" light
 unset TELENOK_FEED_DEMO_INVITE
+
+# Settings -> Licenses: the list, and the texts of one library over it.
+SCROLL_X=640
+export TELENOK_FEED_DEMO_LICENSES=list
+demo 30-licenses-dark 0 "" 0
+demo 31-licenses-light 0 "" 0 "" light
+demo 32-licenses-scrolled 0 "" 40
+export TELENOK_FEED_DEMO_LICENSES=rock
+demo 33-license-rock-dark 0 "" 0
+demo 34-license-rock-light 0 "" 0 "" light
+demo 35-license-rock-scrolled 0 "" 40
+unset TELENOK_FEED_DEMO_LICENSES SCROLL_X
 
 # The phone field in Russian: a number typed with the trunk «8», then one
 # pasted over it. Nothing is submitted, no code is asked for.

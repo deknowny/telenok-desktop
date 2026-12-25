@@ -17,4 +17,7 @@ namespace Telenok {
 // telenok/licenses/generate.py of the garvis repository, not by hand.
 void LicensesBox(not_null<Ui::GenericBox*> box);
 
+// For the CI screenshots: the list, and the texts of one library over it.
+void ShowLicensesDemo(const QString &name);
+
 } // namespace Telenok

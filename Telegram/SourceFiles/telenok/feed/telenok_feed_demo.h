@@ -26,6 +26,9 @@ namespace Telenok::Feed::Demo {
 [[nodiscard]] bool Extra();
 // TELENOK_FEED_DEMO_INVITE: the invitation after a call opens at start.
 [[nodiscard]] bool CallInvite();
+// TELENOK_FEED_DEMO_LICENSES: the list of licenses opens at start, and the
+// texts of the library with this name over it, if there is one.
+[[nodiscard]] std::optional<QString> Licenses();
 
 // «Новое»: people's posts first (as iOS places them), then the channels'.
 [[nodiscard]] std::vector<PersonPost> New();

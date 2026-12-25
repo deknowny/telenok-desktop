@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "telenok/telenok_licenses_box.h"
 
+#include "boxes/abstract_box.h"
 #include "lang/lang_keys.h"
 #include "settings/settings_common.h"
 #include "ui/layers/generic_box.h"
@@ -101,6 +102,16 @@ void LicensesBox(not_null<Ui::GenericBox*> box) {
 		});
 	}
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+}
+
+void ShowLicensesDemo(const QString &name) {
+	Ui::show(Box(LicensesBox));
+	for (const auto &library : ReadLibraries()) {
+		if (library.name == name) {
+			Ui::show(Box(LibraryBox, library), Ui::LayerOption::KeepOther);
+			break;
+		}
+	}
 }
 
 } // namespace Telenok
