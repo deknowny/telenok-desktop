@@ -294,22 +294,22 @@ async def run(app, scheme, prime, russian, out, name):
 
     async def switches():
         """What a person turns on and off by hand: the tails of messages and Telegram's glass."""
-        subprocess.run(["cliclick", "c:466,742"], check=False)  # The gear of the bar under the list.
+        subprocess.run(["cliclick", "c:454,750"], check=False)  # The account on the bar under the list.
         await asyncio.sleep(4)
         await shot("switch-settings")
         done = await press("open-appearance", "Оформление", "Внешний вид")
         done = await press("tails-off", "Хвостики у сообщений") and done
-        subprocess.run(["cliclick", "c:404,742"], check=False)  # The chats.
+        subprocess.run(["cliclick", "c:362,750"], check=False)  # The chats.
         await asyncio.sleep(3)
         await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
         await shot("switch-tails-chat")
-        subprocess.run(["cliclick", "c:466,742"], check=False)
+        subprocess.run(["cliclick", "c:454,750"], check=False)
         await asyncio.sleep(4)
         done = await press("open-general", "Основные", "Общие") and done
         done = await press("saving", "Режим энергосбережения", "Энергосбережение") and done
         done = await press("glass-off", "Стекло Telegram") and done
-        subprocess.run(["cliclick", "c:404,742"], check=False)
+        subprocess.run(["cliclick", "c:362,750"], check=False)
         await asyncio.sleep(3)
         await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
