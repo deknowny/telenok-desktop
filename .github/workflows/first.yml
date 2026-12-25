@@ -4,18 +4,19 @@ on:
   push:
     branches: [claude-mac-upstream-build]
     paths: ["mac/first/**", .github/workflows/first.yml]
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   first:
+    # Its key reads only, lives a few hours and is given to this branch alone.
+    environment: mac-signed
     runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
         env:
-          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+          KEY: ${{ secrets.MAC_SIGNED_KEY }}
         run: |
           keys="$(mktemp -d)"
           trap 'rm -rf "$keys"' EXIT

@@ -27,3 +27,7 @@ defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool fa
 defaults write com.apple.systempreferences AttentionPrefBundleIDs 0
 killall WindowManager Dock Finder SystemUIServer ControlCenter 2>/dev/null; sleep 8
 
+# The stand has Telegram's addresses to itself: the engine must not go round them to the real one.
+if [ "$out" != first ]; then
+  export TELENOK_ROUTES=telegram; launchctl setenv TELENOK_ROUTES telegram
+fi
