@@ -16,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows]
-        case: [under_the_app]
+        os: [linux]
+        case: [under_the_app, from_the_start, nothing_then_all]
     runs-on: ${{ matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     defaults:
       run:
