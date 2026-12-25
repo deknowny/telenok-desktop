@@ -441,12 +441,12 @@ def circles():
 
 
 def tails():
-    """"Message Tails" in Appearance: on at first, since the look on a Mac stays native (OD-529); off, bubbles have none."""
+    """"Message Tails" in Appearance: off at first, as in the look the owner has agreed to."""
     edit("packages/TelegramTheme/Sources/TelegramTheme/ChatMessageBubbleImages.swift",
          ("func messageBubbleArguments(",
-          "/// Telenok: tails at the messages, there until they are turned off in Appearance.\n"
+          "/// Telenok: tails at the messages, none until they are turned on in Appearance.\n"
           "public var telenokMessageTails: Bool {\n"
-          "    get {\n        return UserDefaults.standard.object(forKey: \"telenok.messageTails\") as? Bool ?? true\n    }\n"
+          "    get {\n        return UserDefaults.standard.object(forKey: \"telenok.messageTails\") as? Bool ?? false\n    }\n"
           "    set {\n        UserDefaults.standard.set(newValue, forKey: \"telenok.messageTails\")\n"
           "        clearMessageBubbleImageCache()\n    }\n}\n\n"
           "public let telenokMessageTailsChanged = Notification.Name(\"telenok.messageTailsChanged\")\n\n"

@@ -298,7 +298,7 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(4)
         await shot("switch-settings")
         done = await press("open-appearance", "Оформление", "Внешний вид")
-        done = await press("tails-off", "Хвостики у сообщений") and done
+        done = await press("tails-on", "Хвостики у сообщений") and done
         subprocess.run(["cliclick", "c:362,750"], check=False)  # The chats.
         await asyncio.sleep(3)
         await asyncio.to_thread(click, "Лена")
