@@ -75,7 +75,9 @@ def registry():
                 seen[key] = ""
         elif "=" in line and KEYS.search(key):
             name, value = line.split("=", 1)
-            if not OURS.search(name):
+            # Windows itself installs and updates its own apps meanwhile.
+            windows_own = key.endswith("\\RegisteredApplications") and r"\\AppModel\\Repository\\Packages\\Microsoft." in value
+            if not OURS.search(name) and not windows_own:
                 seen[key + " " + name] = value
     return seen
 
