@@ -278,6 +278,45 @@ async def run(app, scheme, prime, russian, out, name):
         print(name, kind, "circles beside the chat", count("chat-" + kind), flush=True)
         return done
 
+    async def press(step, *texts):
+        """A row of the settings: looked for down the list too. The picture after it tells whether it was the right one."""
+        for down in range(4):
+            if await asyncio.to_thread(click, *texts):
+                await asyncio.sleep(3)
+                await shot("switch-" + step)
+                return True
+            subprocess.run(["cliclick", "m:%d,400" % (370 if step.startswith("open") else 950)], check=False)
+            await asyncio.to_thread(subprocess.run, [str(Path(os.environ["RUNNER_TEMP"]) / "scroll-down")])
+            await asyncio.sleep(2)
+        print(name, "NOT FOUND", step, texts, flush=True)
+        await shot("switch-%s-not-found" % step)
+        return False
+
+    async def switches():
+        """What a person turns on and off by hand: the tails of messages and Telegram's glass."""
+        subprocess.run(["cliclick", "c:466,742"], check=False)  # The gear of the bar under the list.
+        await asyncio.sleep(4)
+        await shot("switch-settings")
+        done = await press("open-appearance", "Оформление", "Внешний вид")
+        done = await press("tails-off", "Хвостики у сообщений") and done
+        subprocess.run(["cliclick", "c:404,742"], check=False)  # The chats.
+        await asyncio.sleep(3)
+        await asyncio.to_thread(click, "Лена")
+        await asyncio.sleep(4)
+        await shot("switch-tails-chat")
+        subprocess.run(["cliclick", "c:466,742"], check=False)
+        await asyncio.sleep(4)
+        done = await press("open-general", "Основные", "Общие") and done
+        done = await press("saving", "Режим энергосбережения", "Энергосбережение") and done
+        done = await press("glass-off", "Стекло Telegram") and done
+        subprocess.run(["cliclick", "c:404,742"], check=False)
+        await asyncio.sleep(3)
+        await asyncio.to_thread(click, "Лена")
+        await asyncio.sleep(4)
+        await shot("switch-glass-chat")
+        print(name, "switches", "found" if done else "NOT ALL FOUND", flush=True)
+        return done
+
     try:
         start()
         end = time.monotonic() + 90
@@ -306,6 +345,9 @@ async def run(app, scheme, prime, russian, out, name):
         await dark(True)
         opened = await look("dark") and opened
         await dark(False)
+        if name == "telenok":
+            await look("light-switches")
+            opened = await switches() and opened
         if name.startswith("store"):  # 13.3.0's first light start had a strip over its contents, the next one none.
             for kind in ("list-light", "chat-light"):
                 (out / ("%s-%s.png" % (name, kind))).rename(out / ("%s-%s-first.png" % (name, kind)))

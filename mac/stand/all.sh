@@ -20,6 +20,7 @@ if [ ! -d "$work/native/Telegram.app" ]; then
 fi
 swiftc -O -o "$RUNNER_TEMP/find-text" "$here/find-text.swift"
 swiftc -O -o "$RUNNER_TEMP/circles" "$here/circles.swift"
+swiftc -O -o "$RUNNER_TEMP/scroll-down" "$here/scroll-down.swift"
 run() {
   local scheme=235
   case "$(defaults read "$1/Contents/Info" CFBundleShortVersionString)" in 13.2*) scheme=233 ;; esac
