@@ -9,7 +9,7 @@ permissions:
 jobs:
   choices:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
@@ -22,13 +22,20 @@ jobs:
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
           export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
           repo=git@github.com:deknowny/telenok-mthell.git
-          branch="$(git ls-remote --heads $repo 'builds/mac-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          # A Mac may be long in coming, so it is asked for early and waits here for the very build named in mac/expected.
+          want="$(cat "$GITHUB_WORKSPACE/mac/expected")"
+          for turn in $(seq 140); do
+            branch="$(git ls-remote --heads $repo "builds/mac-$want*" | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+            [ -n "$branch" ] && break; sleep 30
+          done
+          [ -n "$branch" ] || { echo "no build $want"; exit 1; }
           echo "build $branch"
           git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
           cd "$RUNNER_TEMP/build"
           cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
           shasum -a 256 -c SHA256SUMS
           ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+          python3 "$GITHUB_WORKSPACE/mac/recolor.py" "$RUNNER_TEMP/app/Telenok.app"
       - name: Choices
         run: |
           set +e; source mac/desktop.sh shots; set -e

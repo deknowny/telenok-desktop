@@ -128,9 +128,9 @@ async def main(app, scheme, prime, russian, out):
 
     def compare(one, two, same, *whats):
         for what in whats or ("chat", "appearance", "general"):
-            part = other(one, two, what)
-            good = part < 1.0 if same else part > 0.05
-            print("%-9s %s / %s %s: %.2f %%" % ("SAME" if part < 1.0 else "OTHER", one, two, what, part), "" if good else "WRONG", flush=True)
+            part, limit = other(one, two, what), 1.0 if what == "chat" else 0.12  # One switch is more than that.
+            good = part < limit if same else part >= 0.12
+            print("%-9s %s / %s %s: %.2f %%" % ("SAME" if part < limit else "OTHER", one, two, what, part), "" if good else "WRONG", flush=True)
             if not good:
                 wrong.append("%s/%s %s" % (one, two, what))
 
@@ -161,13 +161,12 @@ async def main(app, scheme, prime, russian, out):
         points("c:682,%d" % (Y + y))
         await wait(4)
         await shot("paper-%s-chosen" % name)
+        if name == "own":  # It is set at once and the window closes itself.
+            return
         if not await aside(stand.click, "Применить"):
             wrong.append("the wallpaper %s was not offered" % name)
         await wait(4)
         await shot("paper-%s-set" % name)
-        for _ in range(2):
-            await front("key code 53")
-            await wait(1)
 
     async def again(step):
         await picture(step + "-now")
