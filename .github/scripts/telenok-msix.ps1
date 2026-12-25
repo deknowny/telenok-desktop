@@ -20,8 +20,8 @@ if (-not $env:GITHUB_ACTIONS) { throw 'only for a runner of CI' }
 $sources = (Resolve-Path "$PSScriptRoot\..\..").Path
 $wrong = [System.Collections.Generic.List[string]]::new()
 function Run([string]$exe) {
-    & $exe @args | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "$(Split-Path $exe -Leaf) ended with $LASTEXITCODE" }
+    $said = & $exe @args 2>&1
+    if ($LASTEXITCODE -ne 0) { $said | Select-Object -Last 20 | Out-Host; throw "$(Split-Path $exe -Leaf) ended with $LASTEXITCODE" }
 }
 $bin = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\makeappx.exe' |
     Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 | ForEach-Object DirectoryName
@@ -35,7 +35,7 @@ $manifest = "$folder\AppxManifest.xml"
 $text = Get-Content $manifest -Raw
 $text = $text.Replace('Name="IDENTITY"', "Name=`"$Identity`"").Replace('Publisher="PUBLISHER"', "Publisher=`"$Publisher`"")
 $text = $text.Replace('>PUBLISHER_NAME<', ">$PublisherName<").Replace('Version="VERSION"', "Version=`"1.$number.0.0`"")
-Set-Content $manifest $text -Encoding utf8NoBOM
+Set-Content -Path $manifest -Value $text -Encoding utf8NoBOM
 Run "$bin\makepri.exe" new /o /pr $folder /cf "$sources\Telegram\Resources\uwp\priconfig.xml" /mn $manifest /of "$folder\resources.pri"
 Copy-Item "$Build\Telenok.exe", "$Build\StartupTask.exe" $folder
 $package = "$Out\Telenok-x64.msix"
@@ -46,8 +46,8 @@ Write-Host ('package: {0:N1} MB' -f ((Get-Item $package).Length / 1MB))
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $Publisher -KeyUsage DigitalSignature `
     -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1) `
     -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-Export-Certificate $certificate "$env:RUNNER_TEMP\test.cer" | Out-Null
-Import-Certificate "$env:RUNNER_TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $certificate -FilePath "$env:RUNNER_TEMP\test.cer" | Out-Null
+Import-Certificate -FilePath "$env:RUNNER_TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $signed = Join-Path $env:RUNNER_TEMP 'signed.msix'
 Copy-Item $package $signed
 Run "$bin\signtool.exe" sign /q /fd SHA256 /sha1 $certificate.Thumbprint $signed
@@ -72,8 +72,9 @@ function Wait-For([string]$what, [int]$seconds, [scriptblock]$check) {
 function Stop-Ours { Ours | Stop-Process -Force; Start-Sleep 2 }
 
 # Installed: the app, a link and the autostart belong to the package.
-Add-AppxPackage $signed
-$installed = Get-AppxPackage $Identity
+Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
+Add-AppxPackage -Path $signed
+$installed = Get-AppxPackage -Name $Identity
 $app = "$($installed.PackageFamilyName)!Telenok.TelenokDesktop.Store"
 Write-Host "installed: $($installed.PackageFullName)"
 Start-Process "shell:AppsFolder\$app"
@@ -94,8 +95,8 @@ Invoke-CommandInDesktopPackage -PackageFamilyName $installed.PackageFamilyName -
     -Command "$($installed.InstallLocation)\StartupTask.exe"
 Wait-For 'the app by its startup task' 40 { Ours } | Out-Null
 Stop-Ours
-Remove-AppxPackage $installed.PackageFullName
-if (Get-AppxPackage $Identity) { $wrong.Add('the package stays after its removal') }
+Remove-AppxPackage -Package $installed.PackageFullName
+if (Get-AppxPackage -Name $Identity) { $wrong.Add('the package stays after its removal') }
 
 # The certification: the same kit that Store uses.
 $kit = 'C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe'
