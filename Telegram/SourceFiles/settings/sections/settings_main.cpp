@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "window/window_session_controller_link_info.h"
+#include "telenok/telenok_licenses_box.h"
 #include "telenok/telenok_links.h"
 
 #include <QtGui/QClipboard>
@@ -649,6 +650,16 @@ void BuildHelpSection(SectionBuilder &builder) {
 				}));
 		},
 		.keywords = { u"privacy"_q, u"policy"_q, u"data"_q },
+	});
+
+	builder.addButton({
+		.id = u"main/licenses"_q,
+		.title = tr::lng_telenok_licenses(),
+		.icon = { &st::menuIconCopyright },
+		.onClick = [=] {
+			controller->show(Box(Telenok::LicensesBox));
+		},
+		.keywords = { u"license"_q, u"libraries"_q, u"copyright"_q },
 	});
 
 	builder.addSkip();
