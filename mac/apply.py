@@ -231,13 +231,57 @@ def menu():
 def identity():
     """Upstream's bundle and team ids, everywhere the app itself reads them."""
     listed = subprocess.run(["git", "grep", "-lE", OLD_BUNDLE + "|" + OLD_TEAM, "--", "Telegram-Mac", "TelegramShare",
-                             "Telegram.xcodeproj", "packages/*/Sources", "Resources"],
+                             "Telegram.xcodeproj", ":(glob)packages/*/Sources/**", "Resources",
+                             "submodules/BuildConfig/Sources"],
                             cwd=SRC, check=True, capture_output=True, text=True).stdout.split("\n")
     for one in filter(None, listed):
         file = SRC / one
         text = file.read_text()
         file.write_text(text.replace(OLD_BUNDLE, BUNDLE).replace(OLD_TEAM, TEAM))
         print("ids", one)
+    # Where the app keeps its data: with upstream's ids it would be the folder of Telegram itself.
+    config = (SRC / "packages/ApiCredentials/Sources/ApiCredentials/Config.swift").read_text()
+    if BUNDLE not in config or TEAM not in config or OLD_BUNDLE in config or OLD_TEAM in config:
+        sys.exit("Config.swift: the ids are not ours")
+
+
+def own_data():
+    """Nothing in common with Telegram's own app on the same Mac: its folders, keychain items and links stay its own."""
+    # Folders beside the ones named by the bundle's id.
+    edit("Telegram-Mac/packages-integration/hooks/LoomUIInstall.swift",
+         ('"Telegram Loom Screens"', '"Telenok Loom Screens"', 1),
+         ('"Telegram Loom Customizations"', '"Telenok Loom Customizations"', 1),
+         ('"org.telegram.loom.override-key.v1"', '"me.telenok.loom.override-key.v1"', 1))
+    edit("Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift",
+         ('"Telegram Loom Updates"', '"Telenok Loom Updates"', 1), ('"Telegram Loom Sources"', '"Telenok Loom Sources"', 1))
+    edit("Telegram-Mac/packages-integration/hooks/DevInspectorInstall.swift",
+         ('"Telegram Desktop Dev/inspector.json"', '"Telenok Dev/inspector.json"', 1))
+    edit("packages/LoomDeveloperBridge/Sources/LoomDeveloperBridge/Transport.swift",
+         ('appendingPathComponent("Telegram")', 'appendingPathComponent("Telenok")', 1))
+    edit("packages/OnDeviceSpeech/Sources/OnDeviceSpeech/SpeechModels.swift",
+         ('appendingPathComponent("Telegram", isDirectory: true)', 'appendingPathComponent("Telenok", isDirectory: true)', 1))
+    edit("packages/TelegramCallsCore/Sources/TelegramCallsCore/OpusDredWeightsLoader.swift",
+         ('"Telegram/OpusDredWeights"', '"Telenok/OpusDredWeights"', 1))
+    # The keychain has no folders, only names. Upstream leaves its release builds' names bare and puts a debug build's
+    # under a scope; ours are always under a scope of our own, and nothing is copied there from the bare ones.
+    edit("packages/ApiCredentials/Sources/ApiCredentials/Config.swift",
+         ('        return prefix == "debug" || prefix.hasPrefix("debug-") ? prefix : nil\n', "        return prefix\n", 1))
+    edit("submodules/telegram-ios/submodules/PasscodeCore/Sources/PasscodeKeychainScope.swift",
+         ('root = "org.telegram.scoped."', 'root = "me.telenok.scoped."', 1))
+    edit("Telegram-Mac/account/AccountManagerSetup.swift",
+         ('"org.telegram.database.device-key.v1"', '"me.telenok.database.device-key.v1"', 1),
+         ("    if !isFreshInstallation {\n        let migration = migrateWalletKeychainScope()\n",
+          "    if !isFreshInstallation {\n        let migration = PasscodeKeychainScope.Migration.nothingToMigrate\n", 1))
+    edit("packages/WebAppUI/Sources/WebAppUI/WebAppSecureStorage.swift",
+         ('"TMASecureStorage"', '"me.telenok.TMASecureStorage"', 4))
+    edit("packages/WebAppUI/Sources/WebAppUI/WebAppSecureStorageTransfer.swift",
+         ('"TMASecureStorage"', '"me.telenok.TMASecureStorage"', 1),
+         ('"TMASecureStorage.transfer.v1"', '"me.telenok.TMASecureStorage.transfer.v1"', 1))
+    # Upstream takes tg:// links for itself at every start. Ours takes them only where nobody has them.
+    edit("Telegram-Mac/app/AppDelegate.swift",
+         ("        if let bundleId = bundleId {\n            LSSetDefaultHandlerForURLScheme(",
+          "        if let bundleId = bundleId, LSCopyDefaultHandlerForURLScheme(\"tg\" as CFString) == nil {\n"
+          "            LSSetDefaultHandlerForURLScheme(", 1))
 
 
 def icon():
@@ -435,6 +479,7 @@ if __name__ == "__main__":
         russian()
         menu()
         identity()
+        own_data()
         icon()
         updates()
         plates()
