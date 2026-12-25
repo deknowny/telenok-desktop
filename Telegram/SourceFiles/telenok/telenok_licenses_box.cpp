@@ -65,11 +65,12 @@ void LibraryBox(not_null<Ui::GenericBox*> box, const Library &library) {
 	box->setTitle(rpl::single(library.name));
 	box->setWidth(st::boxWideWidth);
 
-	const auto add = [&](TextWithEntities text) {
+	const auto add = [&](TextWithEntities text, int skip = 0) {
 		const auto label = box->addRow(object_ptr<Ui::FlatLabel>(
 			box,
 			rpl::single(std::move(text)),
-			st::boxLabel));
+			st::boxLabel),
+			st::boxRowPadding + QMargins(0, skip, 0, 0));
 		label->setSelectable(true);
 		label->setLinksTrusted();
 	};
@@ -80,7 +81,7 @@ void LibraryBox(not_null<Ui::GenericBox*> box, const Library &library) {
 		? library.license
 		: (library.version + '\n' + library.license) });
 	for (const auto &text : library.texts) {
-		add({ '\n' + text.trimmed() });
+		add({ text.trimmed() }, st::boxMediumSkip);
 	}
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 }
