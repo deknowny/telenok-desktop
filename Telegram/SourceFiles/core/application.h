@@ -17,6 +17,10 @@ namespace base {
 class BatterySaving;
 } // namespace base
 
+namespace base::Platform {
+struct UrlSchemeDescriptor;
+} // namespace base::Platform
+
 namespace Platform {
 class Integration;
 } // namespace Platform
@@ -369,6 +373,8 @@ public:
 	[[nodiscard]] rpl::producer<> systemSleepEvents() const;
 
 	static void RegisterUrlScheme();
+	[[nodiscard]] static auto UrlSchemes()
+		-> std::vector<base::Platform::UrlSchemeDescriptor>;
 
 protected:
 	bool eventFilter(QObject *object, QEvent *event) override;

@@ -31,6 +31,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 
 #include <QtCore/QOperatingSystemVersion>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtWidgets/QApplication>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QWindow>
@@ -59,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <functiondiscoverykeys.h>
 #include <intsafe.h>
 #include <guiddef.h>
+#include <array>
 #include <locale.h>
 
 #include <ShellScalingApi.h>
@@ -233,6 +236,70 @@ bool ManageAppLink(
 	return true;
 }
 
+// Telenok: the links of the system. RegSetKeyValue makes the key too.
+[[nodiscard]] QString OwnLinkCommand(
+		const base::Platform::UrlSchemeDescriptor &d) {
+	return '"'
+		+ QDir::toNativeSeparators(d.executable)
+		+ "\" "
+		+ d.arguments
+		+ " -- \"%1\"";
+}
+
+[[nodiscard]] QString LinkCommand(HKEY root, const QString &key) {
+	auto value = std::array<WCHAR, 4096>{};
+	auto size = DWORD(value.size() * sizeof(WCHAR));
+	const auto path = (key + u"\\shell\\open\\command"_q).toStdWString();
+	return (RegGetValue(
+		root,
+		path.c_str(),
+		nullptr,
+		RRF_RT_REG_SZ,
+		nullptr,
+		value.data(),
+		&size) == ERROR_SUCCESS)
+		? QString::fromWCharArray(value.data())
+		: QString();
+}
+
+[[nodiscard]] QString CommandExecutable(const QString &command) {
+	return command.startsWith('"')
+		? command.mid(1, command.indexOf('"', 1) - 1)
+		: command.section(' ', 0, 0);
+}
+
+[[nodiscard]] bool OwnCommand(const QString &command) {
+	const auto own = QDir::toNativeSeparators(ExecutablePathForShortcuts());
+	return !CommandExecutable(command).compare(own, Qt::CaseInsensitive);
+}
+
+void RemoveOwnLinks() {
+	const auto classes = u"Software\\Classes\\"_q;
+	const auto remove = [](const QString &key) {
+		RegDeleteTree(HKEY_CURRENT_USER, key.toStdWString().c_str());
+	};
+	auto own = false;
+	for (const auto &d : Core::Application::UrlSchemes()) {
+		const auto named = classes + d.shortAppName + '.' + d.protocol;
+		if (OwnCommand(LinkCommand(HKEY_CURRENT_USER, named))) {
+			own = true;
+			remove(named);
+		}
+		if (OwnCommand(LinkCommand(
+				HKEY_CURRENT_USER,
+				classes + d.protocol))) {
+			remove(classes + d.protocol);
+		}
+	}
+	if (own) {
+		remove(u"Software\\"_q + QCoreApplication::applicationName());
+		RegDeleteKeyValue(
+			HKEY_CURRENT_USER,
+			L"Software\\RegisteredApplications",
+			AppName.utf16().toStdWString().c_str());
+	}
+}
+
 } // namespace
 
 QString psAppDataPath() {
@@ -249,21 +316,12 @@ QString psAppDataPath() {
 	return QString();
 }
 
-QString psAppDataPathOld() {
-	static const int maxFileLen = MAX_PATH * 10;
-	WCHAR wstrPath[maxFileLen];
-	if (GetEnvironmentVariable(L"APPDATA", wstrPath, maxFileLen)) {
-		QDir appData(QString::fromStdWString(std::wstring(wstrPath)));
-		return appData.absolutePath() + '/' + AppNameOld.utf16() + '/';
-	}
-	return QString();
-}
-
 void psDoCleanup() {
 	try {
 		Platform::AutostartToggle(false);
 		psSendToMenu(false, true);
 		AppUserModelId::CleanupShortcut();
+		RemoveOwnLinks();
 		DeleteMyModules();
 		DeleteMyStartLogs();
 	} catch (...) {
@@ -283,57 +341,7 @@ int psCleanup() {
 }
 
 void psDoFixPrevious() {
-	try {
-		static const int bufSize = 4096;
-		DWORD checkType = 0;
-		DWORD checkSize = bufSize * 2;
-		WCHAR checkStr[bufSize] = { 0 };
-		HKEY newKey1 = nullptr;
-		HKEY newKey2 = nullptr;
-		HKEY oldKey1 = nullptr;
-		HKEY oldKey2 = nullptr;
-
-		const auto appId = AppId.utf16();
-		const auto newKeyStr1 = QString("Software\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%1_is1").arg(appId).toStdWString();
-		const auto newKeyStr2 = QString("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%1_is1").arg(appId).toStdWString();
-		const auto oldKeyStr1 = QString("SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%1_is1").arg(appId).toStdWString();
-		const auto oldKeyStr2 = QString("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\%1_is1").arg(appId).toStdWString();
-		const auto newKeyRes1 = RegOpenKeyEx(HKEY_CURRENT_USER, newKeyStr1.c_str(), 0, KEY_READ, &newKey1);
-		const auto newKeyRes2 = RegOpenKeyEx(HKEY_CURRENT_USER, newKeyStr2.c_str(), 0, KEY_READ, &newKey2);
-		const auto oldKeyRes1 = RegOpenKeyEx(HKEY_LOCAL_MACHINE, oldKeyStr1.c_str(), 0, KEY_READ, &oldKey1);
-		const auto oldKeyRes2 = RegOpenKeyEx(HKEY_LOCAL_MACHINE, oldKeyStr2.c_str(), 0, KEY_READ, &oldKey2);
-
-		const auto existNew1 = (newKeyRes1 == ERROR_SUCCESS) && (RegQueryValueEx(newKey1, L"InstallDate", 0, &checkType, (BYTE*)checkStr, &checkSize) == ERROR_SUCCESS); checkSize = bufSize * 2;
-		const auto existNew2 = (newKeyRes2 == ERROR_SUCCESS) && (RegQueryValueEx(newKey2, L"InstallDate", 0, &checkType, (BYTE*)checkStr, &checkSize) == ERROR_SUCCESS); checkSize = bufSize * 2;
-		const auto existOld1 = (oldKeyRes1 == ERROR_SUCCESS) && (RegQueryValueEx(oldKey1, L"InstallDate", 0, &checkType, (BYTE*)checkStr, &checkSize) == ERROR_SUCCESS); checkSize = bufSize * 2;
-		const auto existOld2 = (oldKeyRes2 == ERROR_SUCCESS) && (RegQueryValueEx(oldKey2, L"InstallDate", 0, &checkType, (BYTE*)checkStr, &checkSize) == ERROR_SUCCESS); checkSize = bufSize * 2;
-
-		if (newKeyRes1 == ERROR_SUCCESS) RegCloseKey(newKey1);
-		if (newKeyRes2 == ERROR_SUCCESS) RegCloseKey(newKey2);
-		if (oldKeyRes1 == ERROR_SUCCESS) RegCloseKey(oldKey1);
-		if (oldKeyRes2 == ERROR_SUCCESS) RegCloseKey(oldKey2);
-
-		if (existNew1 || existNew2) {
-			if (existOld1) RegDeleteKey(HKEY_LOCAL_MACHINE, oldKeyStr1.c_str());
-			if (existOld2) RegDeleteKey(HKEY_LOCAL_MACHINE, oldKeyStr2.c_str());
-		}
-
-		QString userDesktopLnk, commonDesktopLnk;
-		WCHAR userDesktopFolder[MAX_PATH], commonDesktopFolder[MAX_PATH];
-		HRESULT userDesktopRes = SHGetFolderPath(0, CSIDL_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, userDesktopFolder);
-		HRESULT commonDesktopRes = SHGetFolderPath(0, CSIDL_COMMON_DESKTOPDIRECTORY, 0, SHGFP_TYPE_CURRENT, commonDesktopFolder);
-		if (SUCCEEDED(userDesktopRes)) {
-			userDesktopLnk = QString::fromWCharArray(userDesktopFolder) + "\\Telegram.lnk";
-		}
-		if (SUCCEEDED(commonDesktopRes)) {
-			commonDesktopLnk = QString::fromWCharArray(commonDesktopFolder) + "\\Telegram.lnk";
-		}
-		QFile userDesktopFile(userDesktopLnk), commonDesktopFile(commonDesktopLnk);
-		if (QFile::exists(userDesktopLnk) && QFile::exists(commonDesktopLnk) && userDesktopLnk != commonDesktopLnk) {
-			QFile::remove(commonDesktopLnk);
-		}
-	} catch (...) {
-	}
+	// Telenok: it removed an old Telegram.lnk from the common desktop.
 }
 
 int psFixPrevious() {
@@ -386,6 +394,60 @@ void finish() {
 
 void SetApplicationIcon(const QIcon &icon) {
 	QApplication::setWindowIcon(icon);
+}
+
+bool OpenedByAnotherApp(const base::Platform::UrlSchemeDescriptor &d) {
+	const auto command = LinkCommand(HKEY_CLASSES_ROOT, d.protocol);
+	if (!command.isEmpty()
+		&& !OwnCommand(command)
+		&& QFile::exists(CommandExecutable(command))) {
+		return true;
+	}
+	// The app a person has chosen, one from Microsoft Store too.
+	auto chosen = std::array<WCHAR, 512>{};
+	auto size = DWORD(chosen.size() * sizeof(WCHAR));
+	const auto choice = (u"Software\\Microsoft\\Windows\\Shell\\Associations"
+		"\\UrlAssociations\\"_q
+		+ d.protocol
+		+ u"\\UserChoice"_q).toStdWString();
+	if (RegGetValue(
+			HKEY_CURRENT_USER,
+			choice.c_str(),
+			L"ProgId",
+			RRF_RT_REG_SZ,
+			nullptr,
+			chosen.data(),
+			&size) != ERROR_SUCCESS) {
+		return false;
+	}
+	const auto id = QString::fromWCharArray(chosen.data());
+	return (id != d.protocol) && (id != d.shortAppName + '.' + d.protocol);
+}
+
+void OfferForLinks(const base::Platform::UrlSchemeDescriptor &d) {
+	const auto set = [](
+			const QString &key,
+			const QString &name,
+			const QString &value) {
+		const auto text = value.toStdWString();
+		RegSetKeyValue(
+			HKEY_CURRENT_USER,
+			key.toStdWString().c_str(),
+			name.isEmpty() ? nullptr : name.toStdWString().c_str(),
+			REG_SZ,
+			text.c_str(),
+			DWORD((text.size() + 1) * sizeof(WCHAR)));
+	};
+	const auto id = d.shortAppName + '.' + d.protocol;
+	const auto named = u"Software\\Classes\\"_q + id;
+	const auto about = u"Software\\"_q + d.longAppName + u"\\Capabilities"_q;
+	const auto exe = QDir::toNativeSeparators(d.executable);
+	set(named + u"\\DefaultIcon"_q, QString(), '"' + exe + u",1\""_q);
+	set(named + u"\\shell\\open\\command"_q, QString(), OwnLinkCommand(d));
+	set(about, u"ApplicationName"_q, d.displayAppName);
+	set(about, u"ApplicationDescription"_q, d.displayAppDescription);
+	set(about + u"\\UrlAssociations"_q, d.protocol, id);
+	set(u"Software\\RegisteredApplications"_q, d.displayAppName, about);
 }
 
 QString SingleInstanceLocalServerName(const QString &hash) {

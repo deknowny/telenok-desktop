@@ -19,7 +19,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // used in Updater.cpp and Setup.iss for Windows
 constexpr auto AppId = "{AE7958A1-F883-4B41-8C34-35B08DEF37FE}"_cs; // Telenok: not the Telegram Desktop installer id.
-constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
 constexpr auto AppName = "Telenok"_cs;
 constexpr auto AppFile = "Telenok"_cs;
 constexpr auto AppVersion = 7004007;

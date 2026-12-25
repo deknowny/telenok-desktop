@@ -587,6 +587,17 @@ void SetApplicationIcon(const QIcon &icon) {
 	QApplication::setWindowIcon(icon);
 }
 
+bool OpenedByAnotherApp(const base::Platform::UrlSchemeDescriptor &d) {
+	auto info = Gio::AppInfo::get_default_for_type(
+		"x-scheme-handler/" + d.protocol.toStdString(),
+		true);
+	if (!info) {
+		return false;
+	}
+	const auto line = std::string(info.get_commandline());
+	return !QString::fromStdString(line).contains(d.executable);
+}
+
 QString SingleInstanceLocalServerName(const QString &hash) {
 #if defined Q_OS_LINUX && QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
 	if (KSandbox::isSnap()) {
@@ -732,6 +743,9 @@ void psDoCleanup() {
 	try {
 		Platform::AutostartToggle(false);
 		psSendToMenu(false, true);
+		for (const auto &descriptor : Core::Application::UrlSchemes()) {
+			base::Platform::UnregisterUrlScheme(descriptor);
+		}
 	} catch (...) {
 	}
 }
