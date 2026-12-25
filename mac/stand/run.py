@@ -245,6 +245,11 @@ async def run(app, scheme, prime, russian, out, name):
             await asyncio.sleep(1)
         entered = any(one["event"] == "entered" for one in telegram.events)
         print(name, "entered" if entered else "NOT ENTERED", "app", process.poll(), flush=True)
+        if not entered:
+            files = subprocess.run(["lsof", "-n", "-P", "-p", str(process.pid)], capture_output=True, text=True, check=False)
+            for line in files.stdout.splitlines():
+                if re.search(r"\.dylib|/Contents/|TCP", line) and "/System/" not in line and "/usr/lib/" not in line:
+                    print(name, "open", line[-200:], flush=True)
         await asyncio.sleep(12)
         await window("set frontmost to true")
         await shot("start")

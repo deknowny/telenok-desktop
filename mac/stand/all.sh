@@ -5,6 +5,8 @@ set -euo pipefail
 app="$1"; out="$2"; here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$out"
 work="$RUNNER_TEMP/stand"; mkdir -p "$work"
 python3 -m venv "$work/py"; "$work/py/bin/pip" install -q cryptography==46.0.3
+# Away from where it was built: a debug build may take its library from there, with Telegram's own key in it.
+case "$app" in */dd/Build/*) mv "${app%%/dd/Build/*}/dd" "$work/built"; app="$work/built/Build/${app##*/dd/Build/}" ;; esac
 D=https://raw.githubusercontent.com/telegramdesktop/tdesktop
 curl -fsSL -m 60 -o "$work/api-233.tl" "$D/a6df181ac4/Telegram/SourceFiles/mtproto/scheme/api.tl"
 curl -fsSL -m 60 -o "$work/api-234.tl" "$D/cfcbbde709/Telegram/SourceFiles/mtproto/scheme/api.tl"
