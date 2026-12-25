@@ -1,0 +1,60 @@
+name: Telenok where Telegram is closed.
+
+# A stored Linux build finds its way when Telegram's addresses are closed to it
+# (.github/scripts/telenok-blocked.py). Nobody signs in. The build must not become an artifact.
+
+on:
+  push:
+    branches: [claude-desktop-blocked]
+
+permissions:
+  contents: read
+
+jobs:
+  blocked:
+    name: Telegram is closed
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BUILD: builds/linux-51752830030-1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the build.
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: |
+          set -euo pipefail
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          for one in Telenok.exe Telenok-linux-x64.tar.gz; do
+            if [ -f "$one.part-aa" ]; then cat "$one".part-* > "$one"; fi
+          done
+          if [ -f Telenok-linux-x64.tar.gz ]; then tar -xzf Telenok-linux-x64.tar.gz; fi
+          cat COMMIT
+
+      - name: Tools.
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth fonts-dejavu-core
+          for p in libgtk-3-0t64 libglib2.0-0t64 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+                   libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+                   libxcb-shm0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libpulse0; do
+            sudo apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 || echo "no package $p"
+          done
+          sudo groupadd blocked
+          for tables in iptables ip6tables; do
+            sudo "$tables" -N BLOCKED
+            sudo "$tables" -I OUTPUT 1 -m owner --gid-owner blocked -m addrtype ! --dst-type LOCAL -j BLOCKED
+          done
+
+      - name: The app finds its way.
+        run: |
+          sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" GITHUB_ACTIONS=true LANG=C.UTF-8 \
+            xvfb-run -a -s "-screen 0 1280x800x24" python3 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok" "$RUNNER_TEMP/blocked"

@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""The app of a stored Linux build where Telegram is closed: does mthell find a way, is it started anew in silence.
+
+usage: telenok-blocked.py <app> <work folder>      as the group `blocked`, sudo without a password
+
+Only for a runner of CI. Rules are for that group alone. Nobody signs in: the start page asks Telegram for its config,
+and the app itself tells the silence ("Telegram does not answer", a minute without answers). Packets are dropped, not
+refused, as censors do. Only the kinds of the ways are printed, never addresses.
+"""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+TELEGRAM = ("149.154.160.0/20,91.108.4.0/22,91.108.8.0/22,91.108.12.0/22,91.108.16.0/22,91.108.20.0/22,91.108.56.0/22,"
+            "91.105.192.0/23,185.76.151.0/24")
+SILENT, ROUTE = "Telegram does not answer", r"Telenok Net: route (\w+), dc"
+AROUND = {"gateway", "public"}
+
+
+def rules(*lines):
+    """What the app cannot do: replaces what was before."""
+    for tables in ("iptables", "ip6tables"):
+        subprocess.run(["sudo", tables, "-F", "BLOCKED"], check=True)
+    for line in lines:
+        subprocess.run(["sudo", "iptables", "-A", "BLOCKED", *line.split()], check=True)
+    # There is no IPv6 for the app at all: the machine has none to compare with.
+    subprocess.run(["sudo", "ip6tables", "-A", "BLOCKED", "-j", "DROP"], check=True)
+
+
+def closed():
+    rules("-d %s -j DROP" % TELEGRAM)
+
+
+class App:
+    def __init__(self, app, folder):
+        self.folder = folder
+        folder.mkdir()
+        self.started = time.monotonic()
+        self.process = subprocess.Popen([str(app), "-workdir", str(folder)],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def lines(self):
+        found = []
+        for log in sorted(self.folder.glob("log*.txt")):
+            found += [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if "Telenok Net" in line]
+        return found
+
+    def routes(self, after=0):
+        return [found[1] for line in self.lines()[after:] if (found := re.search(ROUTE, line))]
+
+    def until(self, what, seconds, done):
+        begin = time.monotonic()
+        while time.monotonic() - begin < seconds:
+            if self.process.poll() is not None:
+                self.fail("the app ended")
+            if done():
+                print("ok: %s, %.0f s" % (what, time.monotonic() - begin), flush=True)
+                return
+            time.sleep(0.5)
+        self.fail(what)
+
+    def quiet(self, what, seconds, after):
+        """The app would say it if nobody answered."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if self.process.poll() is not None:
+                self.fail("the app ended")
+            if any(SILENT in line for line in self.lines()[after:]):
+                self.fail(what)
+            time.sleep(1)
+        print("ok:", what, flush=True)
+
+    def fail(self, what):
+        print(*self.lines(), sep="\n")
+        sys.exit("failed: " + what)
+
+    def stop(self):
+        self.process.kill()
+        self.process.wait()
+        print("ways:", self.routes(), flush=True)
+
+
+def main(app, work):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("only for a runner of CI")
+    work.mkdir(parents=True)
+    exe = work / "app/Telenok"
+    exe.parent.mkdir()
+    shutil.copy2(app, exe)
+    exe.chmod(0o755)
+
+    print("== the network is open, then Telegram is closed under the running app", flush=True)
+    rules()
+    one = App(exe, work / "open")
+    one.until("a direct way", 60, lambda: "direct" in one.routes())
+    one.quiet("Telegram answers", 80, 0)
+    seen = len(one.lines())
+    closed()
+    one.until("a way around", 240, lambda: AROUND & set(one.routes(seen)))
+    one.quiet("Telegram answers by it", 80, len(one.lines()))
+    one.stop()
+
+    print("== Telegram is closed from the first start", flush=True)
+    two = App(exe, work / "closed")
+    two.until("a way around", 120, lambda: AROUND & set(two.routes()))
+    two.quiet("Telegram answers by it", 80, len(two.lines()))
+    if "direct" in two.routes():
+        two.fail("a direct way through a closed network: the rules do not work")
+    two.stop()
+
+    print("== nothing is open, then all is", flush=True)
+    rules("-m addrtype ! --dst-type LOCAL -j DROP")
+    three = App(exe, work / "nothing")
+    three.until("mthell is started anew", 120, lambda: any(SILENT in line for line in three.lines()))
+    if three.routes():
+        three.fail("a way through a closed network: the rules do not work")
+    seen = len(three.lines())
+    rules()
+    three.until("a way when the network is back", 180, lambda: three.routes(seen))
+    three.quiet("Telegram answers by it", 150, len(three.lines()))  # The second pause is of two minutes.
+    three.stop()
+    print("BLOCKED: a way is found every time")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    main(*map(Path, sys.argv[1:]))
