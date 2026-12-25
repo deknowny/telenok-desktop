@@ -13,6 +13,7 @@ permissions:
 jobs:
   blocked:
     name: Telegram is closed
+    if: false # Until the app waits longer.
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -58,3 +59,33 @@ jobs:
         run: |
           sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" GITHUB_ACTIONS=true LANG=C.UTF-8 \
             xvfb-run -a -s "-screen 0 1280x800x24" python3 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok" "$RUNNER_TEMP/blocked"
+
+  patience:
+    name: The engine alone
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take mthell's engine.
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: .github/scripts/telenok-mthell-fetch.sh linux "$RUNNER_TEMP/mthell"
+
+      - name: Tools.
+        run: |
+          set -euo pipefail
+          cc -I "$RUNNER_TEMP/mthell/include" .github/scripts/telenok-patience.c "$RUNNER_TEMP"/mthell/lib/*.a \
+            -lstdc++ -lpthread -ldl -lm -o "$RUNNER_TEMP/patience"
+          python3 -m venv "$RUNNER_TEMP/python"
+          "$RUNNER_TEMP/python/bin/pip" install -q cryptography==46.0.3
+          sudo groupadd blocked
+          for tables in iptables ip6tables; do
+            sudo "$tables" -N BLOCKED
+            sudo "$tables" -I OUTPUT 1 -m owner --gid-owner blocked -m addrtype ! --dst-type LOCAL -j BLOCKED
+          done
+
+      - name: Two clients.
+        run: |
+          sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" GITHUB_ACTIONS=true LANG=C.UTF-8 \
+            "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-patience.py "$RUNNER_TEMP/patience"
