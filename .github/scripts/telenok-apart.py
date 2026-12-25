@@ -96,7 +96,7 @@ def opener():
             text, size = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
             failed = ctypes.windll.shlwapi.AssocQueryStringW(0x1000, what, "tg", None, text, ctypes.byref(size))
             said.append("" if failed else text.value)
-        return " / ".join(said) if any(said) else ""
+        return " / ".join(said) if said[0] else ""
     if WINDOWS:
         found = subprocess.run(["reg", "query", r"HKCR\tg\shell\open\command", "/ve"], capture_output=True, text=True,
                                errors="replace").stdout
@@ -380,8 +380,8 @@ class Store:
         self.data = Path(os.environ["LOCALAPPDATA"]) / "Packages" / family
         powershell("New-NetFirewallRule -DisplayName 'Stays here' -Direction Outbound -Action Block -Program '%s' | Out-Null" % self.exe)
 
-    def away(self):
-        if not (self.data / "LocalCache/Roaming/Telenok Store").exists():
+    def away(self, started=True):
+        if started and not (self.data / "LocalCache/Roaming/Telenok Store").exists():
             wrong.append("the package's data are not in its own folder: %s" % self.data)
         powershell("Get-AppxPackage -Name Telenok.Test | Remove-AppxPackage")
         end = time.monotonic() + 60
@@ -452,6 +452,15 @@ def main(theirs, folder, out):
     if not any("tdata" in one for one in first["file"]) or not THEIRS.search(first["links"]["tg://"]):
         sys.exit("Telegram left no data or does not open tg://: the check would prove nothing")
 
+    if STORE:  # What Windows itself does with the links of a package that nobody has started.
+        ours.put()
+        ours.away(started=False)
+        compare("The package came and went, never started", first, state([theirs]))
+        close(telegram, launch(telegram, out, "2-telegram-heals"))
+        again = state([theirs])
+        compare("Telegram was started after that", {**first, "file": {}}, {**again, "file": {}})
+        first = again
+
     # Ours next to it.
     ours.put()
     compare("Telenok was installed", first, state([theirs]))
@@ -492,6 +501,8 @@ def main(theirs, folder, out):
         wrong.append("Telegram is no longer in its account after Telenok")
     close(telegram, process)
 
+    after = state([theirs])
+    compare("Telegram was started after the removal", {**base, "file": {}}, {**after, "file": {}})
     if STORE:  # Nobody gets the file of a package by itself.
         return finish(out)
 
