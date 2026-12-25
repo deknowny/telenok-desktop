@@ -204,6 +204,8 @@ def chat():
           "/// Telenok: a size of the look, for the modules that do not see the palette's own.\n"
           "public func telenokLookSize(_ name: String, _ usual: CGFloat) -> CGFloat {\n"
           "    return TelenokLook.shared.size(name, usual)\n}\n\n"
+          "public func telenokLookGrey(_ colors: ColorPalette) -> NSColor? {\n"
+          "    return colors.telenokColor(\"listSelectionBackground\")\n}\n\n"
           "open class TelegramPresentationTheme : PresentationTheme {\n", 1))
 
 
@@ -215,9 +217,39 @@ def rows():
          ("    static let rowHeight: CGFloat = 70\n", "    static let rowHeight: CGFloat = telenokLookSize(\"row\", 70)\n", 1))
 
 
+def plates():
+    """One flat grey, that of the open chat in the list, wherever Telegram has glass: the owner's word of 25.12.
+
+    TELENOK_GLASS=1 brings the glass back, to lay the two side by side."""
+    edit("packages/LoomNative/Sources/LoomNative/Support/System.swift",
+         ("ProcessInfo.processInfo.environment[\"TELENOK_PLATES\"] != nil\n", "ProcessInfo.processInfo.environment[\"TELENOK_GLASS\"] == nil\n", 1))
+    edit("packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift",
+         ("        return colors.background.blended(", "        if let grey = colors.telenokColor(\"listSelectionBackground\") {\n            return grey\n        }\n"
+          "        return colors.background.blended(", 1),
+         # Telegram lays the background's colour over its glass, and the grey would be another one on every plate.
+         ("            applyTintOverlay(host: solid)\n", "            applyTintOverlay(host: solid, over: palette)\n", 1),
+         ("    private func applyTintOverlay(host: NSView) {\n        guard let tint = customTint else {\n",
+          "    private static func veils(_ tint: NSColor, _ palette: ColorPalette?) -> Bool {\n"
+          "        guard tint.alphaComponent < 0.99, let a = tint.usingColorSpace(.sRGB), let b = palette?.background.usingColorSpace(.sRGB) else {\n"
+          "            return false\n        }\n"
+          "        return abs(a.redComponent - b.redComponent) < 0.01 && abs(a.greenComponent - b.greenComponent) < 0.01\n"
+          "            && abs(a.blueComponent - b.blueComponent) < 0.01\n    }\n\n"
+          "    private func applyTintOverlay(host: NSView, over palette: ColorPalette? = nil) {\n"
+          "        guard let tint = customTint, !LiquidGlassView.veils(tint, palette) else {\n", 1),
+         # Flat, as the row is: no line around it.
+         ("        if hasBorder {\n            let borderColor", "        if hasBorder, forceBlur || !System.telenokPlates {\n            let borderColor", 1))
+    edit("packages/ChatListUI/Sources/ChatListUI/PeersListController.swift",
+         ("        searchView.searchTheme = .init(theme.colors.background, theme.search.searchImage",
+          "        let telenokGrey = telenokLookGrey(theme.colors)\n"
+          "        searchView.searchTheme = .init(telenokGrey ?? theme.colors.background, theme.search.searchImage", 1),
+         ("        searchView.setBorder(color: theme.colors.border.withAlphaComponent(0.75), width: 1)\n",
+          "        searchView.setBorder(color: telenokGrey ?? theme.colors.border.withAlphaComponent(0.75), width: 1)\n", 1))
+
+
 if __name__ == "__main__":
     palettes()
     screens()
     calls()
     chat()
     rows()
+    plates()

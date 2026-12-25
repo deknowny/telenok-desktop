@@ -15,12 +15,12 @@ COLOURS = {
               "selected": "#e7e7ed", "selectedGrey": "#5f5f69", "hover": "#efeff3", "badge": "#6a66a0", "muted": "#70707a",
               "accent": "#5b5788", "press": "#5b5788", "fill": "#6a66a0", "in": "#f0f0f4", "inGrey": "#666670", "out": "#e4e2f2", "outText": "#1f1f24",
               "outGrey": "#5b5875", "ticks": "#565094", "date": "#f4f4f7", "dateText": "#5f5f69", "pressed": "#d3d0e6",
-              "bar": "#ffffff", "barLine": "#44447a29", "shadow": "#44447a", "online": "#3f9a48", "page": "#efeff3", "track": "#d9d9e1"},
+              "bar": "#e7e7ed", "barLine": "#e7e7ed", "shadow": "#44447a", "online": "#3f9a48", "page": "#efeff3", "track": "#d9d9e1"},
     "dark": {"column": "#1c1c20", "chat": "#18181b", "field": "#26262b", "line": "#27272d", "text": "#e4e4e9", "grey": "#9d9da7",
              "selected": "#2b2b32", "selectedGrey": "#a9a9b3", "hover": "#232328", "badge": "#5f5b8c", "muted": "#3b3b44",
              "accent": "#b4b0dc", "press": "#8a86c0", "fill": "#67648c", "in": "#2a2a30", "inGrey": "#a3a3ad", "out": "#353347", "outText": "#ecebf3",
              "outGrey": "#b1afc4", "ticks": "#ffffffe5", "date": "#212126", "dateText": "#a9a9b3", "pressed": "#4a4866",
-             "bar": "#26262b", "barLine": "#ffffff0e", "shadow": "#09090f", "online": "#6fbf73", "page": "#131316", "track": "#484852"}}
+             "bar": "#2b2b32", "barLine": "#2b2b32", "shadow": "#09090f", "online": "#6fbf73", "page": "#131316", "track": "#484852"}}
 # The circles with letters, as on Windows, the same in both themes: the dark one's own were too pale for a white letter.
 FACES = {"Red": ("#ff845e", "#d45246"), "Orange": ("#febb5b", "#f68136"), "Violet": ("#b694f9", "#6c61df"), "Green": ("#9ad164", "#46ba43"),
          "Cyan": ("#5bcbe3", "#359ad4"), "Blue": ("#5caffa", "#408acf"), "Pink": ("#ff8aac", "#d95574")}
