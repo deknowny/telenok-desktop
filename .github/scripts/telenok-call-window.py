@@ -1235,10 +1235,9 @@ async def run(binary, sources, folder, out, mode="run"):
                 return [one for one in telegram.events if one["event"] == "message sent"]
 
             def in_box():
-                return next(((box.x + 60, box.y + box.height // 2)
-                             for _, role, name, box, showing in screen.nodes(a.process.pid)
-                             if role != "list" and showing and 0 < box.width < 600 and box.x > left + 150
-                             and re.split(r"[,\n]", name.strip())[0] == "Аня"), None)
+                # The rows of the box are not in the tree: the second chat is counted from the box's title.
+                return next(((box.x + 64, box.y + 229) for _, role, name, box, showing in screen.nodes(a.process.pid)
+                             if showing and box.width > 0 and name.strip() == "Переслать..."), None)
 
             await press("Лена")
             row = next(box for _, role, name, box, showing in screen.nodes(a.process.pid)
