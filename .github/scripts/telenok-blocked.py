@@ -133,6 +133,8 @@ class App:
         self.run()
 
     def run(self):
+        for log in [*self.folder.glob("log*.txt"), *self.folder.glob("DebugLogs/*.txt")]:
+            log.unlink()  # The app begins a new one at each start.
         self.started = time.monotonic()
         self.process = subprocess.Popen([str(self.app), "-debug", "-workdir", str(self.folder)],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -223,10 +225,10 @@ def from_the_start(exe, work):
         if "direct" in two.routes():
             two.fail("a direct way through a closed network: the rules do not work")
         two.stop()
-    seen = len(two.lines())
     two.run()
-    two.until("a way around", 120, lambda: AROUND & set(two.routes(seen)))
+    two.until("a way around", 120, lambda: AROUND & set(two.routes()))
     print("THE NEXT START: %.1f s" % (time.monotonic() - two.started), flush=True)
+    two.quiet("Telegram answers after it", 80, len(two.lines()))
     two.stop()
 
 
