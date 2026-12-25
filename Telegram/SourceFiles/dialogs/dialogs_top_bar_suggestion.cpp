@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mainwindow.h"
 #include "telenok/telenok_connecting_notice.h"
+#include "telenok/telenok_server_notices.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/ui_utility.h"
 #include "window/window_columns.h"
@@ -121,6 +122,7 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 			.telenokConnecting = [=] {
 				return state->telenokConnecting.current();
 			},
+			.telenokNotices = Telenok::ServerNotices::Instance(),
 		};
 
 		const auto deliver = [=] {
@@ -262,6 +264,7 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 
 		rpl::merge(
 			state->telenokConnecting.changes() | rpl::to_empty,
+			context.telenokNotices->changes(),
 			session->data().chatsListLoadedEvents() | rpl::to_empty,
 			session->promoSuggestions().value(),
 			session->api().authorizations().unreviewedChanges(),

@@ -37,6 +37,19 @@ struct InviteCopy {
 	[[nodiscard]] static InviteCopy Bundled(bool russian);
 };
 
+// How often the chat gets the line of telenok_chat_invite_line.h.
+struct ChatLineRules {
+	int everyMessages = 50; // Zero turns it off.
+	int minSeconds = 24 * 3600;
+
+	// `previous`: when the last line was added, zero for never.
+	[[nodiscard]] bool due(int64_t now, int64_t previous, int after) const;
+
+	friend inline bool operator==(
+		const ChatLineRules &,
+		const ChatLineRules &) = default;
+};
+
 // `GET /v1/call-invite-copy/drawer`. Anything unknown or out of the limits
 // makes the whole answer invalid.
 class InviteCopies final {
@@ -54,13 +67,17 @@ public:
 	[[nodiscard]] std::optional<InviteCopy> copy(
 		uint64_t accountId,
 		const QString &language) const;
+	[[nodiscard]] ChatLineRules chatLine(uint64_t accountId) const;
 
 private:
 	struct Variant {
 		QString id;
 		int weight = 0;
+		ChatLineRules line;
 		std::map<QString, InviteCopy> languages;
 	};
+	[[nodiscard]] const Variant *variant(uint64_t accountId) const;
+
 	int64_t _version = 0;
 	std::vector<Variant> _variants;
 
@@ -70,6 +87,8 @@ private:
 // Ukrainian, Belarusian and Kazakh interfaces, English for the others.
 [[nodiscard]] bool InviteInRussian(const QString &language);
 [[nodiscard]] QString InviteFailed(bool russian);
+[[nodiscard]] QString ChatLineText(bool russian, const QString &name);
+[[nodiscard]] QString ChatLineButton(bool russian);
 
 // @telenokapp's inline query of the invitation; `start` of an experiment's
 // assignment goes into the link.

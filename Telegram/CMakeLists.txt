@@ -968,6 +968,7 @@ PRIVATE
     dialogs/suggestions/suggestion_premium_grace.cpp
     dialogs/suggestions/suggestion_premium_offer.cpp
     dialogs/suggestions/suggestion_telenok_connecting.cpp
+    dialogs/suggestions/suggestion_telenok_server.cpp
     dialogs/suggestions/suggestion_unreviewed_auth.cpp
     dialogs/suggestions/suggestion_userpic_setup.cpp
     dialogs/dialogs_widget.cpp
@@ -2214,6 +2215,8 @@ PRIVATE
     telenok/calls/telenok_call_invite_timeline.h
     telenok/calls/telenok_call_invite_view.cpp
     telenok/calls/telenok_call_invite_view.h
+    telenok/calls/telenok_chat_invite_line.cpp
+    telenok/calls/telenok_chat_invite_line.h
     telenok/calls/telenok_call_relay.cpp
     telenok/calls/telenok_call_relay.h
     telenok/calls/telenok_call_relay_rules.cpp
@@ -2224,6 +2227,8 @@ PRIVATE
     telenok/net/telenok_local_router.h
     telenok/net/telenok_router_watch.cpp
     telenok/net/telenok_router_watch.h
+    telenok/telenok_attach_invite.cpp
+    telenok/telenok_attach_invite.h
     telenok/telenok_brand_strings.cpp
     telenok/telenok_brand_strings.h
     telenok/telenok_bubble_tails.cpp
@@ -2240,6 +2245,10 @@ PRIVATE
     telenok/telenok_look.h
     telenok/telenok_open_files.cpp
     telenok/telenok_open_files.h
+    telenok/telenok_server_notices.cpp
+    telenok/telenok_server_notices.h
+    telenok/telenok_server_notices_rules.cpp
+    telenok/telenok_server_notices_rules.h
     telenok/telenok_server_sign_in.cpp
     telenok/telenok_server_sign_in.h
     telenok/telenok_stock_look_values.cpp

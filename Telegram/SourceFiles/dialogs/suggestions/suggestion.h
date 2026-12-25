@@ -11,6 +11,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace Telenok {
+class ServerNotices;
+} // namespace Telenok
+
 namespace Ui {
 class RpWidget;
 } // namespace Ui
@@ -32,6 +36,7 @@ struct Context {
 	Fn<not_null<Window::SessionController*>()> findController;
 	Fn<rpl::producer<float64>()> childListShown;
 	Fn<bool()> telenokConnecting;
+	std::shared_ptr<Telenok::ServerNotices> telenokNotices;
 };
 
 struct ActivateArgs {
@@ -50,8 +55,9 @@ enum class Priority : int {
 	PremiumGrace     = 6,
 	CustomPromo      = 7,
 	GiftAuctions     = 8,
-	UnreviewedAuth   = 9,
-	TelenokConnecting = 10,
+	TelenokServer    = 9,
+	UnreviewedAuth   = 10,
+	TelenokConnecting = 11,
 };
 
 struct Spec {
@@ -71,6 +77,7 @@ struct Spec {
 [[nodiscard]] Spec MakePremiumGraceSpec();
 [[nodiscard]] Spec MakePremiumOfferSpec();
 [[nodiscard]] Spec MakeTelenokConnectingSpec();
+[[nodiscard]] Spec MakeTelenokServerSpec();
 [[nodiscard]] Spec MakeUnreviewedAuthSpec();
 [[nodiscard]] Spec MakeUserpicSetupSpec();
 

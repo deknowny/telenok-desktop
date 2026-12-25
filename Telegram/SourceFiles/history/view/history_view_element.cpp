@@ -2304,7 +2304,11 @@ void Element::setTextWithLinks(
 		.repaint = [=] { customEmojiRepaint(); },
 	});
 	if (_flags & Flag::ServiceMessage) {
-		const auto &options = Ui::ItemTextServiceOptions();
+		auto options = Ui::ItemTextServiceOptions();
+		if (data()->isLocal()) {
+			// Telenok's line of the invitation has two of them.
+			options.flags |= TextParseMultiline;
+		}
 		_text.setMarkedText(st::serviceTextStyle, text, options, context);
 		auto linkIndex = 0;
 		for (const auto &link : links) {
