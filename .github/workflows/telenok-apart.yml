@@ -1,0 +1,155 @@
+name: Telenok next to Telegram.
+
+# Telegram Desktop, the real one of telegram.org, and a stored build of ours on
+# one machine: nothing of Telegram's may change (.github/scripts/telenok-apart.py).
+# Both enter invented accounts on the stand's server; neither can leave the
+# machine. The build must not become an artifact, only screenshots do.
+
+on:
+  push:
+    branches: [claude-desktop-apart]
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: The build's branch in telenok-mthell, builds/windows-<run>-<attempt>
+      linux:
+        description: builds/linux-<run>-<attempt>
+
+permissions:
+  contents: read
+
+jobs:
+  apart:
+    name: Apart, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows
+            image: windows-latest
+            build: ${{ inputs.windows || 'builds/windows-51679456625-1' }}
+          - os: linux
+            image: ubuntu-latest
+            build: ${{ inputs.linux || 'builds/linux-51693600945-1' }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the build.
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: |
+          set -euo pipefail
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          for one in Telenok.exe Telenok-linux-x64.tar.gz; do
+            if [ -f "$one.part-aa" ]; then cat "$one".part-* > "$one"; fi
+          done
+          if [ -f Telenok-linux-x64.tar.gz ]; then tar -xzf Telenok-linux-x64.tar.gz; fi
+          cat COMMIT
+
+      - name: Telegram Desktop.
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/telegram/portable"
+          cd "$RUNNER_TEMP/telegram"
+          if [ "$RUNNER_OS" = Windows ]; then
+            curl -sSfL --retry 3 -o tsetup.exe https://telegram.org/dl/desktop/win64
+            curl -sSfL --retry 3 -o portable.zip https://telegram.org/dl/desktop/win64_portable
+            7z e -y -oportable portable.zip -r Telegram.exe Updater.exe >/dev/null
+            rm portable.zip
+          else
+            curl -sSfL --retry 3 https://telegram.org/dl/desktop/linux | tar -xJ --strip-components=1
+          fi
+          ls -lR .
+
+      - name: Tools.
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -m pip install -q cryptography==46.0.3 pillow pywinauto
+            iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            [ -f "$iscc" ] || choco install innosetup -y --no-progress
+            echo "TELENOK_ISCC=$(cygpath -w "$iscc")" >> "$GITHUB_ENV"
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick xdotool openbox iproute2 dbus-x11 libglib2.0-bin fonts-dejavu-core
+            for p in libgtk-3-0t64 libglib2.0-0t64 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+                     libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+                     libxcb-shm0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libpulse0; do
+              sudo apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 || echo "no package $p"
+            done
+            python3 -m venv "$RUNNER_TEMP/python"
+            "$RUNNER_TEMP/python/bin/pip" install -q cryptography==46.0.3
+          fi
+
+      # Telegram's addresses are this machine's own; the apps cannot leave it.
+      - name: Telegram's addresses here, no way out, Windows.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $text = Get-Content Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp -Raw
+          $addresses = [regex]::Matches($text, '"(\d+\.\d+\.\d+\.\d+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+          $loopback = (Get-NetIPInterface -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -like 'Loopback*' }).InterfaceIndex
+          foreach ($one in $addresses) {
+              New-NetIPAddress -InterfaceIndex $loopback -IPAddress $one -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
+          }
+          Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Allow -DefaultOutboundAction Allow
+          foreach ($one in "$env:APPDATA\Telegram Desktop\Telegram.exe", "$env:APPDATA\Telenok\Telenok.exe",
+                  "$env:RUNNER_TEMP\telegram\portable\Telegram.exe", "$env:RUNNER_TEMP\telegram\portable\Telenok.exe") {
+              New-NetFirewallRule -DisplayName 'Stays here' -Direction Outbound -Action Block -Program $one | Out-Null
+          }
+          Start-Sleep 5
+          Write-Host "$($addresses.Count) addresses"
+
+      - name: Telegram's addresses here, no way out, Linux.
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          grep -oE '"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp | tr -d '"' | sort -u |
+          while read -r one; do sudo ip addr add "$one/32" dev lo; done
+          # Some of GitHub's machines come with a program on the stand's port.
+          sudo ss -Htnap 'sport = :443'
+          sudo fuser -k 443/tcp || true
+          sleep 2
+          if [ -n "$(sudo ss -Htln 'sport = :443')" ]; then
+            sudo ss -Htlnp 'sport = :443'
+            echo "::error::port 443 is taken"
+            exit 1
+          fi
+          sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+          sudo groupadd stand
+          for tables in iptables ip6tables; do
+            sudo "$tables" -I OUTPUT 1 -m owner --gid-owner stand -m addrtype ! --dst-type LOCAL -j REJECT
+          done
+
+      - name: Both on one machine.
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python -X utf8 .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart
+          else
+            sudo setpriv --reuid="$(id -u)" --regid=stand --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" "RUNNER_TEMP=$RUNNER_TEMP" GITHUB_ACTIONS=true LANG=C.UTF-8 \
+              xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c \
+              'openbox & exec "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart'
+          fi
+
+      - uses: actions/upload-artifact@v7
+        name: Upload screenshots.
+        if: always()
+        with:
+          name: apart-${{ matrix.os }}
+          path: apart/
+          if-no-files-found: warn
+          retention-days: 14
