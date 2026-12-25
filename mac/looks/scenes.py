@@ -155,6 +155,7 @@ async def main(app, scheme, prime, russian, out):
             await shot("calls-" + kind)
             await settings()
             await shot("settings-" + kind)
+            await scene("settings-appearance-" + kind, "Оформление", "Внешний вид")
             return
         await ready()
         await click("Лена")
