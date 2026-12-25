@@ -12,12 +12,16 @@ swiftc -O -o "$RUNNER_TEMP/find-text" "$stand/find-text.swift" || exit 1
 swiftc -O -o "$RUNNER_TEMP/circles" "$stand/circles.swift" || exit 1
 echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
 sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+if [ -n "${GREY:-}" ]; then
+  export PREVIEW="$RUNNER_TEMP/preview.dylib" TELENOK_PLATES=1
+  clang -fobjc-arc -dynamiclib -framework AppKit -framework QuartzCore -o "$PREVIEW" "$(dirname "$0")/preview.m" && codesign --force --sign - "$PREVIEW" || exit 1
+fi
 # The owner's choice was shown without tails.
 defaults write me.telenok.app telenok.messageTails -bool false
 TELENOK_LOOK="$looks/look.json" TG_LOOM_OVERRIDES="$looks/screens" \
   "$work/py/bin/python" "$(dirname "$0")/scenes.py" "$app" "$work/api.tl" "$work/prime.cpp" "$work/ru.strings" "$out"
 code=$?
 # Whether the colours were read and whether a screen was refused.
-grep -h -i -E "^look |override|Loom screen" "$out/app.log" | sort | uniq -c | head -20
+grep -h -i -E "^look |^preview|dyld|override|Loom screen" "$out/app.log" | sort | uniq -c | head -20
 grep -q "^look .* read" "$out/app.log" || { echo "THE COLOURS WERE NOT READ"; code=1; }
 exit $code

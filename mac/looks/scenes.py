@@ -77,7 +77,9 @@ async def main(app, scheme, prime, russian, out):
         nonlocal process
         stop()
         process = subprocess.Popen([str(target / "Contents/MacOS/Telenok"), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
-                                   stdout=app_log, stderr=subprocess.STDOUT)
+                                   stdout=app_log, stderr=subprocess.STDOUT,
+                                   # A shell drops this name on the way, so it is given here.
+                                   env={**os.environ, **({"DYLD_INSERT_LIBRARIES": os.environ["PREVIEW"]} if os.environ.get("PREVIEW") else {})})
 
     def stop():
         if process:
@@ -141,6 +143,8 @@ async def main(app, scheme, prime, russian, out):
         await ready()
         await shot("empty-" + kind)  # No chat is chosen yet.
         await scene("chat-" + kind, "Лена", wait_for=4)
+        if os.environ.get("PREVIEW"):
+            return
         cliclick("c:640,85")  # The name over the chat: the profile.
         await wait(4)
         await shot("profile-" + kind)

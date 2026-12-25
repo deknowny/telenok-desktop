@@ -67,6 +67,8 @@ jobs:
           shasum -a 256 -c SHA256SUMS
           ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
       - name: Looks
+        env:
+          GREY: 1  # The chat alone, in the grey of plates(), while a build with it is on its way; empty for all the screens.
         run: |
           set +e; source mac/desktop.sh shots; set -e
           bash mac/looks/shots.sh "$RUNNER_TEMP/app/Telenok.app" looks shots
