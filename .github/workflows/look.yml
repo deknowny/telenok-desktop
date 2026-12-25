@@ -1,0 +1,112 @@
+name: telenok-mac-look
+# The build whose colours and screens come from files: for choosing a look, never for people.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: [mac/look.py, .github/workflows/look.yml]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 350
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      REF: 46a3378ec0
+    steps:
+      - name: Toolchain and disk
+        run: |
+          sudo find /Applications -maxdepth 1 -name 'Xcode*' ! -name 'Xcode_26.6*' ! -name 'Xcode.app' -exec rm -rf {} +
+          sudo rm -rf /Library/Android "$HOME/Library/Android"
+          xcodebuild -version
+          brew install meson nasm yasm autoconf libtool automake pkg-config ninja
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          df -h /
+      - name: Checkout upstream
+        run: |
+          git clone --filter=blob:none https://github.com/TelegramMessenger/Telegram-macOS src
+          cd src
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git checkout "$REF"
+          git submodule update --init --recursive --jobs 8 --filter=blob:none
+          git submodule status | tee ../submodules.txt
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          path: telenok
+      - name: Make it Telenok
+        run: |
+          python3 telenok/mac/apply.py src
+          python3 telenok/mac/look.py src
+          cd src
+          plutil -lint Telegram-Mac/Info.plist Telegram.xcodeproj/project.pbxproj
+          for f in packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift packages/Localization/Sources/Localization/LocalizableExtension.swift \
+            packages/AuthUI/Sources/AuthUI/AuthLoomMedia.swift packages/AuthUI/Sources/AuthUI/AuthLoomLibrary.swift Telegram-Mac/app/MMMenuItem.swift \
+            packages/LoomNative/Sources/LoomNative/Support/System.swift packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
+            swiftc -frontend -parse "$f"
+          done
+          git diff --name-only -- '*.swift' | while read -r f; do swiftc -frontend -parse "$f"; done
+          # The share window keeps its own copy of the pictures; the build stops at its very end when that copy is old.
+          python3 tools/share-assets/share_assets.py sync
+          python3 tools/share-assets/share_assets.py check
+          git grep -n -i -E "appcenter|MSCrashes" -- Telegram-Mac/app packages/*/Sources | head -5 || true
+      # The palettes are one long expression each: whether the compiler takes them shows here, not in an hour.
+      - name: Palettes compile
+        run: time swift build --package-path src/packages/ColorPalette --scratch-path palettes 2>&1 | tail -30; exit "${PIPESTATUS[0]}"
+      # The key comes last and only into this file; it is never printed.
+      - name: Key
+        env:
+          TELENOK_API_ID: ${{ secrets.TELENOK_API_ID }}
+          TELENOK_API_HASH: ${{ secrets.TELENOK_API_HASH }}
+        run: python3 telenok/mac/apply.py src --key
+      - uses: actions/cache/restore@v4
+        with:
+          path: src/core-xprojects/*/build
+          key: frameworks-46a3378ec0
+      # What the first cache leaves out: made again, it takes 25 minutes.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/Library/Caches/TelegramBuild/Lean
+            src/.build/lean-sync-core-generation
+            src/submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            src/submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+            src/packages/WalletEngine/wallet_engineFFI.xcframework
+            src/submodules/telegram-ios/submodules/MTProtoRustEngine/MTProtoEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/NovaEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/manifest.sha256
+            src/third-party/widget-sandbox/packages/nova-engine/BUILD_INFO
+          key: generated-46a3378ec0
+      - name: Native libraries
+        run: |
+          cd src
+          set -o pipefail
+          time bash scripts/configure_frameworks.sh > ../frameworks.log 2>&1 || { grep -n -m 20 -E "error:|fatal|FAILED" ../frameworks.log; tail -40 ../frameworks.log; exit 1; }
+          grep build-timing ../frameworks.log
+      # Debug: only that one reads the screens from a directory.
+      - name: App
+        run: |
+          cd src
+          set -o pipefail
+          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
+            -destination 'platform=macOS,arch=arm64' -derivedDataPath ../dd \
+            ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -IDEBuildingContinueBuildingAfterErrors=YES build \
+            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; exit 1; }
+          find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
+      # The app itself has the key inside: only to the private repository, as Windows does.
+      - name: Store the build privately
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent dd/Build/Products/Debug/Telenok.app out/Telenok-mac-arm64.zip
+          (cd out && shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS && ls -la)
+          # The checkout's https rewrite would send the deploy key's push to https.
+          git config --global --unset-all url."https://github.com/".insteadOf
+          bash telenok/mac/build-store.sh look out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs
+          path: frameworks.log
