@@ -228,15 +228,13 @@ void ServerNotices::dismiss(const ServerNotice &notice) {
 		|| !_dismissed.emplace(notice.dismissKey()).second) {
 		return;
 	}
-	if (!_fixture) {
-		auto list = QJsonArray();
-		for (const auto &key : _dismissed) {
-			list.push_back(key);
-		}
-		Core::App().settings().writePref<QByteArray>(
-			kDismissedPref,
-			QJsonDocument(list).toJson(QJsonDocument::Compact));
+	auto list = QJsonArray();
+	for (const auto &key : _dismissed) {
+		list.push_back(key);
 	}
+	Core::App().settings().writePref<QByteArray>(
+		kDismissedPref,
+		QJsonDocument(list).toJson(QJsonDocument::Compact));
 	record(id, u"dismiss"_q);
 
 	// Later: this is called by the close button the change can delete.
