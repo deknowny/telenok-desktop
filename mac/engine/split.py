@@ -16,9 +16,15 @@ import tempfile
 
 NAME = "libTelenokEngine.dylib"
 FFI = "submodules/telegram-ios/submodules/MTProtoRustEngine/MTProtoEngineFFI.xcframework"
-# Ours besides upstream's: which application protocol TLS agreed on (upstream's engine does not ask).
-EXTRA = "void mt_stream_opened_alpn(MTEngine *engine, uint64_t stream, MTString alpn);\n"
-SHIM = '#include "mtproto_engine.h"\nvoid mt_stream_opened_alpn(MTEngine *engine, uint64_t stream, MTString alpn) { (void)alpn; mt_stream_opened(engine, stream); }\n'
+# Ours besides upstream's: which application protocol TLS agreed on, and the consent to servers other than Telegram's
+# (upstream's engine knows none of them: it has nothing to allow and never says that Telegram does not answer).
+EXTRA = ("void mt_stream_opened_alpn(MTEngine *engine, uint64_t stream, MTString alpn);\n"
+         "void mt_engine_set_other_routes_allowed(MTEngine *engine, uint8_t allowed);\n"
+         "uint8_t mt_engine_direct_route(MTEngine *engine);\n")
+SHIM = ('#include "mtproto_engine.h"\n'
+        'void mt_stream_opened_alpn(MTEngine *engine, uint64_t stream, MTString alpn) { (void)alpn; mt_stream_opened(engine, stream); }\n'
+        'void mt_engine_set_other_routes_allowed(MTEngine *engine, uint8_t allowed) { (void)engine; (void)allowed; }\n'
+        'uint8_t mt_engine_direct_route(MTEngine *engine) { (void)engine; return 0; }\n')
 
 LOADER = r'''
 #include <dlfcn.h>
@@ -85,8 +91,8 @@ def link(source, out):
             sys.exit("the header is not what is expected")
         text = text.replace(mark, EXTRA + mark)
     names = functions(text)
-    if len(names) != 44:
-        sys.exit("expected 44 functions, found %d" % len(names))
+    if len(names) != 46:
+        sys.exit("expected 46 functions, found %d" % len(names))
     with tempfile.TemporaryDirectory() as directory:
         work = pathlib.Path(directory)
         archs = run("lipo", "-archs", archive).split()

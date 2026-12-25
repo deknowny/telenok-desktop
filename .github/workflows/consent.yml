@@ -1,0 +1,77 @@
+name: telenok-mac-consent
+# The sheet about servers other than Telegram's own: its text is checked, tried and drawn without building the app.
+on:
+  push:
+    branches: [claude-mac-consent]
+    paths: ["mac/routes/**", mac/routes.py, mac/engine/split.py, .github/workflows/consent.yml]
+permissions:
+  contents: read
+jobs:
+  sheet:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      REF: 46a3378ec0
+    steps:
+      - name: Checkout upstream
+        run: |
+          git clone --filter=blob:none https://github.com/TelegramMessenger/Telegram-macOS src
+          cd src
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git checkout -q "$REF"
+          git submodule update --init --recursive --jobs 8 --filter=blob:none > ../submodules.log 2>&1 || { tail -20 ../submodules.log; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          path: telenok
+      - name: Edits and syntax
+        run: |
+          python3 telenok/mac/apply.py src > edits.log
+          python3 telenok/mac/look.py src >> edits.log
+          python3 telenok/mac/routes.py src
+          cd src
+          python3 -m json.tool packages/LoomTelegram/Sources/LoomTelegram/Resources/TelegramLibraries.json > /dev/null
+          for f in $(git diff --name-only -- '*.swift') packages/InputDataUI/Sources/InputDataUI/TelenokSecondLayer.swift; do swiftc -frontend -parse "$f"; done
+          rust=submodules/telegram-ios/submodules/MTProtoRustEngine/Sources/MTProtoRustEngine
+          swiftc -frontend -parse "$rust/RustEngineRuntime.swift" "$rust/TelenokOtherRoutes.swift"
+      - name: The engine's two calls
+        run: |
+          mkdir -p ffi
+          python3 - <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, "telenok/mac/engine")
+          import split
+          header, = pathlib.Path("src/submodules/telegram-ios/third-party").rglob("mtproto_engine.h")
+          text = header.read_text()
+          mark = "uint8_t mt_stream_received("
+          assert text.count(mark) == 1
+          text = text.replace(mark, split.EXTRA + mark)
+          assert len(split.functions(text)) == 46, len(split.functions(text))
+          pathlib.Path("ffi/mtproto_engine.h").write_text(text)
+          pathlib.Path("ffi/shim.c").write_text(split.SHIM)
+          pathlib.Path("ffi/module.modulemap").write_text('module MTProtoEngineFFI { header "mtproto_engine.h" export * }\n')
+          PY
+          clang -fsyntax-only -Wall -Werror -I ffi ffi/shim.c
+          swiftc -typecheck -target arm64-apple-macos11.0 -I ffi \
+            src/submodules/telegram-ios/submodules/MTProtoRustEngine/Sources/MTProtoRustEngine/TelenokOtherRoutes.swift
+      - name: The sheet
+        run: |
+          cd src
+          python3 - <<'PY'
+          import pathlib, shutil
+          assets = pathlib.Path("Telegram-Mac/Assets.xcassets")
+          for name, icon in {"Lock": "Icon_FreezeAccount_Option2", "Link": "Icon_BotAffiliate_Link", "Eye": "Icon_BotAffiliate_Eye",
+                             "Hand": "Icon_FreezeAccount_Option1", "Telegram": "Icon_Option_Telegram"}.items():
+              picture, = (assets / (icon + ".imageset")).glob("*@2x.png")
+              shutil.copy(picture, "tools/loom/theme/images/icon.telenok%s.png" % name)
+          PY
+          screens=packages/InputDataUI/Sources/InputDataUI/Loom
+          time tools/loom/loom check "$screens/telenok.secondlayer.loom"
+          tools/loom/loom check packages/DataUsageUI/Sources/DataUsageUI/Loom/settings.data_storage.loom
+          mkdir -p ../shots
+          tools/loom/loom shot "$screens/telenok.secondlayer.loom" --all ../shots || true
+          tools/loom/loom test "$screens/telenok.secondlayer.loom"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: consent-shots
+          path: shots

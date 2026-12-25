@@ -1,0 +1,64 @@
+meta presentation = "modal"
+meta width = 360
+meta returnKey = "primary"
+meta analytics = "telenok.second_layer"
+
+import telenokRoutes
+import ui
+
+state data = ["allowed": false, "connecting": false, "copy": ["title": "", "text": "", "servers": "", "enable": "", "aboutTitle": "", "about": [], "understood": "", "back": ""]] from telenokRoutes.state()
+state about = false
+
+on primary() {
+    if about { about = false } else if !data.connecting { telenokRoutes.agree() }
+}
+on done() {
+    if about { about = false } else if !data.connecting { telenokRoutes.agree() }
+}
+
+component Paragraph(image, text, color = "text") {
+    ZStack(alignment: .topLeading) {
+        Image(image).frame(width: 24, height: 24)
+        VStack(spacing: 0, alignment: .leading) {
+            Text(text).font(size: 13).color(color).markdown("links").onLink { emit("about") }
+        }.padding(leading: 40, top: 2)
+    }.fillWidth()
+}
+
+component Point(image, title, text) {
+    ZStack(alignment: .topLeading) {
+        Image(image).frame(width: 24, height: 24)
+        VStack(spacing: 3, alignment: .leading) {
+            Text(title).font(size: 13, weight: "medium").color(.text)
+            Text(text).font(size: 13).color(.secondary)
+        }.padding(leading: 40)
+    }.fillWidth().accessibility(title, role: "staticText", value: text)
+}
+
+on about() { about = true }
+
+Screen {
+    ZStack(alignment: .topLeading) {
+        if about {
+            VStack(spacing: 20, alignment: .center) {
+                Text(data.copy.aboutTitle).font(size: 17, weight: "medium").color(.text).textAlign(.center).padding(h: 40).fillWidth()
+                for point in data.copy.about {
+                    Point(image: point.image, title: point.title, text: point.text)
+                }
+            }.padding(h: 24, top: 19, bottom: 20).fillWidth().id("explanation")
+            ModalChromeButton(image: "icon.navigationBack").margin(top: 10, leading: 10)
+                .accessibility(data.copy.back, role: "button").id("back").onTap { about = false }
+        } else {
+            VStack(spacing: 0, alignment: .center) {
+                Media("lottie:keychain:once").frame(width: 120, height: 120).accessibility(role: "none")
+                Text(data.copy.title).font(size: 17, weight: "medium").color(.text).textAlign(.center).padding(top: 10, bottom: 20).fillWidth()
+                Paragraph(image: "icon.telenokLock", text: data.copy.text)
+                Spacer().frame(height: 16)
+                Paragraph(image: "icon.telenokLink", text: data.copy.servers, color: "secondary")
+            }.padding(h: 24, top: 20, bottom: 20).fillWidth().id("question")
+            ModalChromeButton(image: "icon.glassClose").margin(top: 10, leading: 10)
+                .accessibility(l10n("VoiceOver.Common.Close"), role: "button").id("dismiss").onTap { ui.done() }
+        }
+    }.fillWidth()
+    ModalButtons(accept: about ? data.copy.understood : data.copy.enable, loading: data.connecting && !about)
+}

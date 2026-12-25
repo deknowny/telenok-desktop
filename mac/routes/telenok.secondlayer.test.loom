@@ -1,0 +1,33 @@
+test "Return agrees once" {
+    handle("primary")
+    expectCall("telenokRoutes.agree", count: 1)
+}
+
+test "the button agrees" {
+    handle("done")
+    expectCall("telenokRoutes.agree", count: 1)
+}
+
+test "nothing is asked twice while the connection is looked for" {
+    scenario("connecting")
+    handle("primary")
+    handle("done")
+    expectCall("telenokRoutes.agree", count: 0)
+}
+
+test "the explanation opens and closes without an answer" {
+    handle("about")
+    expect(state("about") == true)
+    expect(element("explanation").visible)
+    handle("primary")
+    expect(state("about") == false)
+    expect(element("question").visible)
+    expectCall("telenokRoutes.agree", count: 0)
+    expectCall("ui.done", count: 0)
+}
+
+test "the cross closes without an answer" {
+    tap("dismiss")
+    expectCall("ui.done", count: 1)
+    expectCall("telenokRoutes.agree", count: 0)
+}
