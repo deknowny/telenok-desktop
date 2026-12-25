@@ -1,0 +1,41 @@
+name: telenok-mac-first
+# The notarized app on a Mac that never had it: what a person sees at the first start.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: ["mac/first/**", .github/workflows/first.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  first:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the last build from the private repository
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          repo=git@github.com:deknowny/telenok-mthell.git
+          branch="$(git ls-remote --heads $repo 'builds/signed-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          echo "build $branch"
+          git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          for one in Telenok Telenok-stand; do [ -f $one.zip ] || cat $one.zip.part-* > $one.zip; done
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k Telenok.zip "$RUNNER_TEMP/real"
+      - name: The first start
+        run: |
+          set +e; source mac/desktop.sh first; set -e
+          bash mac/first/first.sh "$RUNNER_TEMP/real/Telenok.app" first
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first
+          path: first
