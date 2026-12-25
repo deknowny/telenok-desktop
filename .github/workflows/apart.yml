@@ -11,11 +11,11 @@ permissions:
 jobs:
   apart:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        time: [1, 2, 3]
+        time: [1]  # Three for the build people get; one is a rehearsal.
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
@@ -28,13 +28,28 @@ jobs:
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
           export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
           repo=git@github.com:deknowny/telenok-mthell.git
-          branch="$(git ls-remote --heads $repo 'builds/mac-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          branch="$(git ls-remote --heads $repo 'builds/signed-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
           echo "build $branch"
           git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
           cd "$RUNNER_TEMP/build"
-          cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
+          for one in Telenok Telenok-stand; do [ -f $one.zip ] || cat $one.zip.part-* > $one.zip; done
           shasum -a 256 -c SHA256SUMS
-          ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+          ditto -x -k Telenok-stand.zip "$RUNNER_TEMP/app"; ditto -x -k Telenok.zip "$RUNNER_TEMP/real"
+      # The very file people would get: as if downloaded, before anything of ours ran on this Mac.
+      - name: The notarized app opens
+        run: |
+          app="$RUNNER_TEMP/real/Telenok.app"
+          xattr -w com.apple.quarantine "0083;00000000;Safari;" "$app"
+          codesign -dvv "$app" 2>&1 | grep -E "Authority|TeamIdentifier|Timestamp|flags"
+          xcrun stapler validate "$app"
+          spctl -a -vv "$app"
+          xattr -d com.apple.quarantine "$app"
+          "$app/Contents/MacOS/Telenok" > "$RUNNER_TEMP/real.log" 2>&1 & pid=$!
+          sleep 20; kill -0 $pid && echo "it is open"
+          kill $pid; wait $pid || true
+          rm -rf "$app"
+          mkdir -p "$RUNNER_TEMP/before"
+          for one in "$HOME/Library/Group Containers/"*telenok*; do [ ! -e "$one" ] || mv "$one" "$RUNNER_TEMP/before/"; done
       - name: Telegram's own app
         run: |
           curl -fsSL -m 180 -o "$RUNNER_TEMP/native.dmg" https://telegram.org/dl/macos
@@ -50,7 +65,12 @@ jobs:
           curl -fsSL -m 60 -o "$T/ru.strings" https://translations.telegram.org/ru/macos/export
           brew install cliclick >/dev/null 2>&1; swiftc -O -o "$T/find-text" mac/stand/find-text.swift
           python3 -m venv "$T/py"; "$T/py/bin/pip" install -q cryptography==46.0.3
-          "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" apart
+          export TELENOK_STAND_KEY="$T/build/stand-key.pem"
+          code=0
+          "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" apart || code=$?
+          # Who asked the system for Telegram's folder.
+          log show --last 40m --style compact --predicate 'process == "containermanagerd" AND eventMessage CONTAINS "6N38VWS5BX"' 2>/dev/null | cut -c1-500 | tail -40 || true
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with:

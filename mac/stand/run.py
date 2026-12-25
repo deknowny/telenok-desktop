@@ -79,8 +79,15 @@ class Telegram(telenok_stand_showcase.Telegram):
 
 
 def with_key(app, pem, target):
-    shutil.copytree(app, target, symlinks=True)
     new, changed = pem.strip(), 0
+    if os.environ.get("TELENOK_STAND_KEY") and app.name == "Telenok.app":
+        subprocess.run(["ditto", str(app), str(target)], check=True)
+        if not any(new in one.read_bytes() for one in target.rglob("*") if one.is_file() and not one.is_symlink() and one.stat().st_size >= 1 << 16):
+            sys.exit("the signed app has another key than the stand")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(target)], check=True)
+        print("ours keeps its own signature", flush=True)
+        return
+    shutil.copytree(app, target, symlinks=True)
     for path in target.rglob("*"):
         if path.is_symlink() or not path.is_file() or path.stat().st_size < 1 << 16:
             continue

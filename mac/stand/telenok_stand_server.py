@@ -12,6 +12,7 @@ import asyncio
 import gzip
 import hashlib
 import json
+import os
 import re
 import secrets
 import struct
@@ -225,7 +226,10 @@ class Telegram:
     def __init__(self, scheme, prime, servers, log, version=None):
         self.schema, self.prime, self.servers, self.version = Schema(scheme), prime, servers, version
         self.log = log
-        self.private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        # A build signed beforehand has the stand's lasting key inside: signing it here again would hide what our signature does.
+        lasting = os.environ.get("TELENOK_STAND_KEY")
+        self.private = serialization.load_pem_private_key(open(lasting, "rb").read(), None) if lasting \
+            else rsa.generate_private_key(public_exponent=65537, key_size=2048)
         public = self.private.public_key()
         numbers = public.public_numbers()
         self.fingerprint = int.from_bytes(sha1(

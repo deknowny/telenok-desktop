@@ -261,7 +261,14 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
     (stranger / "one").write_text("one")
     time.sleep(3)
     shutil.rmtree(stranger)
-    time.sleep(45)
+    # The system's mark in Telegram's folder came some five minutes after Telegram was closed, in every run while ours was
+    # going out of its account. Whether it comes by itself is seen only without ours: the same time with nobody's app open.
+    mark = HOME / "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/.com.apple.containermanagerd.metadata.plist"
+    began = time.monotonic()
+    while time.monotonic() < began + 420 and not mark.exists():
+        time.sleep(5)
+    print("the system's mark without ours:", "came after %d s" % (time.monotonic() - began) if mark.exists() else "did not come in 420 s", flush=True)
+    time.sleep(20)
     first = state(tool)
     # What changes with neither app running is the system's own doing: told by name and left out below.
     for path in sorted(set(early["files"]) | set(first["files"])):
