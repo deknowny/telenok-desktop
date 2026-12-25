@@ -98,19 +98,20 @@ jobs:
             src/third-party/widget-sandbox/packages/nova-engine/manifest.sha256
             src/third-party/widget-sandbox/packages/nova-engine/BUILD_INFO
           key: generated-46a3378ec0
+      # As people would get it, only without our signature: that one is not kept in this repository.
       - name: App
         run: |
           cd src
           set -o pipefail
-          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Debug \
+          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Release \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath ../dd \
-            ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
             -IDEBuildingContinueBuildingAfterErrors=YES build \
             > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; exit 1; }
           find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
       - name: Launch to the login screen
         run: |
-          APP="$PWD/dd/Build/Products/Debug/Telenok.app"
+          APP="$PWD/dd/Build/Products/Release/Telenok.app"
           bash telenok/mac/stand/sign.sh "$APP" 2>&1 | tail -2
           PLATES=1 BLUE=1 NATIVE=1 bash telenok/mac/shots.sh "$APP" shots
       # The app itself has the key inside: only to the private repository, as Windows does.
@@ -119,14 +120,14 @@ jobs:
           TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
         run: |
           mkdir -p out
-          ditto -c -k --keepParent dd/Build/Products/Debug/Telenok.app out/Telenok-mac-arm64.zip
+          ditto -c -k --keepParent dd/Build/Products/Release/Telenok.app out/Telenok-mac-arm64.zip
           (cd out && shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS && ls -la)
           # The checkout's https rewrite would send the deploy key's push to https.
           git config --global --unset-all url."https://github.com/".insteadOf
           bash telenok/mac/build-store.sh mac out
       # The rewrite to https is off since the step above.
       - name: Chats on the stand
-        run: bash telenok/mac/stand/all.sh "$PWD/dd/Build/Products/Debug/Telenok.app" shots
+        run: bash telenok/mac/stand/all.sh "$PWD/dd/Build/Products/Release/Telenok.app" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
