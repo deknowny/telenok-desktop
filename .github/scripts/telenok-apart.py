@@ -40,6 +40,8 @@ KEYS = re.compile(r"\\Software\\(Telegram|Classes\\(tg|ton|tonsite|tdesktop[^\\]
 APPDATA = Path(os.environ.get("APPDATA", HOME))
 MENU = APPDATA / "Microsoft/Windows/Start Menu/Programs"
 wrong, notes, noise, running = [], [], set(), []
+# In a window of 800x600 with its title, from its corner.
+LOG_OUT, LOG_OUT_BUTTON, LOG_OUT_SURE = (470, 190), (540, 500), (540, 380)
 
 
 def places():
@@ -185,6 +187,11 @@ class Server(telenok_stand_server.Telegram):
             return {"_": "auth.loginToken", "expires": int(time.time()) + 600, "token": b"stand"}
         return super().on_auth_exportLoginToken(session, query)
 
+    def on_auth_logOut(self, session, query):
+        self.left.add(session.key.permanent.person)
+        session.key.permanent.person = None
+        return {"_": "auth.loggedOut"}
+
     def entered(self):
         return sum(one["event"] == "entered" for one in self.events)
 
@@ -202,7 +209,7 @@ def stand_server(out):
     log = (out / "server.log").open("w", buffering=1)
     server = Server(Path("Telegram/SourceFiles/mtproto/scheme/api.tl").read_text(encoding="utf-8"), prime, lambda: [],
                     lambda line: log.write(line + "\n"))
-    server.seen, server.revoked, server.waiting, server.ready = set(), set(), [], threading.Event()
+    server.seen, server.left, server.revoked, server.waiting, server.ready = set(), set(), set(), [], threading.Event()
     threading.Thread(target=server.run, daemon=True).start()
     if not server.ready.wait(20):
         sys.exit("the stand's server did not start")
@@ -251,6 +258,69 @@ def enter(server, person, exe, out, name):
     shot(out, name + ("-entered" if done else "-NOT-entered"))
     print(name, "entered" if done else "NOT ENTERED", flush=True)
     return process, done
+
+
+def corner(process):
+    """Where the app's window begins, without its shadow."""
+    if WINDOWS:
+        from pywinauto import Desktop
+        found = [one.rectangle() for one in Desktop(backend="uia").windows(process=process.pid) if one.is_visible()]
+        box = max(found, key=lambda one: one.width() * one.height())
+        return box.left, box.top
+    found = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid)], capture_output=True, text=True).stdout.split()
+    places = []
+    for one in found:
+        said = subprocess.run(["xdotool", "getwindowgeometry", "--shell", one], capture_output=True, text=True).stdout
+        box = {name: int(value) for name, value in re.findall(r"(X|Y|WIDTH|HEIGHT)=(-?\d+)", said)}
+        if len(box) == 4:
+            places.append((box["WIDTH"] * box["HEIGHT"], box))
+    box = max(places, key=lambda one: one[0])[1]
+    shadow = (box["WIDTH"] - 800) // 2
+    return box["X"] + shadow, box["Y"] + shadow
+
+
+def click(process, x, y):
+    left, top = corner(process)
+    if WINDOWS:
+        from pywinauto import mouse
+        mouse.move(coords=(left + x - 4, top + y - 2))
+        mouse.click(coords=(left + x, top + y))
+    else:
+        subprocess.run(["xdotool", "mousemove", str(left + x - 4), str(top + y - 2), "sleep", "0.2",
+                        "mousemove", str(left + x), str(top + y), "sleep", "0.2", "click", "1"], check=False, timeout=10)
+    time.sleep(3)
+
+
+def named(process, text):
+    """Where the widgets with this name are, Windows: it is what the places for the clicks are taken from."""
+    if not WINDOWS:
+        return
+    from pywinauto import Desktop
+    left, top = corner(process)
+    for window in Desktop(backend="uia").windows(process=process.pid):
+        for one in [window, *window.descendants()]:
+            try:
+                name, box = one.window_text() or "", one.rectangle()
+                if text.lower() in name.lower():
+                    print("  %s '%s' at %d, %d, size %dx%d" % (one.element_info.control_type, name[:60], (box.left + box.right) // 2 - left,
+                                                               (box.top + box.bottom) // 2 - top, box.width(), box.height()), flush=True)
+            except Exception:  # It is gone meanwhile.
+                continue
+
+
+def sign_out(server, person, process, out, name):
+    """The person's own way out: their picture, the menu of the settings, Log out, and the question."""
+    server.left.clear()
+    for step, place in enumerate(((213, 592), (528, 77), LOG_OUT, LOG_OUT_BUTTON, LOG_OUT_SURE), 1):
+        click(process, *place)
+        shot(out, "%s-%d" % (name, step))
+        named(process, "log out")
+        if person in server.left:
+            break
+    time.sleep(5)
+    shot(out, name + "-done")
+    print(name, "left by the button" if person in server.left else "DID NOT LEAVE", flush=True)
+    return person in server.left
 
 
 class Ours:
@@ -338,6 +408,12 @@ def main(theirs, folder, out):
     if WINDOWS:
         shutil.copy2(folder / ("StartupTask.exe" if STORE else "Updater.exe"), known)
     ours = Store(known) if STORE else Ours(known)
+
+    if os.environ.get("TELENOK_PROBE"):  # Only the way out of the account, to see where the clicks go.
+        ours.put()
+        process, _ = enter(server, hers, ours.exe, out, "1-telenok")
+        sign_out(server, hers, process, out, "2-out")
+        return 1
 
     # Alone: the links are ours, and nothing of them stays after us.
     empty = state()
