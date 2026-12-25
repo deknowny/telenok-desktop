@@ -358,6 +358,74 @@ def circles():
           "        avatars.loadsPlaceholdersSynchronously = true\n", 1))
 
 
+def split_rows(body):
+    """The rows of a dictionary literal: [(key, expression)]."""
+    rows, depth, start, i, quoted = [], 0, 0, 0, []
+    while i < len(body):
+        c = body[i]
+        if quoted and quoted[-1] == '"':
+            if body.startswith("\\(", i):
+                quoted.append("("); i += 1
+            elif c == "\\":
+                i += 1
+            elif c == '"':
+                quoted.pop()
+        elif c == '"':
+            quoted.append('"')
+        elif c in "([{":
+            if quoted:
+                quoted.append(c)
+            else:
+                depth += 1
+        elif c in ")]}":
+            if quoted:
+                quoted.pop()
+            else:
+                depth -= 1
+        elif c == "," and not depth and not quoted:
+            rows.append(body[start:i]); start = i + 1
+        i += 1
+    rows.append(body[start:])
+    out = []
+    for row in filter(None, map(str.strip, rows)):
+        key, value = re.fullmatch(r'("[\w.-]+"): *(.+)', row, re.S).groups()
+        out.append((key, value))
+    return out
+
+
+def long():
+    """Dictionaries too long for the compiler on a slow Mac: every value gets a line and a type of its own, nothing else changes."""
+    for path, head in (
+        ("SettingsUI/PrivacySecurityLoomLibrary", 'return .record([\n            "loaded":'),
+        ("GroupCallScreenUI/GroupCallSettingsLoomLibrary", 'return .record([\n            "ready":'),
+        ("SettingsUI/EditAccountInfoLoomLibrary", 'return .record([\n            "firstName":'),
+        ("StarsUI/StarGift_NftValue_LoomLibrary", 'return .record([\n            "ready":'),
+        ("PeerInfoUI/AgentPickerLoomLibrary", 'return .record([\n            "active":'),
+        ("MonetizationUI/FragmentStarMonetizationLoomLibrary", 'return .record([\n                "id": .string(id), "source"'),
+        ("StarsUI/StarTransactionLoomLibrary", 'giftDetails = .record([\n                    "title": .string(gift.title),\n                    "number": number.map'),
+        ("WalletUI/WalletCollectibleDetailsLoomLibrary", 'let fields: [String: Value] = [\n            "ready":'),
+        ("PeerInfoUI/PeerMediaGroupMembersLoomLibrary", 'var fields: LoomRecord = [\n                "id": .string(id), "title"'),
+        ("CommunityUI/CommunityViewLoomLibrary", 'let fields: [String: Value] = [\n                "id":'),
+        ("ChatUI/ChatGroupCallLoomLibrary", 'return [\n            "scheduledAt":'),
+    ):
+        module, name = path.split("/")
+        path = "packages/%s/Sources/%s/%s.swift" % (module, module, name)
+        text = open(SRC / path, encoding="utf-8").read()
+        if text.count(head) != 1:
+            sys.exit("%s: %d of %r" % (path, text.count(head), head))
+        at = text.index(head)
+        margin = text[text.rindex("\n", 0, at) + 1:at]
+        opening = at + head.index("[\n") + 1
+        end = text.index("\n" + margin + "]", opening)
+        rows = split_rows(text[opening:end])
+        lines = "".join("let telenokRow%d: Value = %s\n%s" % (n, value, margin) for n, (_, value) in enumerate(rows))
+        table = "".join("\n%s    %s: telenokRow%d," % (margin, key, n) for n, (key, _) in enumerate(rows))
+        open(SRC / path, "w", encoding="utf-8").write(text[:at] + lines + text[at:opening] + table + text[end:])
+        print("edited", path, len(rows))
+    edit("Telegram-Mac/app/LaunchTimeline.swift",
+         ("                try? handle.close()\n", "                handle.closeFile()\n", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -372,3 +440,4 @@ if __name__ == "__main__":
         plates()
         card()
         circles()
+        long()

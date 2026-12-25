@@ -43,6 +43,10 @@ jobs:
             packages/LoomNative/Sources/LoomNative/Support/System.swift packages/LoomNative/Sources/LoomNative/Controls/LiquidGlassView.swift Telegram-Mac/updater/AppUpdateViewController.swift; do
             swiftc -frontend -parse "$f"
           done
+          git diff --name-only -- '*.swift' | while read -r f; do swiftc -frontend -parse "$f"; done
+          # The share window keeps its own copy of the pictures; the build stops at its very end when that copy is old.
+          python3 tools/share-assets/share_assets.py sync
+          python3 tools/share-assets/share_assets.py check
           git grep -n -i -E "appcenter|MSCrashes" -- Telegram-Mac/app packages/*/Sources | head -5 || true
       # The key comes last and only into this file; it is never printed.
       - name: Key
@@ -54,6 +58,20 @@ jobs:
         with:
           path: src/core-xprojects/*/build
           key: frameworks-46a3378ec0
+      # What the first cache leaves out: made again, it takes 25 minutes.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/Library/Caches/TelegramBuild/Lean
+            src/.build/lean-sync-core-generation
+            src/submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            src/submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+            src/packages/WalletEngine/wallet_engineFFI.xcframework
+            src/submodules/telegram-ios/submodules/MTProtoRustEngine/MTProtoEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/NovaEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/manifest.sha256
+            src/third-party/widget-sandbox/packages/nova-engine/BUILD_INFO
+          key: generated-46a3378ec0
       - name: Native libraries
         run: |
           cd src
@@ -66,6 +84,20 @@ jobs:
         with:
           path: src/core-xprojects/*/build
           key: frameworks-46a3378ec0
+      - uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/Library/Caches/TelegramBuild/Lean
+            src/.build/lean-sync-core-generation
+            src/submodules/telegram-ios/submodules/TelegramCore/SyncCore/SwiftPMGenerated
+            src/submodules/telegram-ios/submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated
+            src/packages/WalletEngine/wallet_engineFFI.xcframework
+            src/submodules/telegram-ios/submodules/MTProtoRustEngine/MTProtoEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/NovaEngineFFI.xcframework
+            src/third-party/widget-sandbox/packages/nova-engine/manifest.sha256
+            src/third-party/widget-sandbox/packages/nova-engine/BUILD_INFO
+          key: generated-46a3378ec0
       - name: App
         run: |
           cd src
