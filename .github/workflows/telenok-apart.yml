@@ -131,7 +131,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             python -X utf8 .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart
           else
-            sudo -E setpriv --reuid="$(id -u)" --regid=stand --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" \
+            sudo setpriv --reuid="$(id -u)" --regid=stand --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" "RUNNER_TEMP=$RUNNER_TEMP" GITHUB_ACTIONS=true LANG=C.UTF-8 \
               xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c \
               'openbox & exec "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart'
           fi
