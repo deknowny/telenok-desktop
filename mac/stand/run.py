@@ -238,7 +238,8 @@ async def run(app, scheme, prime, russian, out, name):
             await asyncio.sleep(6)
 
     def count(what):
-        return subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "circles"), str(out / ("%s-%s.png" % (name, what)))],
+        return subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "circles"), str(out / ("%s-%s.png" % (name, what))),
+                               *(() if name.startswith(("native", "store")) else ("185", "54"))],  # Our rows are lower.
                               capture_output=True, text=True, check=False).stdout.strip()
 
     async def look(kind):

@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stand"))
 import run as stand  # noqa: E402
 
 X, Y, WIDE, HIGH = 220, 60, 1160, 730
+LENA = 1000007
 
 
 class Telegram(stand.Telegram):
@@ -26,12 +27,11 @@ class Telegram(stand.Telegram):
         code = {"_": "help.countryCode", "country_code": "999", "patterns": ["XX XXX XXX"]}
         return {"_": "help.countriesList", "hash": 1, "countries": [{"_": "help.country", "iso2": "FT", "default_name": "Test", "country_codes": [code]}]}
 
-    def user(self, person, viewer):
-        """The circle of the one who is online is not green, or the green point is lost on it."""
-        result = super().user(person, viewer)
-        if person == 1000002:
-            result["color"] = {"_": "peerColor", "color": 1}
-        return result
+    def __init__(self, *more, **named):
+        """The circle of the one who is online is not green, or the green point is lost on it: its colour is the number's."""
+        super().__init__(*more, **named)
+        stand.telenok_stand_showcase.NAMES[LENA] = "Лена"
+        self.people[1] = self.waiting[1] = LENA
 
     def on_phone_requestCall(self, session, query):
         result = super().on_phone_requestCall(session, query)

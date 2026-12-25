@@ -430,11 +430,10 @@ def card():
 
 
 def circles():
-    """Letters of a chat without a photo are drawn at once: 13.5.0's own list lost some of them, drawn aside, on the stand."""
-    edit("packages/ChatListUI/Sources/ChatListUI/ChatListLoomLibrary.swift",
-         ("        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n",
-          "        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n"
-          "        avatars.loadsPlaceholdersSynchronously = true\n", 1))
+    """The circle of whoever has no photo is drawn at once on every screen: drawn aside, 13.5.0 itself loses some for good,
+    on the stand in the list and once at the top of the settings."""
+    edit("packages/LoomPeerImages/Sources/LoomPeerImages/LoomPeerAvatars.swift",
+         ("    public var loadsPlaceholdersSynchronously = false\n", "    public var loadsPlaceholdersSynchronously = true\n", 1))
     # The same loss once in the chat's header: letters there are drawn at once too.
     edit("packages/ChatUI/Sources/ChatUI/ChatHeaderTitlePartsLoom.swift",
          ("font: .avatar(12), synchronousLoad: false, disableForum: spec.disableForum)",
@@ -573,9 +572,6 @@ def trace():
          ("            load.disposable.set(nil)\n            update(cached, false)\n",
           "            load.disposable.set(nil)\n            telenokTrace(\"\\(load.peerId.toInt64()) kept \\(load.size)\")\n"
           "            update(cached, false)\n", 1),
-         # Lost before the asking or after it? And is it lost when drawn at once, without the pool of threads?
-         ("    public var loadsPlaceholdersSynchronously = false\n",
-          "    public var loadsPlaceholdersSynchronously = ProcessInfo.processInfo.environment[\"TELENOK_CIRCLES_AT_ONCE\"] != nil\n", 1),
          ("        load.disposable.set((LoomPeerAvatars.signal(",
           "        telenokTrace(\"\\(load.peerId.toInt64()) asked\")\n        load.disposable.set((LoomPeerAvatars.signal(", 1),
          ("|> deliverOnImageDisplayQueue).start(next: { image, animated in\n            update(image, animated)\n",
