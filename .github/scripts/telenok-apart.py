@@ -41,7 +41,7 @@ APPDATA = Path(os.environ.get("APPDATA", HOME))
 MENU = APPDATA / "Microsoft/Windows/Start Menu/Programs"
 wrong, notes, noise, running = [], [], set(), []
 # In a window of 800x600 with its title, from its corner.
-LOG_OUT, LOG_OUT_BUTTON, LOG_OUT_SURE = (470, 190), (540, 500), (540, 380)
+LOG_OUT, LOG_OUT_BUTTON, LOG_OUT_SURE = (470, 190), (531, 506), (509, 351)
 
 
 def places():
@@ -491,6 +491,21 @@ def main(theirs, folder, out):
     close(telegram, one)
     base = state([theirs])  # Telegram itself has written meanwhile.
     compare("after both at once", {**first, "file": {}}, {**base, "file": {}})
+
+    # The person goes out by the button, and in again.
+    process = launch(ours.exe, out, "7-telenok-before-out")
+    if not sign_out(server, hers, process, out, "7-telenok-out"):
+        wrong.append("Telenok did not go out by the button: the check is not whole")
+    close(ours.exe, process)
+    compare("Telenok went out by the button", base, state([theirs]))
+    server.seen.clear()
+    process, entered = enter(server, hers, ours.exe, out, "7-telenok-in-again")
+    if his in server.seen:
+        wrong.append("Telenok after going out opened Telegram's account")
+    if not entered:
+        wrong.append("Telenok did not enter again after going out")
+    close(ours.exe, process)
+    compare("Telenok entered again", base, state([theirs]))
 
     # The session is ended elsewhere, then the app is removed.
     server.revoked.add(hers)
