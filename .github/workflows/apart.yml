@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        time: [1, 2, 3]
+        time: [4, 5]
     steps:
       - uses: actions/checkout@v4
       - name: Take the last build from the private repository
