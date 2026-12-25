@@ -419,7 +419,10 @@ def main(theirs, folder, out):
     empty = state()
     ours.put()
     process = launch(ours.exe, out, "1-telenok-alone")
-    if not OURS.search(opener()):
+    if STORE:
+        if opener():
+            wrong.append("alone: the package has taken tg://: '%s'" % opener())
+    elif not OURS.search(opener()):
         wrong.append("alone: tg:// is not opened by Telenok but by '%s'" % opener())
     close(ours.exe, process)
     ours.away()

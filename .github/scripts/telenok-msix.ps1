@@ -4,7 +4,7 @@
 #                    [-Identity ... -Publisher 'CN=...' -PublisherName ...]
 #
 # Out gets the unsigned package: Store signs it itself. The check signs a copy with a certificate made here for
-# one run, certifies it with Windows App Certification Kit, installs it, opens the app, a tg:// link and the
+# one run, certifies it with Windows App Certification Kit, installs it, opens the app and the
 # app's startup task. Report gets the kit's report and screenshots, not the app.
 param(
     [Parameter(Mandatory = $true)][string]$Build,
@@ -74,7 +74,7 @@ function Wait-For([string]$what, [int]$seconds, [scriptblock]$check) {
 }
 function Stop-Ours { Ours | Stop-Process -Force; Start-Sleep 2 }
 
-# Installed: the app, a link and the autostart belong to the package.
+# Installed: the app and the autostart belong to the package, the links of Telegram do not.
 Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 Add-AppxPackage -Path $signed
 $installed = Get-AppxPackage -Name $Identity
@@ -87,11 +87,8 @@ Shot 'app'
 $data = "$env:LOCALAPPDATA\Packages\$($installed.PackageFamilyName)"
 Get-ChildItem $data -Recurse -Depth 4 -Directory | Where-Object Name -like 'Telenok*' | ForEach-Object { Write-Host "data: $($_.FullName.Replace($data, '<package>'))" }
 Stop-Ours
-Start-Process 'tg://resolve?domain=telegram'
-Wait-For 'the app by a tg:// link' 40 { Ours } | Out-Null
-Start-Sleep 4
-Shot 'link'
-Stop-Ours
+$declared = (Get-Content "$($installed.InstallLocation)\AppxManifest.xml" -Raw) -match 'windows\.protocol'
+if ($declared) { $wrong.Add('the package declares links') } else { Write-Host 'ok: the package declares no links' }
 $task = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\$($installed.PackageFamilyName)\TelenokStartupTask"
 Wait-For 'the startup task in Windows settings, off by itself' 20 { (Get-ItemProperty $task -ErrorAction SilentlyContinue).State -eq 0 } | Out-Null
 Invoke-CommandInDesktopPackage -PackageFamilyName $installed.PackageFamilyName -AppId 'Telenok.TelenokDesktop.Store' `
