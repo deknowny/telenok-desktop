@@ -103,11 +103,21 @@ jobs:
         run: |
           cd src
           set -o pipefail
-          time xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Release \
+          chmod +x buildbox/prelink-ld.sh buildbox/prelink-ld++.sh
+          (while sleep 60; do echo "$(date +%T) $(sysctl -n vm.swapusage) compilers $(pgrep swift-frontend | wc -l)"; done > ../memory.log 2>&1) &
+          trap "kill $!" EXIT
+          build() {
+            xcodebuild -workspace Telegram-Mac.xcworkspace -scheme Telegram -configuration Release \
+            -xcconfig buildbox/swift-optimization.xcconfig \
             -destination 'platform=macOS,arch=arm64' -derivedDataPath ../dd \
             ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
-            -IDEBuildingContinueBuildingAfterErrors=YES build \
-            > ../app.log 2>&1 || { grep -n -m 40 -E "error:" ../app.log; exit 1; }
+            -IDEBuildingContinueBuildingAfterErrors=YES "$@" build
+          }
+          # The second pass goes on from the first, one file at a time: a runner has little memory for whole modules.
+          time build > ../app.log 2>&1 || {
+            python3 ../telenok/mac/why.py ../app.log; tail -3 ../memory.log; echo "== once more, one at a time"
+            time build -jobs 1 > ../app2.log 2>&1 || { python3 ../telenok/mac/why.py ../app2.log; tail -3 ../memory.log; exit 1; }
+          }
           find ../dd/Build/Products -maxdepth 2 -name '*.app' -exec du -sh {} +
       - name: Launch to the login screen
         run: |
@@ -134,5 +144,6 @@ jobs:
           name: logs
           path: |
             frameworks.log
+            memory.log
             shots
             submodules.txt

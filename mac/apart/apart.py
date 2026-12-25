@@ -108,6 +108,8 @@ def compare(what, before, after, wrong):
             continue
         change = "new" if old is None else "gone" if new is None else "changed"
         if THEIRS.search(path):
+            if change == "new" and path.endswith(".metadata.plist"):  # The system's own mark? Its contents tell.
+                print("new", path, subprocess.run(["plutil", "-p", path], capture_output=True, text=True, check=False).stdout[:1500], flush=True)
             wrong.append("%s: %s %s" % (what, change, path.replace(str(HOME), "~")))
     for item in sorted(set(before["keychain"]) | set(after["keychain"]), key=str):
         old, new = before["keychain"].get(item, "none"), after["keychain"].get(item, "none")
@@ -115,6 +117,19 @@ def compare(what, before, after, wrong):
             wrong.append("%s: keychain item %s: %s -> %s" % (what, item, old, new))
     if before["tg"] != after["tg"]:
         wrong.append("%s: tg:// links went from %s to %s" % (what, before["tg"], after["tg"]))
+
+
+SCROLL = """import CoreGraphics
+let far = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -3000, wheel2: 0, wheel3: 0)
+far?.post(tap: .cghidEventTap)
+"""
+
+
+def compiled(name, text):
+    tool = Path(os.environ["RUNNER_TEMP"]) / name
+    tool.with_suffix(".swift").write_text(text)
+    subprocess.run(["swiftc", "-o", str(tool), str(tool.with_suffix(".swift"))], check=True)
+    return tool
 
 
 class Revoked(telenok_stand_server.RpcError):
@@ -177,12 +192,12 @@ def enter(app, server, out, name):
     return process, False
 
 
-def button_out(app, server, out):
+def button_out(app, server, out, scroll):
     """Out of the account as a person goes: Settings, Edit, Log Out, Log Out, and yes. True when the server was told."""
     process, alive = launch(app, 15, out, "4-telenok-before-out")
     left = lambda: any(one["event"] == "left" for one in server.events)
     front = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
-    for one in ("set frontmost to true", "set position of window 1 to {120, 30}", "set size of window 1 to {780, 600}"):
+    for one in ("set frontmost to true", "set position of window 1 to {120, 30}", "set size of window 1 to {780, 700}"):
         stand.script(front + one)
     time.sleep(3)
     stand.click("OK", "ОК")  # The offer of a language.
@@ -192,15 +207,25 @@ def button_out(app, server, out):
             break
         subprocess.run(["cliclick", "c:868,62"], check=False)
         time.sleep(2)
-    # The last tab of the list, Settings: a picture, no text. The runner's screen is 1024 by 768, the Dock is below.
-    subprocess.run(["cliclick", "c:366,582"], check=False)
+    # The last tab of the list, Settings: a picture, no text. The runner's screen is 1024 by 768.
+    subprocess.run(["cliclick", "c:366,682"], check=False)
     time.sleep(4)
     subprocess.run(["screencapture", "-x", str(out / "4-telenok-out-0.png")], check=False)
     words = ("Log Out", "Выйти", "Выход")
-    for step, texts in enumerate((("Edit", "Изм.", "Изменить профиль"), words, words, ("OK", "ОК", *words), ("OK", "ОК")), 1):
+    # Edit stands over the settings; the menu bar has the same word, so by its place and not by the text.
+    subprocess.run(["cliclick", "c:391,63"], check=False)
+    time.sleep(4)
+    subprocess.run(["screencapture", "-x", str(out / "4-telenok-out-edit.png")], check=False)
+    for step, texts in enumerate((words, words, ("OK", "ОК", *words), ("OK", "ОК")), 1):
         if left():
             break
-        stand.click(*texts)
+        for place in (None, "m:270,400", "m:650,400"):  # The row is the last one of a long list.
+            if place:
+                subprocess.run(["cliclick", place], check=False)
+                subprocess.run([str(scroll)], check=False)
+                time.sleep(2)
+            if stand.click(*texts):
+                break
         time.sleep(4)
         subprocess.run(["screencapture", "-x", str(out / ("4-telenok-out-%d.png" % step))], check=False)
     time.sleep(12)
@@ -214,9 +239,9 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
     out.mkdir(parents=True, exist_ok=True)
-    tool = Path(os.environ["RUNNER_TEMP"]) / "tg-handler"
-    tool.with_suffix(".swift").write_text(HANDLER)
-    subprocess.run(["swiftc", "-o", str(tool), str(tool.with_suffix(".swift"))], check=True)
+    tool = compiled("tg-handler", HANDLER)
+    scroll = compiled("scroll-down", SCROLL)
+    subprocess.run("defaults write com.apple.dock autohide -bool true; killall Dock", shell=True, check=False)
     server = stand_server(scheme, prime, russian, out)
     stand.fresh_mac("apart")
     theirs, ours = Path("/Applications/Telegram.app"), Path("/Applications/Telenok.app")
@@ -230,6 +255,12 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
     stop(process)
     time.sleep(20)
     early = state(tool)
+    # A folder of nobody's comes and goes beside Telegram's, as ours will: what the system does then is not ours.
+    stranger = HOME / "Library/Group Containers/ABCDE12345.invalid.stranger"
+    stranger.mkdir(parents=True)
+    (stranger / "one").write_text("one")
+    time.sleep(3)
+    shutil.rmtree(stranger)
     time.sleep(45)
     first = state(tool)
     # What changes with neither app running is the system's own doing: told by name and left out below.
@@ -255,7 +286,7 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
         process, alive = launch(ours, 25, out, "3-telenok-again")
         stop(process)
         compare("ours was started again", first, state(tool), wrong)
-        if button_out(ours, server, out):
+        if button_out(ours, server, out, scroll):
             compare("ours left its account by the button", first, state(tool), wrong)
             server.waiting.append(her)
             process, entered = enter(ours, server, out, "4-telenok-back")
@@ -302,6 +333,23 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
         wrong.append("the two do not stay open together")
     other.kill()
     process.kill()
+    # Ours alone on a Mac: it opens tg://, and once removed it must not be left as the one who does.
+    register = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    for one in (theirs, theirs_from, ours_from):
+        subprocess.run([register, "-u", str(one)], check=False)
+    shutil.rmtree(theirs)
+    process, _ = launch(ours, 20, out, "7-alone")
+    alone = subprocess.run([tool], capture_output=True, text=True, check=False).stdout.strip()
+    stop(process)
+    subprocess.run([register, "-u", str(ours)], check=False)
+    shutil.rmtree(ours)
+    time.sleep(5)
+    after = subprocess.run([tool], capture_output=True, text=True, check=False).stdout.strip()
+    print("ours alone: tg", alone, "and once removed", after, flush=True)
+    if not OURS.search(alone):
+        wrong.append("ours alone does not open tg:// links")
+    if OURS.search(after):
+        wrong.append("ours is removed and is still the one who opens tg:// links")
     if stand.crashes(out):
         wrong.append("ours fell")
     wrong = list(dict.fromkeys(wrong))

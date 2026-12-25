@@ -510,6 +510,11 @@ def trace():
          ("            load.disposable.set(nil)\n            update(cached, false)\n",
           "            load.disposable.set(nil)\n            telenokTrace(\"\\(load.peerId.toInt64()) kept \\(load.size)\")\n"
           "            update(cached, false)\n", 1),
+         # Lost before the asking or after it? And is it lost when drawn at once, without the pool of threads?
+         ("    public var loadsPlaceholdersSynchronously = false\n",
+          "    public var loadsPlaceholdersSynchronously = ProcessInfo.processInfo.environment[\"TELENOK_CIRCLES_AT_ONCE\"] != nil\n", 1),
+         ("        load.disposable.set((LoomPeerAvatars.signal(",
+          "        telenokTrace(\"\\(load.peerId.toInt64()) asked\")\n        load.disposable.set((LoomPeerAvatars.signal(", 1),
          ("|> deliverOnImageDisplayQueue).start(next: { image, animated in\n            update(image, animated)\n",
           "|> deliverOnImageDisplayQueue).start(next: { image, animated in\n"
           "            telenokTrace(\"\\(peer.id.toInt64()) drawn \\(image == nil ? \"empty\" : \"well\")\")\n"
