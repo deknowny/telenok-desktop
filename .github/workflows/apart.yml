@@ -1,9 +1,11 @@
 name: telenok-mac-apart
-# Telegram's own app and the last stored build on one Mac: ours must not touch anything of Telegram's. Nobody signs in.
+# Telegram's own app and the last stored build on one Mac: ours must not touch anything of Telegram's.
+# Both enter invented accounts on the stand's server, nobody's own.
 on:
   push:
     branches: [claude-mac-upstream-build]
     paths: ["mac/apart/**", .github/workflows/apart.yml]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -33,13 +35,17 @@ jobs:
         run: |
           curl -fsSL -m 180 -o "$RUNNER_TEMP/native.dmg" https://telegram.org/dl/macos
           mount="$(hdiutil attach -nobrowse -readonly "$RUNNER_TEMP/native.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
-          ditto "$mount/Telegram.app" /Applications/Telegram.app; hdiutil detach "$mount" >/dev/null
+          ditto "$mount/Telegram.app" "$RUNNER_TEMP/native/Telegram.app"; hdiutil detach "$mount" >/dev/null
           # Neither app may replace itself in the middle of the check.
           echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
       - name: Side by side
         run: |
-          ditto "$RUNNER_TEMP/app/Telenok.app" /Applications/Telenok.app
-          python3 mac/apart/apart.py /Applications/Telegram.app /Applications/Telenok.app apart
+          T="$RUNNER_TEMP"; D=https://raw.githubusercontent.com/telegramdesktop/tdesktop
+          curl -fsSL -m 60 -o "$T/api.tl" "$D/38dc2f5bb8/Telegram/SourceFiles/mtproto/scheme/api.tl"
+          curl -fsSL -m 60 -o "$T/prime.cpp" "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
+          curl -fsSL -m 60 -o "$T/ru.strings" https://translations.telegram.org/ru/macos/export
+          python3 -m venv "$T/py"; "$T/py/bin/pip" install -q cryptography==46.0.3
+          "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" apart
       - uses: actions/upload-artifact@v4
         if: always()
         with:

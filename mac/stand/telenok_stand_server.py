@@ -446,7 +446,7 @@ class Telegram:
             asyncio.get_running_loop().call_later(late.seconds, self.send, session, answer)
             return
         except RpcError as error:
-            answer = struct.pack("<II", RPC_ERROR, 400) + pack_bytes(str(error).encode())
+            answer = struct.pack("<II", RPC_ERROR, getattr(error, "code", 400)) + pack_bytes(str(error).encode())
         except Exception as error:
             self.event("method failed", method=name, error=repr(error))
             answer = struct.pack("<II", RPC_ERROR, 400) + pack_bytes(b"STAND_FAILED")

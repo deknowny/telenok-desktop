@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Telegram's own app and ours on one Mac: nothing of Telegram's may change while ours starts, quits and is removed.
 
-usage: apart.py <Telegram.app> <Telenok.app> <out dir>      only on a runner of CI; nobody signs in
+usage: apart.py <Telegram.app> <Telenok.app> <api.tl> <mtproto_dh_utils.cpp> <ru.strings> <out dir>      only on a runner of CI
+
+Both enter an invented account on the stand's server (mac/stand), which stands in for Telegram on the runner itself: it
+is at the entrance that the database and the keys are written. Nobody's own account is used. Ours is then started again,
+put out of its account by the server, and removed; Telegram's must still be in its own.
 
 What is compared: every file whose path names Telegram (contents and the time of change), Telegram's items in the
 keychain (names and times, never the secrets) and who opens tg:// links. Files of ours outside our own names are
@@ -17,6 +21,12 @@ import signal
 import subprocess
 import sys
 import time
+import asyncio
+import threading
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stand"))
+import run as stand  # noqa: E402
+import telenok_stand_server  # noqa: E402
 
 HOME = Path.home()
 THEIRS = re.compile(r"keepcoder|6N38VWS5BX|telegram", re.I)
@@ -107,17 +117,78 @@ def compare(what, before, after, wrong):
         wrong.append("%s: tg:// links went from %s to %s" % (what, before["tg"], after["tg"]))
 
 
-def main(theirs, ours, out):
+class Revoked(telenok_stand_server.RpcError):
+    code = 401
+
+
+class Server(stand.Telegram):
+    """Who asked last and when; a revoked person is sent out of the account, as when a session is ended elsewhere."""
+
+    def me(self, session):
+        person = super().me(session)
+        self.seen[person] = time.time()
+        if person in self.revoked:
+            raise Revoked("SESSION_REVOKED")
+        return person
+
+    def run(self):
+        async def serve():
+            server = await asyncio.start_server(self.serve, "0.0.0.0", 443)
+            self.ready.set()
+            await server.serve_forever()
+        asyncio.run(serve())
+
+
+def stand_server(scheme, prime, russian, out):
+    text = prime.read_text(encoding="utf-8")
+    number = int("".join(re.findall(r"0x([0-9A-F]{2})\b", text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
+    log = (out / "server.log").open("w")
+    server = Server(scheme.read_text(encoding="utf-8"), number, lambda: [], lambda line: print(line, file=log, flush=True),
+                    russian=stand.strings(russian))
+    server.seen, server.revoked, server.ready = {}, set(), threading.Event()
+    for one in stand.ADDRESSES:
+        subprocess.run(["sudo", "ifconfig", "lo0", "alias", one, "255.255.255.255"], check=True)
+    threading.Thread(target=server.run, daemon=True).start()
+    if not server.ready.wait(20):
+        sys.exit("the stand's server did not start")
+    return server
+
+
+def enter(app, server, out, name):
+    """Starts the app and waits until the server lets it in; the chats then have time to be written."""
+    before = sum(one["event"] == "entered" for one in server.events)
+    process, alive = launch(app, 5, out, name + "-start")
+    end = time.monotonic() + 90
+    while alive and time.monotonic() < end and process.poll() is None:
+        if sum(one["event"] == "entered" for one in server.events) > before:
+            time.sleep(30)
+            subprocess.run(["screencapture", "-x", str(out / (name + "-entered.png"))], check=False)
+            print(name, "entered", flush=True)
+            return process, True
+        time.sleep(1)
+    subprocess.run(["screencapture", "-x", str(out / (name + "-not-entered.png"))], check=False)
+    opened = subprocess.run(["lsof", "-n", "-P", "-a", "-i", "-p", str(process.pid)], capture_output=True, text=True, check=False).stdout
+    print(name, "NOT ENTERED", opened[-1500:], flush=True)
+    return process, False
+
+
+def main(theirs_from, ours_from, scheme, prime, russian, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
     out.mkdir(parents=True, exist_ok=True)
     tool = Path(os.environ["RUNNER_TEMP"]) / "tg-handler"
     tool.with_suffix(".swift").write_text(HANDLER)
     subprocess.run(["swiftc", "-o", str(tool), str(tool.with_suffix(".swift"))], check=True)
+    server = stand_server(scheme, prime, russian, out)
+    stand.fresh_mac("apart")
+    theirs, ours = Path("/Applications/Telegram.app"), Path("/Applications/Telenok.app")
+    stand.with_key(theirs_from, server.pem, theirs)
     wrong = []
-    process, alive = launch(theirs, 40, out, "1-telegram")
-    if not alive:
-        sys.exit("Telegram's own app did not start: nothing to compare")
+    him, her = server.people
+
+    process, entered = enter(theirs, server, out, "1-telegram")
+    if not entered:
+        sys.exit("Telegram's own app did not enter: the check would prove nothing")
     stop(process)
     time.sleep(20)
     early = state(tool)
@@ -129,25 +200,38 @@ def main(theirs, ours, out):
             NOISE.add(path)
             print("changes by itself:", path.replace(str(HOME), "~"), flush=True)
     mine = [one for one in first["files"] if THEIRS.search(one) and "/Applications/" not in one]
-    print("Telegram's files", len(mine), "keychain", [one for one in first["keychain"] if THEIRS.search(one)], "tg", first["tg"], flush=True)
-    if not mine or first["tg"].lower() != "ru.keepcoder.telegram":
-        sys.exit("Telegram left no files or does not open tg://: the check would prove nothing")
+    keys = [one for one in first["keychain"] if THEIRS.search(one)]
+    print("Telegram's files", len(mine), "keychain", keys, "tg", first["tg"], flush=True)
+    if not mine or not keys or first["tg"].lower() != "ru.keepcoder.telegram":
+        sys.exit("Telegram left no files or keys, or does not open tg://: the check would prove nothing")
 
-    process, alive = launch(ours, 40, out, "2-telenok")
-    if not alive:
-        wrong.append("ours did not stay open")
-    running = state(tool)
-    compare("ours is open", first, running, wrong)
-    if alive:
+    stand.with_key(ours_from, server.pem, ours)
+    compare("ours was put beside", first, state(tool), wrong)
+    process, entered = enter(ours, server, out, "2-telenok")
+    if not entered:
+        wrong.append("ours did not enter: its database and keys were not written, the check is not whole")
+    compare("ours is open", first, state(tool), wrong)
+    stop(process)
+    compare("ours was closed", first, state(tool), wrong)
+    if entered:
+        process, alive = launch(ours, 25, out, "3-telenok-again")
         stop(process)
+        compare("ours was started again", first, state(tool), wrong)
+        server.revoked.add(her)
+        process, alive = launch(ours, 40, out, "4-telenok-signed-out")
+        stop(process)
+        if not alive:
+            wrong.append("ours did not stay open when signed out")
+        compare("ours left its account", first, state(tool), wrong)
     closed = state(tool)
-    compare("ours was closed", first, closed, wrong)
     own = sorted(one.replace(str(HOME), "~") for one in closed["files"] if OURS.search(one) and one not in first["files"])
     print("our files", len(own), *sorted({"/".join(one.split("/")[:4]) for one in own}), sep="\n  ", flush=True)
-    if not own:
+    print("our keychain items", [one for one in closed["keychain"] if OURS.search(one)], flush=True)
+    if not any("/Library/" in one for one in own):
         wrong.append("ours keeps no files under its own name")
 
-    subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-u", str(ours)], check=False)
+    subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
+                    "-u", str(ours)], check=False)
     shutil.rmtree(ours)
     # What a person or a cleaner takes away with the app: everything under our names, and nothing else.
     for folder in ("Application Support", "Caches", "Containers", "Group Containers", "HTTPStorages", "Preferences",
@@ -159,20 +243,26 @@ def main(theirs, ours, out):
     time.sleep(5)
     compare("ours was removed", first, state(tool), wrong)
 
-    process, alive = launch(theirs, 25, out, "3-telegram-after")
-    if not alive:
-        wrong.append("Telegram's own app does not start after ours")
-    else:
-        stop(process)
+    server.seen.pop(him, None)
+    process, alive = launch(theirs, 30, out, "5-telegram-after")
+    if not alive or him not in server.seen:
+        wrong.append("Telegram's own app is no longer in its account after ours")
+    # Both at once: neither closes the other.
+    stand.with_key(ours_from, server.pem, ours)
+    other, stays = launch(ours, 25, out, "6-both")
+    if not stays or process.poll() is not None:
+        wrong.append("the two do not stay open together")
+    other.kill()
+    process.kill()
     wrong = list(dict.fromkeys(wrong))
     (out / "result.json").write_text(json.dumps({"wrong": wrong, "ours": own}, ensure_ascii=False, indent=1))
     print("WRONG %d" % len(wrong) if wrong else "APART: nothing of Telegram's changed", flush=True)
-    for one in wrong[:60]:
+    for one in wrong[:80]:
         print("  " + one, flush=True)
     return 1 if wrong else 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 7:
         sys.exit(__doc__)
-    sys.exit(main(*map(Path, sys.argv[1:4])))
+    sys.exit(main(*map(Path, sys.argv[1:7])))
