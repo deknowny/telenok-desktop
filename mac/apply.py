@@ -129,6 +129,11 @@ def name():
           "public func translate(key: String, _ args: [CVarArg]) -> String {"
           % (", ".join(swift(one) for one in ENGLISH),
              ", ".join("%s: %s" % (swift(one), swift(two)) for one, two in RUSSIAN.items())), 1))
+    # The title of a narrow window, the headers of alerts and of notifications.
+    edit("packages/TelegramUtils/Sources/TelegramUtils/System.swift",
+         ("public let appName = \"Telegram\"\n",
+          "public var appName: String {\n"
+          "    return appCurrentLanguage.baseLanguageCode.hasPrefix(\"ru\") ? \"Телёнок\" : \"Telenok\"\n}\n", 1))
     # The Swift module keeps its name: upstream finds classes by "Telegram.<class>".
     edit("Telegram.xcodeproj/project.pbxproj",
          ("PRODUCT_BUNDLE_IDENTIFIER = %s;\n\t\t\t\tPRODUCT_NAME = \"$(TARGET_NAME)\";" % OLD_BUNDLE,
