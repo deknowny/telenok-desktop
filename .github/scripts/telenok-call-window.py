@@ -1264,7 +1264,7 @@ async def run(binary, sources, folder, out, mode="run"):
             await asyncio.sleep(4)
             screen.shot("invite-sent")
             print("invitation", sent(), flush=True)
-            if len(sent()) != 1 or sent()[0]["name"] != "Аня" or "https://telenok.me" not in sent()[0]["text"]:
+            if len(sent()) != 1 or sent()[0]["whom"] != "Аня" or "https://telenok.me" not in sent()[0]["text"]:
                 wrong.append("not one invitation to the chosen chat: %s" % sent())
 
         if mode == "notice":

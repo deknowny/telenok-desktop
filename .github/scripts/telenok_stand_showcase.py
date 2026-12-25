@@ -74,7 +74,7 @@ class Telegram(telenok_stand_server.Telegram):
         """A text to one of the chats: what «Invite a Friend» ends with."""
         person, whom = self.me(session), self.target(self.me(session), query["peer"])
         number = 2000 + self.pts
-        self.event("message sent", peer=whom, name=self.user(whom, person)["first_name"], text=query["message"])
+        self.event("message sent", peer=whom, whom=self.user(whom, person)["first_name"], text=query["message"])
         self.pts += 1
         return self.updates(person, {"_": "updateMessageID", "id": number, "random_id": query["random_id"]}, {
             "_": "updateNewMessage", "pts": self.pts, "pts_count": 1, "message": {
