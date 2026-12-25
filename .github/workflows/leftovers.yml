@@ -1,0 +1,40 @@
+name: telenok-mac-leftovers
+# Before a build is signed: no name of Telegram's own group may be left in it, and today's colours must go in.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: [.github/workflows/leftovers.yml]
+permissions:
+  contents: read
+jobs:
+  leftovers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the last build from the private repository
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          repo=git@github.com:deknowny/telenok-mthell.git
+          # A Mac may be long in coming, so it is asked for early and waits here for the very build named in mac/expected.
+          branch="$(git ls-remote --heads $repo 'builds/mac-51805339720*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          echo "build $branch"
+          git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
+          sha256sum -c SHA256SUMS
+          mkdir "$RUNNER_TEMP/app"; unzip -q Telenok-mac-arm64.zip -d "$RUNNER_TEMP/app"
+      - name: Leftovers and colours
+        run: |
+          app="$RUNNER_TEMP/app/Telenok.app"
+          for word in 6N38VWS5BX.ru.keepcoder 6N38VWS5BX group.ru.keepcoder; do
+            echo "== $word"; grep -rlaF "$word" "$app" || true
+          done
+          python3 mac/recolor.py "$app"
+          if grep -rqaF 6N38VWS5BX.ru.keepcoder "$app"; then echo "the group is left"; exit 1; fi
