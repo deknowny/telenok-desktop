@@ -31,7 +31,7 @@ def engine():
     # Who had Telenok before the question used those servers already; a new Mac is asked.
     first = "        if isMainProcess && !isTemporary && !isReadOnly {\n            migrateWalletKeychainScopeIfNeeded("
     edit("Telegram-Mac/account/AccountManagerSetup.swift",
-         (first, "        if isMainProcess && !isTemporary && !isReadOnly &&\n"
+         (first, "        if isMainProcess && !isTemporary && !isReadOnly,\n"
           "            let shared = UserDefaults(suiteName: \"%s.%s\"), shared.object(forKey: \"telenok.otherRoutes\") == nil {\n"
           "            shared.set(!isFreshInstallation, forKey: \"telenok.otherRoutes\")\n        }\n" % (apply.TEAM, apply.BUNDLE) + first, 1))
 
