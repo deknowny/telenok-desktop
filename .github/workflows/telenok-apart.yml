@@ -2,7 +2,8 @@ name: Telenok next to Telegram.
 
 # Telegram Desktop, the real one of telegram.org, and a stored build of ours on
 # one machine: nothing of Telegram's may change (.github/scripts/telenok-apart.py).
-# No account. The build must not become an artifact, only screenshots do.
+# Both enter invented accounts on the stand's server; neither can leave the
+# machine. The build must not become an artifact, only screenshots do.
 
 on:
   push:
@@ -77,27 +78,62 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = Windows ]; then
-            python -m pip install -q pillow
+            python -m pip install -q cryptography==46.0.3 pillow pywinauto
             iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
             [ -f "$iscc" ] || choco install innosetup -y --no-progress
             echo "TELENOK_ISCC=$(cygpath -w "$iscc")" >> "$GITHUB_ENV"
           else
             sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick dbus-x11 libglib2.0-bin fonts-dejavu-core
+            sudo apt-get install -y -qq --no-install-recommends xvfb xauth imagemagick xdotool openbox iproute2 dbus-x11 libglib2.0-bin fonts-dejavu-core
             for p in libgtk-3-0t64 libglib2.0-0t64 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
                      libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
                      libxcb-shm0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libpulse0; do
               sudo apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 || echo "no package $p"
             done
+            python3 -m venv "$RUNNER_TEMP/python"
+            "$RUNNER_TEMP/python/bin/pip" install -q cryptography==46.0.3
           fi
+
+      # Telegram's addresses are this machine's own; the apps cannot leave it.
+      - name: Telegram's addresses here, no way out, Windows.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $text = Get-Content Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp -Raw
+          $addresses = [regex]::Matches($text, '"(\d+\.\d+\.\d+\.\d+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+          $loopback = (Get-NetIPInterface -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -like 'Loopback*' }).InterfaceIndex
+          foreach ($one in $addresses) {
+              New-NetIPAddress -InterfaceIndex $loopback -IPAddress $one -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
+          }
+          Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Allow -DefaultOutboundAction Allow
+          foreach ($one in "$env:APPDATA\Telegram Desktop\Telegram.exe", "$env:APPDATA\Telenok\Telenok.exe",
+                  "$env:RUNNER_TEMP\telegram\portable\Telegram.exe", "$env:RUNNER_TEMP\telegram\portable\Telenok.exe") {
+              New-NetFirewallRule -DisplayName 'Stays here' -Direction Outbound -Action Block -Program $one | Out-Null
+          }
+          Start-Sleep 5
+          Write-Host "$($addresses.Count) addresses"
+
+      - name: Telegram's addresses here, no way out, Linux.
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          grep -oE '"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp | tr -d '"' | sort -u |
+          while read -r one; do sudo ip addr add "$one/32" dev lo; done
+          sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+          sudo groupadd stand
+          for tables in iptables ip6tables; do
+            sudo "$tables" -I OUTPUT 1 -m owner --gid-owner stand -m addrtype ! --dst-type LOCAL -j REJECT
+          done
 
       - name: Both on one machine.
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             python -X utf8 .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart
           else
-            xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
-              python3 .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart
+            sudo -E setpriv --reuid="$(id -u)" --regid=stand --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" \
+              xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c \
+              'openbox & exec "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-apart.py "$RUNNER_TEMP/telegram" "$RUNNER_TEMP/build" apart'
           fi
 
       - uses: actions/upload-artifact@v7

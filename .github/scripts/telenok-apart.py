@@ -2,13 +2,18 @@
 
     telenok-apart.py <Telegram's folder> <Telenok's folder> <out folder>
 
-Only on a runner of CI; nobody signs in. Telegram's folder: Telegram (Linux) or tsetup.exe and portable/Telegram.exe
-(Windows). Telenok's: Telenok, or Telenok.exe with Updater.exe (TELENOK_ISCC makes the installer of them).
+Only on a runner of CI. Telegram's folder: Telegram (Linux) or tsetup.exe and portable/Telegram.exe (Windows).
+Telenok's: Telenok, or Telenok.exe with Updater.exe (TELENOK_ISCC makes the installer of them).
+
+Both sign in to invented accounts on the stand's server, which has Telegram's addresses on this machine: it is then that
+the data and the keys are written. Both are copies that know the stand's public key; nobody's account is used.
 
 What is compared: the files with Telegram in their path, by their contents, the registry's keys of Telegram and of the
 links, and the app the system opens tg:// with. What changes with both apps closed is the system's own and is left out.
 """
+import asyncio
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -16,13 +21,18 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import telenok_stand_server  # noqa: E402
 
 WINDOWS = sys.platform == "win32"
 HOME = Path.home()
 THEIRS = re.compile(r"telegram|tdesktop", re.I)
 OURS = re.compile(r"telenok|телёнок", re.I)
-KEYS = re.compile(r"\\Software\\(Telegram|Classes\\(tg|ton|tonsite|tdesktop[^\\]*|telegram[^\\]*)(\\|$)|RegisteredApplications$"
+KEYS = re.compile(r"\\Software\\(Telegram|Classes\\(tg|ton|tonsite|tdesktop[^\\]*|telegram[^\\]*)(\\|$)|CLSID\\\{F11932D3[^\\]*(\\|$)|RegisteredApplications$"
                   r"|Microsoft\\Windows\\CurrentVersion\\(Run|Uninstall\\\{53F49750))", re.I)
 APPDATA = Path(os.environ.get("APPDATA", HOME))
 MENU = APPDATA / "Microsoft/Windows/Start Menu/Programs"
@@ -103,7 +113,7 @@ def shot(out, name):
         subprocess.run(["import", "-window", "root", str(out / (name + ".png"))], check=False)
 
 
-def launch(exe, out, name, seconds=25):
+def launch(exe, out, name, seconds=15):
     process = subprocess.Popen([str(exe), "-noupdate"], cwd=exe.parent, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     running.append(process)
     time.sleep(seconds)
@@ -124,6 +134,93 @@ def close(exe, process):
         process.kill()
         process.wait(10)
     time.sleep(2)
+
+
+class Revoked(telenok_stand_server.RpcError):
+    code = 401
+
+
+class Server(telenok_stand_server.Telegram):
+    """Who has asked; a revoked person is sent out of the account, as when the session is ended elsewhere."""
+
+    def me(self, session):
+        person = super().me(session)
+        self.seen.add(person)
+        if person in self.revoked:
+            raise Revoked("SESSION_REVOKED")
+        return person
+
+    def on_auth_exportLoginToken(self, session, query):
+        if session.key.permanent.person is None and not self.waiting:
+            return {"_": "auth.loginToken", "expires": int(time.time()) + 600, "token": b"stand"}
+        return super().on_auth_exportLoginToken(session, query)
+
+    def entered(self):
+        return sum(one["event"] == "entered" for one in self.events)
+
+    def run(self):
+        async def serve():
+            server = await asyncio.start_server(self.serve, "0.0.0.0", 443)
+            self.ready.set()
+            await server.serve_forever()
+        asyncio.run(serve())
+
+
+def stand_server(out):
+    text = Path("Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp").read_text(encoding="utf-8")
+    prime = int("".join(re.findall(r"0x([0-9A-F]{2})\b", text.split("GoodPrime[] = {")[1].split("}")[0])), 16)
+    log = (out / "server.log").open("w", buffering=1)
+    server = Server(Path("Telegram/SourceFiles/mtproto/scheme/api.tl").read_text(encoding="utf-8"), prime, lambda: [],
+                    lambda line: log.write(line + "\n"))
+    server.seen, server.revoked, server.waiting, server.ready = set(), set(), [], threading.Event()
+    threading.Thread(target=server.run, daemon=True).start()
+    if not server.ready.wait(20):
+        sys.exit("the stand's server did not start")
+    return server
+
+
+def with_key(binary, pem, target):
+    spec = importlib.util.spec_from_file_location("call_window", HERE / "telenok-call-window.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.with_key(binary, Path("."), pem, target)
+
+
+def press_enter(process):
+    """The first screen's button has the focus; the next one asks the server for a QR code's token."""
+    if WINDOWS:
+        from pywinauto import Desktop, keyboard
+        found = [one for one in Desktop(backend="uia").windows(process=process.pid) if one.is_visible()]
+        if found:
+            max(found, key=lambda one: one.rectangle().width() * one.rectangle().height()).set_focus()
+            keyboard.send_keys("{ENTER}")
+    else:
+        found = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(process.pid)], capture_output=True,
+                               text=True).stdout.split()
+        for one in found[-1:]:
+            subprocess.run(["xdotool", "windowfocus", one, "sleep", "0.3", "key", "Return"], check=False, timeout=10)
+
+
+def enter(server, person, exe, out, name):
+    server.waiting.append(person)
+    before = server.entered()
+    process = launch(exe, out, name + "-start", 8)
+    for _ in range(4):
+        if process.poll() is not None or server.entered() > before:
+            break
+        try:
+            press_enter(process)
+        except Exception as error:  # The window is being changed.
+            print(name, repr(error), flush=True)
+        end = time.monotonic() + 15
+        while time.monotonic() < end and server.entered() == before:
+            time.sleep(0.5)
+    server.waiting.clear()
+    done = server.entered() > before
+    time.sleep(12 if done else 0)  # The chats are written.
+    shot(out, name + ("-entered" if done else "-NOT-entered"))
+    print(name, "entered" if done else "NOT ENTERED", flush=True)
+    return process, done
 
 
 class Ours:
@@ -164,7 +261,15 @@ def main(theirs, folder, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
     out.mkdir(parents=True, exist_ok=True)
-    ours = Ours(folder)
+    server = stand_server(out)
+    his, hers = server.people
+    known = out.parent / "apart-build"
+    known.mkdir()
+    name = "Telenok.exe" if WINDOWS else "Telenok"
+    with_key(folder / name, server.pem, known / name)
+    if WINDOWS:
+        shutil.copy2(folder / "Updater.exe", known)
+    ours = Ours(known)
 
     # Alone: the links are ours, and nothing of them stays after us.
     empty = state()
@@ -176,20 +281,22 @@ def main(theirs, folder, out):
     ours.away()
     compare("Telenok alone, removed", empty, state())
 
-    # Telegram, then ours next to it.
+    # Telegram in its account.
     if WINDOWS:
         subprocess.run([str(theirs / "tsetup.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], check=True, timeout=180)
-        telegram = APPDATA / "Telegram Desktop/Telegram.exe"
+        telegram, portable = APPDATA / "Telegram Desktop/Telegram.exe", theirs / "portable/Telegram.exe"
+        with_key(portable, server.pem, portable)
     else:
-        telegram = theirs / "Telegram"
-    close(telegram, launch(telegram, out, "2-telegram"))
-    portable = theirs / "portable" / "Telegram.exe" if WINDOWS else telegram
-    if WINDOWS:
-        link = MENU / "Telegram.lnk"
-        if not link.exists():  # As the portable app makes it.
-            subprocess.run(["powershell", "-NoProfile", "-Command",
-                            "$l = (New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $l.TargetPath = '%s'; $l.Save()"
-                            % (link, portable)], check=True)
+        telegram = portable = theirs / "Telegram"
+    with_key(telegram, server.pem, telegram)
+    process, entered = enter(server, his, telegram, out, "2-telegram")
+    if not entered:
+        sys.exit("Telegram did not enter: the check would prove nothing")
+    close(telegram, process)
+    if WINDOWS and not (MENU / "Telegram.lnk").exists():  # As the app without an installer makes it.
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "$l = (New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $l.TargetPath = '%s'; $l.Save()"
+                        % (MENU / "Telegram.lnk", portable)], check=True)
     early = state([theirs])
     time.sleep(20)
     first = state([theirs])
@@ -197,38 +304,70 @@ def main(theirs, folder, out):
         noise.update(one for one in set(early[kind]) | set(first[kind]) if early[kind].get(one) != first[kind].get(one))
     print("Telegram's files %d, keys %d, tg:// %s, changing by themselves %s"
           % (len(first["file"]), len(first["registry"]), first["links"], sorted(noise)), flush=True)
-    if not first["file"] or not THEIRS.search(first["links"]["tg://"]):
-        sys.exit("Telegram left no files or does not open tg://: the check would prove nothing")
+    if not any("tdata" in one for one in first["file"]) or not THEIRS.search(first["links"]["tg://"]):
+        sys.exit("Telegram left no data or does not open tg://: the check would prove nothing")
+
+    # Ours next to it.
     ours.put()
-    process = launch(ours.exe, out, "3-telenok-next-to-telegram")
+    compare("Telenok was installed", first, state([theirs]))
+    process, entered = enter(server, hers, ours.exe, out, "3-telenok")
+    if not entered:
+        wrong.append("Telenok did not enter: its data were not written, the check is not whole")
     compare("Telenok is open", first, state([theirs]))
     close(ours.exe, process)
     compare("Telenok was closed", first, state([theirs]))
+    server.seen.clear()
+    process = launch(ours.exe, out, "4-telenok-again")
+    if entered and server.seen != {hers}:
+        wrong.append("Telenok started again: the accounts that asked are %s, not its own" % sorted(server.seen))
+    close(ours.exe, process)
+    compare("Telenok was started again", first, state([theirs]))
 
     # Both at once.
-    one, two = launch(telegram, out, "4-telegram-again", 12), launch(ours.exe, out, "5-both")
-    if one.poll() is not None:
-        wrong.append("both at once: Telegram ended")
+    server.seen.clear()
+    one, two = launch(telegram, out, "5-telegram-again"), launch(ours.exe, out, "6-both")
+    if server.seen != {his, hers}:
+        wrong.append("both at once: the accounts that asked are %s" % sorted(server.seen))
     close(ours.exe, two)
     if one.poll() is not None:
-        wrong.append("both at once: Telegram ended with Telenok")
+        wrong.append("both at once: Telegram ended")
     close(telegram, one)
-    before = state([theirs])  # Telegram itself has written meanwhile.
-    ours.away()
-    compare("Telenok was removed", before, state([theirs]))
-    if before["links"] != first["links"] or before["registry"] != first["registry"]:
-        compare("after both at once", {**first, "file": {}}, {**before, "file": {}})
+    base = state([theirs])  # Telegram itself has written meanwhile.
+    compare("after both at once", {**first, "file": {}}, {**base, "file": {}})
 
-    # Our file put into the folder of Telegram's app.
-    close(portable, launch(portable, out, "6-telegram-portable"))
-    before = state([theirs])
-    alien = portable.with_name(ours.exe.name)
-    shutil.copy2(folder / ours.exe.name, alien)
-    process = launch(alien, out, "7-telenok-in-telegrams-folder")
+    # The session is ended elsewhere, then the app is removed.
+    server.revoked.add(hers)
+    close(ours.exe, launch(ours.exe, out, "7-telenok-signed-out", 20))
+    compare("Telenok left its account", base, state([theirs]))
+    ours.away()
+    compare("Telenok was removed", base, state([theirs]))
+    server.seen.clear()
+    process = launch(telegram, out, "8-telegram-after")
+    if his not in server.seen:
+        wrong.append("Telegram is no longer in its account after Telenok")
+    close(telegram, process)
+
+    # Our file put into the folder of Telegram's app, where Telegram keeps its data.
+    if WINDOWS:
+        process, entered = enter(server, his, portable, out, "9-telegram-portable")
+        if not entered:
+            sys.exit("Telegram without an installer did not enter: the rest would prove nothing")
+        close(portable, process)
+    base = state([theirs])
+    alien = portable.with_name(name)
+    shutil.copy2(known / name, alien)
+    server.seen.clear()
+    process = launch(alien, out, "10-telenok-in-telegrams-folder")
+    if his in server.seen:
+        wrong.append("Telenok in Telegram's folder opened Telegram's account")
     close(alien, process)
     alien.unlink()
-    compare("Telenok in Telegram's folder", before, state([theirs]))
-    close(telegram, launch(telegram, out, "8-telegram-after"))
+    compare("Telenok in Telegram's folder", base, state([theirs]))
+    server.seen.clear()
+    process = launch(portable, out, "11-telegram-in-its-folder-after")
+    if his not in server.seen:
+        wrong.append("Telegram in its folder is no longer in its account after Telenok")
+    close(portable, process)
 
     result = list(dict.fromkeys(wrong))
     (out / "result.json").write_text(json.dumps({"wrong": result, "notes": notes}, ensure_ascii=False, indent=1), encoding="utf-8")
