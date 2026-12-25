@@ -7,6 +7,7 @@ The server and its invented chats come from claude-desktop-showcase. A copy of t
 the place of Telegram's, and Telegram's addresses belong to this machine, so the app cannot reach the real one.
 """
 import asyncio
+import json
 import os
 from pathlib import Path
 import re
@@ -112,6 +113,31 @@ def fresh_mac(name):
             continue
         one.rename(Path(os.environ["RUNNER_TEMP"]) / ("before-%s-%s" % (name, one.name)))
         print("put away", one.name, flush=True)
+
+
+def crashes(out, wait=0):
+    """The system's own reports of our crashes: kept beside the pictures, the reason and the place printed."""
+    folder = Path.home() / "Library/Logs/DiagnosticReports"
+    end = time.monotonic() + wait
+    while True:
+        reports = sorted(folder.glob("Telenok*.ips")) if folder.is_dir() else []
+        if reports or time.monotonic() > end:
+            break
+        time.sleep(2)
+    for one in reports:
+        if (out / one.name).exists():
+            continue
+        shutil.copy(one, out / one.name)
+        try:
+            report = json.loads(one.read_text(encoding="utf-8").split("\n", 1)[1])
+            print("CRASH", one.name, report.get("exception"), report.get("termination"), report.get("asi"), flush=True)
+            images = report["usedImages"]
+            for frame in report["threads"][report["faultingThread"]]["frames"][:25]:
+                print("  ", images[frame["imageIndex"]].get("name"), frame.get("symbol") or frame["imageOffset"],
+                      frame.get("sourceFile", ""), frame.get("sourceLine", ""), flush=True)
+        except (ValueError, KeyError, IndexError) as error:
+            print("CRASH", one.name, "not read", repr(error), flush=True)
+    return len(reports)
 
 
 def find(*texts):
@@ -264,6 +290,7 @@ async def run(app, scheme, prime, russian, out, name):
             opened = await look("light") and opened
     finally:
         print(name, "unanswered", telegram.unanswered, flush=True)
+        crashes(out, 20 if process.poll() is not None else 0)
         process.kill()
         server.close()
     return 0 if entered and opened else 1

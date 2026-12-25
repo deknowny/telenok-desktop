@@ -167,6 +167,11 @@ def enter(app, server, out, name):
             return process, True
         time.sleep(1)
     subprocess.run(["screencapture", "-x", str(out / (name + "-not-entered.png"))], check=False)
+    if process.poll() is not None:
+        print(name, "FELL", process.returncode, "let in by the server:",
+              sum(one["event"] == "entered" for one in server.events) > before, flush=True)
+        stand.crashes(out, 30)
+        return process, False
     opened = subprocess.run(["lsof", "-n", "-P", "-a", "-i", "-p", str(process.pid)], capture_output=True, text=True, check=False).stdout
     print(name, "NOT ENTERED", opened[-1500:], flush=True)
     return process, False
@@ -254,6 +259,8 @@ def main(theirs_from, ours_from, scheme, prime, russian, out):
         wrong.append("the two do not stay open together")
     other.kill()
     process.kill()
+    if stand.crashes(out):
+        wrong.append("ours fell")
     wrong = list(dict.fromkeys(wrong))
     (out / "result.json").write_text(json.dumps({"wrong": wrong, "ours": own}, ensure_ascii=False, indent=1))
     print("WRONG %d" % len(wrong) if wrong else "APART: nothing of Telegram's changed", flush=True)
