@@ -26,6 +26,13 @@ class Telegram(stand.Telegram):
         code = {"_": "help.countryCode", "country_code": "999", "patterns": ["XX XXX XXX"]}
         return {"_": "help.countriesList", "hash": 1, "countries": [{"_": "help.country", "iso2": "FT", "default_name": "Test", "country_codes": [code]}]}
 
+    def user(self, person, viewer):
+        """The circle of the one who is online is not green, or the green point is lost on it."""
+        result = super().user(person, viewer)
+        if person == 1000002:
+            result["color"] = {"_": "peerColor", "color": 1}
+        return result
+
     def on_phone_requestCall(self, session, query):
         result = super().on_phone_requestCall(session, query)
         result["phone_call"]["receive_date"] = int(time.time())
