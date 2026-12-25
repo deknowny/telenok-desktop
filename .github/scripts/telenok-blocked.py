@@ -115,7 +115,10 @@ def shown(line):
 
 # What the sessions say of their connections: only these words are printed, nothing of what follows them.
 STEPS = re.compile("|".join((
-    r"Connection Info: Connecting to", r"MTP Info: can't connect", r"MTP Info: bad connection", r"MTP Info: immediate restart",
+    r"Connection Info: Connecting to -?\d+", r"Restarting after error in connection, error code: -?\d+",
+    r"Error packet received, code = -?\d+", r"Socket (?:error|read return) -?\d*", r"Socket \w+", r"Dc type changed",
+    r"auth_key id for dc -?\d+ changed", r"unbound key creation succeed", r"Special endpoint received", r"Valid pq response",
+    r"Error: [A-Za-z -]+", r"sending Req_pq for \w+", r"dc -?\d+ (?:result|not sending)", r"MTP Info: can't connect", r"MTP Info: bad connection", r"MTP Info: immediate restart",
     r"MTP Info: restarting Connection", r"MTP Info: restart timeout", r"This connection marked as (?:not )?old",
     r"Could not send ping for some seconds", r"AuthKey Info: No key in updateAuthKey\(\), (?:creating|but someone)",
     r"AuthKey Info: sending (?:Req_\w+|request)", r"AuthKey Info: receiving (?:Req_\w+ answer|answer for \w+)", r"AuthKey Error",
@@ -147,7 +150,7 @@ class App:
                     yield shown(line)
 
     def steps(self):
-        for log in sorted(self.folder.glob("DebugLogs/*log*.txt")):
+        for log in sorted(self.folder.glob("DebugLogs/*.txt")):
             for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
                 when, found = re.match(r"\[(\d\d:\d\d:\d\d\.\d+) (\d\d)-", line), STEPS.search(line)
                 if when and found:
@@ -181,7 +184,7 @@ class App:
     def fail(self, what):
         print(*self.lines(), sep="\n")
         print("-- the engine", *list(self.engine())[-120:], sep="\n")
-        print("-- the sessions", *list(self.steps())[:400], sep="\n")
+        print("-- the sessions", *list(self.steps())[:900], sep="\n")
         self.process.kill()
         self.process.wait()
         print("failed:", what, flush=True)
