@@ -55,7 +55,7 @@ jobs:
         shell: cmd
         run: |
           echo ::warning::A build for the site: its package is a trial, not for Store
-          cl /nologo /std:c++20 /EHsc /O2 /MT /DUNICODE /D_UNICODE Telegram\SourceFiles\_other\startup_task_win.cpp /Fe"%RUNNER_TEMP%\build\StartupTask.exe" /Fo"%RUNNER_TEMP%\\" /link /SUBSYSTEM:WINDOWS shell32.lib
+          cl /nologo /std:c++20 /EHsc /O2 /MT /DNOMINMAX /DUNICODE /D_UNICODE Telegram\SourceFiles\_other\startup_task_win.cpp /Fe"%RUNNER_TEMP%\build\StartupTask.exe" /Fo"%RUNNER_TEMP%\\" /link /SUBSYSTEM:WINDOWS shell32.lib
 
       - name: Package and its check.
         shell: pwsh
