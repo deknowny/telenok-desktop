@@ -93,7 +93,7 @@ Chat.Unsupported.MessageInfo Chat.Unsupported.BlockInfo PasscodeController.Text 
 EmptyChat.StorageUsage.CacheDesc EmptyChat.StorageUsage.CacheDescEmpty CrashOnLaunch.Information
 CrashRecovery.CheckingDetail CrashRecovery.Description CrashRecovery.Failed CrashRecovery.InstallingDetail
 CrashRecovery.Quit CrashRecovery.ResetInfo CrashRecovery.Title CrashRecovery.UpToDateDetail CrashRecovery.Update
-CrashReport.CardTitle LiteMode.Key.liquidGlass.Title""".split()
+CrashReport.CardTitle LiteMode.Key.liquidGlass.Title Telenok.MessageTails""".split()
 RUSSIAN = {
     "Login.New.PhoneNumber": "Введите номер вашего Telegram.\\nКод придёт туда, а не в СМС",
     "1Xt-HY-uBw.title": "Телёнок", "uQy-DD-JDr.title": "Телёнок",
@@ -101,6 +101,7 @@ RUSSIAN = {
     "Cag-YX-WT6.title": "Скрыть Телёнок", "StatusBar.Activate": "Показать Телёнок",
     "FastSettings.LockTelegram": "Заблокировать Телёнок",
     "LiteMode.Key.liquidGlass.Title": "Стекло Telegram",
+    "Telenok.MessageTails": "Хвостики у сообщений",
     "Passcode.SettingsViewController.LockTelegram": "Заблокировать Телёнок",
 }
 
@@ -125,6 +126,7 @@ def name():
           "    if language.hasPrefix(\"ru\") {\n"
           "        return telenokRussian[key] ?? value.replacingOccurrences(of: \"Telegram\", with: \"Телёнок\")\n    }\n"
           "    if key == \"LiteMode.Key.liquidGlass.Title\" {\n        return \"Telegram Glass\"\n    }\n"
+          "    if key == \"Telenok.MessageTails\" {\n        return \"Message Tails\"\n    }\n"
           "    return value.replacingOccurrences(of: \"Telegram\", with: \"Telenok\")\n}\n\n"
           "public func translate(key: String, _ args: [CVarArg]) -> String {"
           % (", ".join(swift(one) for one in ENGLISH),
@@ -425,6 +427,59 @@ def circles():
          ("        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n",
           "        let avatars = LoomPeerAvatars(account: context.account, fallback: fallback)\n"
           "        avatars.loadsPlaceholdersSynchronously = true\n", 1))
+    # The same loss once in the chat's header: letters there are drawn at once too.
+    edit("packages/ChatUI/Sources/ChatUI/ChatHeaderTitlePartsLoom.swift",
+         ("font: .avatar(12), synchronousLoad: false, disableForum: spec.disableForum)",
+          "font: .avatar(12), synchronousLoad: spec.representation == nil, disableForum: spec.disableForum)", 1))
+
+
+def tails():
+    """Bubbles without tails and "Message Tails" in Appearance, off as on the phones (OD-506)."""
+    edit("packages/TelegramTheme/Sources/TelegramTheme/ChatMessageBubbleImages.swift",
+         ("func messageBubbleArguments(",
+          "/// Telenok: tails at the messages, off until they are turned on in Appearance.\n"
+          "public var telenokMessageTails: Bool {\n"
+          "    get {\n        return UserDefaults.standard.bool(forKey: \"telenok.messageTails\")\n    }\n"
+          "    set {\n        UserDefaults.standard.set(newValue, forKey: \"telenok.messageTails\")\n"
+          "        clearMessageBubbleImageCache()\n    }\n}\n\n"
+          "public let telenokMessageTailsChanged = Notification.Name(\"telenok.messageTailsChanged\")\n\n"
+          "func messageBubbleArguments(", 1),
+         ("    return (topLeftRadius, topRightRadius, bottomLeftRadius, bottomRightRadius, drawTail)\n",
+          "    return (topLeftRadius, topRightRadius, bottomLeftRadius, bottomRightRadius, drawTail && telenokMessageTails)\n", 1))
+    edit("packages/LoomTelegram/Sources/LoomTelegram/Resources/TelegramLibraries.json",
+         ('      {"name": "bubbles","parameters": ["on"],"kind": "action","access": "app","summary": "Sets the bubbles chat mode."},\n',
+          '      {"name": "bubbles","parameters": ["on"],"kind": "action","access": "app","summary": "Sets the bubbles chat mode."},\n'
+          '      {"name": "messageTails","parameters": ["on"],"kind": "action","access": "app","summary": "Turns the tails of message bubbles on or off."},\n', 1))
+    edit("packages/SettingsUI/Sources/SettingsUI/Loom/settings.appearance.loom",
+         ('            appearance.bubbles(!data.bubbled)\n',
+          '            appearance.bubbles(!data.bubbled)\n'
+          '        } else if id == "telenok_message_tails" {\n            appearance.messageTails(!data.tails)\n', 1),
+         ('        if data.bubbled {\n            RowSeparator()\n            LinkRow(',
+          '        if data.bubbled {\n            RowSeparator()\n'
+          '            SwitchRow(title: l10n("Telenok.MessageTails"), on: data.tails, id: "telenok_message_tails", enabled: data.ready)\n'
+          '            RowSeparator()\n            LinkRow(', 1),
+         ('state data = ["ready": false, "bubbled": false,', 'state data = ["ready": false, "bubbled": false, "tails": false,', 1))
+    edit("packages/SettingsUI/Sources/SettingsUI/AppAppearanceLoomLibrary.swift",
+         ("        fields[\"bubbled\"] = .bool(presentation.bubbled)\n",
+          "        fields[\"bubbled\"] = .bool(presentation.bubbled)\n        fields[\"tails\"] = .bool(telenokMessageTails)\n", 1),
+         ("        libraries.implementAction(\"appearance.fontSize\") {",
+          "        libraries.implementAction(\"appearance.messageTails\") { args, _ in\n"
+          "            telenokMessageTails = args.first?.isTruthy ?? false\n"
+          "            NotificationCenter.default.post(name: telenokMessageTailsChanged, object: nil)\n        }\n\n"
+          "        libraries.implementAction(\"appearance.fontSize\") {", 1))
+    # Open chats take the new shape with a new theme object, the way they take a new wallpaper.
+    edit("Telegram-Mac/app/AppDelegate.swift",
+         ("                NotificationCenter.default.addObserver(forName: NSWindow.didChangeBackingPropertiesNotification, object: window, queue: nil, using: { notification in\n",
+          "                NotificationCenter.default.addObserver(forName: telenokMessageTailsChanged, object: nil, queue: .main, using: { _ in\n"
+          "                    guard let settings = basicTheme.with({ $0 }) else { return }\n"
+          "                    let theme = updateTheme(with: settings, animated: false, resolvedSystemPalette: settings.palette, scaleFactor: System.backingScale)\n"
+          "                    self.enumerateApplicationContexts({ context in\n"
+          "                        telegramUpdateTheme(theme, window: context.context.window, animated: false)\n"
+          "                        context.applyNewTheme()\n                    })\n"
+          "                    self.enumerateExternalChatContexts({ context in\n"
+          "                        telegramUpdateTheme(theme, window: context.window, animated: false)\n                    })\n"
+          "                })\n\n"
+          "                NotificationCenter.default.addObserver(forName: NSWindow.didChangeBackingPropertiesNotification, object: window, queue: nil, using: { notification in\n", 1))
 
 
 def split_rows(body):
@@ -558,5 +613,6 @@ if __name__ == "__main__":
         plates()
         card()
         circles()
+        tails()
         trace()
         long()
