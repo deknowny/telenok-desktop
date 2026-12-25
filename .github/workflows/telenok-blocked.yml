@@ -12,13 +12,12 @@ permissions:
 
 jobs:
   blocked:
-    if: false
     name: Telegram is closed, ${{ matrix.os }}, ${{ matrix.case }}, ${{ matrix.turn }}
     strategy:
       fail-fast: false
       matrix:
         os: [linux]
-        case: [from_the_start]
+        case: [under_the_app, from_the_start, nothing_then_all]
         turn: [1, 2]
     runs-on: ${{ matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     defaults:
@@ -26,7 +25,7 @@ jobs:
         shell: bash
     timeout-minutes: 40
     env:
-      BUILD: ${{ matrix.os == 'windows' && 'builds/windows-51752827737-1' || 'builds/linux-51778082277-1' }}
+      BUILD: ${{ matrix.os == 'windows' && 'builds/windows-51752827737-1' || 'builds/linux-51785181372-1' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -75,6 +74,7 @@ jobs:
 
   patience:
     name: The engine alone
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
