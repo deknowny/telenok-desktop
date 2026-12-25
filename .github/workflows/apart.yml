@@ -1,0 +1,47 @@
+name: telenok-mac-apart
+# Telegram's own app and the last stored build on one Mac: ours must not touch anything of Telegram's. Nobody signs in.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: ["mac/apart/**", .github/workflows/apart.yml]
+permissions:
+  contents: read
+jobs:
+  apart:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the last build from the private repository
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          repo=git@github.com:deknowny/telenok-mthell.git
+          branch="$(git ls-remote --heads $repo 'builds/mac-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          echo "build $branch"
+          git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+      - name: Telegram's own app
+        run: |
+          curl -fsSL -m 180 -o "$RUNNER_TEMP/native.dmg" https://telegram.org/dl/macos
+          mount="$(hdiutil attach -nobrowse -readonly "$RUNNER_TEMP/native.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
+          ditto "$mount/Telegram.app" /Applications/Telegram.app; hdiutil detach "$mount" >/dev/null
+          # Neither app may replace itself in the middle of the check.
+          echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
+      - name: Side by side
+        run: |
+          ditto "$RUNNER_TEMP/app/Telenok.app" /Applications/Telenok.app
+          python3 mac/apart/apart.py /Applications/Telegram.app /Applications/Telenok.app apart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apart
+          path: apart
