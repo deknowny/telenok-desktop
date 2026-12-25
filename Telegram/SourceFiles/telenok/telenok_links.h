@@ -15,7 +15,7 @@ namespace Telenok {
 [[nodiscard]] QString SupportPageUrl(); // FAQ and support, in ru or en.
 [[nodiscard]] QString PrivacyPageUrl(); // Privacy policy, in ru or en.
 
-// GPL source code of this fork (shown as text while the repo is private).
+// GPL source code of this fork.
 [[nodiscard]] QString SourceCodeText();
 
 } // namespace Telenok
