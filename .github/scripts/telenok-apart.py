@@ -3,7 +3,8 @@
     telenok-apart.py <Telegram's folder> <Telenok's folder> <out folder>
 
 Only on a runner of CI. Telegram's folder: Telegram (Linux) or tsetup.exe and portable/Telegram.exe (Windows).
-Telenok's: Telenok, or Telenok.exe with Updater.exe (TELENOK_ISCC makes the installer of them).
+Telenok's: Telenok, or Telenok.exe with Updater.exe (TELENOK_ISCC makes the installer of them), or, when TELENOK_STORE is
+set, Telenok.exe with StartupTask.exe, which are installed as the package of Microsoft Store.
 
 Both sign in to invented accounts on the stand's server, which has Telegram's addresses on this machine: it is then that
 the data and the keys are written. Both are copies that know the stand's public key; nobody's account is used.
@@ -12,6 +13,7 @@ What is compared: the files with Telegram in their path, by their contents, the 
 links, and the app the system opens tg:// with. What changes with both apps closed is the system's own and is left out.
 """
 import asyncio
+import ctypes
 import hashlib
 import importlib.util
 import json
@@ -29,6 +31,7 @@ sys.path.insert(0, str(HERE))
 import telenok_stand_server  # noqa: E402
 
 WINDOWS = sys.platform == "win32"
+STORE = WINDOWS and bool(os.environ.get("TELENOK_STORE"))
 HOME = Path.home()
 THEIRS = re.compile(r"telegram|tdesktop", re.I)
 OURS = re.compile(r"telenok|телёнок", re.I)
@@ -77,13 +80,21 @@ def registry():
             name, value = line.split("=", 1)
             # Windows itself installs and updates its own apps meanwhile.
             windows_own = key.endswith("\\RegisteredApplications") and r"\\AppModel\\Repository\\Packages\\Microsoft." in value
-            if not OURS.search(name) and not windows_own:
+            # A package's links are declared here by Windows, under a name of its own.
+            if not OURS.search(name) and not windows_own and not (STORE and OURS.search(value)):
                 seen[key + " " + name] = value
     return seen
 
 
 def opener():
     """The app of tg:// links."""
+    if STORE:  # A package has no command in the registry: its name and its class, as Windows itself finds them.
+        said = []
+        for what in (4, 20):  # ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_PROGID
+            text, size = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+            failed = ctypes.windll.shlwapi.AssocQueryStringW(0x1000, what, "tg", None, text, ctypes.byref(size))
+            said.append("" if failed else text.value)
+        return " / ".join(said) if any(said) else ""
     if WINDOWS:
         found = subprocess.run(["reg", "query", r"HKCR\tg\shell\open\command", "/ve"], capture_output=True, text=True,
                                errors="replace").stdout
@@ -276,6 +287,44 @@ class Ours:
         time.sleep(2)
 
 
+def powershell(command):
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; " + command],
+                          capture_output=True, text=True, errors="replace", timeout=300)
+    if done.returncode:
+        sys.exit("powershell: " + done.stderr[-1500:])
+    return [one.strip() for one in done.stdout.splitlines() if one.strip()]
+
+
+class Store:
+    """The package of Microsoft Store, with a certificate made for this machine."""
+
+    def __init__(self, folder):
+        self.package, self.exe, self.data = folder / "package/signed.msix", None, None
+        subprocess.run(["pwsh", "-NoProfile", "-File", str(HERE / "telenok-msix.ps1"), "-Build", str(folder),
+                        "-Out", str(folder / "package"), "-Report", str(folder / "package"), "-OnlyPack"], check=True, timeout=600)
+
+    def put(self):
+        place, family = powershell("Add-AppxPackage -Path '%s'; $p = Get-AppxPackage -Name Telenok.Test; "
+                                   "$p.InstallLocation; $p.PackageFamilyName" % self.package)
+        self.exe = Path(place) / "Telenok.exe"
+        self.data = Path(os.environ["LOCALAPPDATA"]) / "Packages" / family
+        powershell("New-NetFirewallRule -DisplayName 'Stays here' -Direction Outbound -Action Block -Program '%s' | Out-Null" % self.exe)
+
+    def away(self):
+        if not (self.data / "LocalCache/Roaming/Telenok Store").exists():
+            wrong.append("the package's data are not in its own folder: %s" % self.data)
+        powershell("Get-AppxPackage -Name Telenok.Test | Remove-AppxPackage")
+        end = time.monotonic() + 60
+        while time.monotonic() < end and self.data.exists():
+            time.sleep(0.5)
+        if self.data.exists():
+            wrong.append("the package's data stay after its removal")
+        left = [str(one) for root in (APPDATA, Path(os.environ["LOCALAPPDATA"])) for one in root.iterdir() if OURS.search(one.name)]
+        if left:
+            wrong.append("the package has left outside of its folder: %s" % left)
+        time.sleep(2)
+
+
 def main(theirs, folder, out):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
@@ -287,8 +336,8 @@ def main(theirs, folder, out):
     name = "Telenok.exe" if WINDOWS else "Telenok"
     with_key(folder / name, server.pem, known / name)
     if WINDOWS:
-        shutil.copy2(folder / "Updater.exe", known)
-    ours = Ours(known)
+        shutil.copy2(folder / ("StartupTask.exe" if STORE else "Updater.exe"), known)
+    ours = Store(known) if STORE else Ours(known)
 
     # Alone: the links are ours, and nothing of them stays after us.
     empty = state()
@@ -367,6 +416,9 @@ def main(theirs, folder, out):
         wrong.append("Telegram is no longer in its account after Telenok")
     close(telegram, process)
 
+    if STORE:  # Nobody gets the file of a package by itself.
+        return finish(out)
+
     # Our file put into the folder of Telegram's app, where Telegram keeps its data.
     if WINDOWS:
         process, entered = enter(server, his, portable, out, "9-telegram-portable")
@@ -388,7 +440,10 @@ def main(theirs, folder, out):
     if his not in server.seen:
         wrong.append("Telegram in its folder is no longer in its account after Telenok")
     close(portable, process)
+    return finish(out)
 
+
+def finish(out):
     result = list(dict.fromkeys(wrong))
     (out / "result.json").write_text(json.dumps({"wrong": result, "notes": notes}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("WRONG %d" % len(result) if result else "APART: nothing of Telegram's changed", flush=True)

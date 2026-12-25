@@ -14,6 +14,8 @@ on:
         description: The build's branch in telenok-mthell, builds/windows-<run>-<attempt>
       linux:
         description: builds/linux-<run>-<attempt>
+      store:
+        description: builds/windows-store-<run>-<attempt>, then only the package of Microsoft Store is checked
 
 permissions:
   contents: read
@@ -24,20 +26,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows
-            image: windows-latest
-            build: ${{ inputs.windows || 'builds/windows-51679456625-1' }}
-          - os: linux
-            image: ubuntu-latest
-            build: ${{ inputs.linux || 'builds/linux-51693600945-1' }}
-    runs-on: ${{ matrix.image }}
+        os: ${{ fromJSON(inputs.store && '["store"]' || '["windows", "linux"]') }}
+    runs-on: ${{ matrix.os == 'linux' && 'ubuntu-latest' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
     env:
-      BUILD: ${{ matrix.build }}
+      BUILD: ${{ matrix.os == 'store' && inputs.store || matrix.os == 'windows' && (inputs.windows || 'builds/windows-51718936957-1') || inputs.linux || 'builds/linux-51739300734-1' }}
+      TELENOK_STORE: ${{ inputs.store && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
 

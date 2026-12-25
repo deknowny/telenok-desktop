@@ -13,7 +13,9 @@ param(
     # Partner Center gives these three with the reserved name. These are only for the check.
     [string]$Identity = 'Telenok.Test',
     [string]$Publisher = 'CN=Telenok Test',
-    [string]$PublisherName = 'Telenok Test'
+    [string]$PublisherName = 'Telenok Test',
+    # Out gets the signed copy too, and nothing is checked here: telenok-apart.py does.
+    [switch]$OnlyPack
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'only for a runner of CI' }
@@ -51,6 +53,7 @@ Import-Certificate -FilePath "$env:RUNNER_TEMP\test.cer" -CertStoreLocation Cert
 $signed = Join-Path $env:RUNNER_TEMP 'signed.msix'
 Copy-Item $package $signed
 Run "$bin\signtool.exe" sign /q /fd SHA256 /sha1 $certificate.Thumbprint $signed
+if ($OnlyPack) { Move-Item -Force $signed $Out; exit 0 }
 
 function Shot([string]$name) {
     Add-Type -AssemblyName System.Drawing, System.Windows.Forms
