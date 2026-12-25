@@ -701,6 +701,32 @@ async def run(binary, sources, folder, out, mode="run"):
         await asyncio.sleep(2)
         counted("another bot by the username", since, 0, 0)
 
+    async def lined():
+        """The line of the chat after a refused call: one a day, its link sends the invitation."""
+        def line():
+            return [box for _, role, name, box, showing in screen.nodes(a.process.pid)
+                    if showing and box.width > 0 and "on Telenok yet" in name]
+
+        for number in (1, 2):
+            since = await refused("PARTICIPANT_VERSION_OUTDATED")
+            await screen.wait(a, DRAWER["primary_button"])
+            await screen.click(a, DRAWER["secondary_button"])
+            await asyncio.sleep(8)
+            screen.shot("line-%d" % number)
+            counted("line, call %d" % number, since, 0, 0)
+        screen.tree(a)
+        found = line()
+        print("lines", [(one.x, one.y, one.width, one.height) for one in found], flush=True)
+        if not screen.says(a, "on Telenok yet"):
+            wrong.append("no line in the chat after the call")
+        if found:
+            since, box = len(telegram.events), found[-1]
+            subprocess.run(["xdotool", "mousemove", str(box.x + box.width // 2), str(box.y + box.height * 3 // 4),
+                            "sleep", "0.5", "click", "1"], check=True)
+            await asyncio.sleep(5)
+            screen.shot("line-pressed")
+            counted("line, pressed", since, 1, 1)
+
     async def ruled():
         a_id, button = telegram.people[0], DRAWER["primary_button"]
 
@@ -1138,6 +1164,28 @@ async def run(binary, sources, folder, out, mode="run"):
         await away()
         screen.shot("dark")
 
+        async def end_of_list(name):
+            wheel(left + 200, top + 400, 30)
+            await away()
+            screen.shot(name)
+            wheel(left + 200, top + 400, 30, button=4)
+
+        async def night():
+            await click(left + 36, top + 59)
+            await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
+            off = telegram.russian["lng_settings_auto_night_disable"]["value"]
+            if named(a, off):  # The night has followed the system.
+                screen.shot("night-question")
+                await press(off)
+            subprocess.run(["xdotool", "key", "Escape"], check=False)
+            await away()
+
+        async def chat_settings(name):
+            await press("Профиль", "Настройки")
+            await press(telegram.russian["lng_settings_section_chat_settings"]["value"])
+            await away()
+            screen.shot(name)
+
         async def noticed():
             """The card of our server above the chats, and «Invite a Friend» among attachments."""
             def row():
@@ -1180,28 +1228,6 @@ async def run(binary, sources, folder, out, mode="run"):
 
         if mode == "notice":
             return await noticed()
-
-        async def end_of_list(name):
-            wheel(left + 200, top + 400, 30)
-            await away()
-            screen.shot(name)
-            wheel(left + 200, top + 400, 30, button=4)
-
-        async def night():
-            await click(left + 36, top + 59)
-            await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode")
-            off = telegram.russian["lng_settings_auto_night_disable"]["value"]
-            if named(a, off):  # The night has followed the system.
-                screen.shot("night-question")
-                await press(off)
-            subprocess.run(["xdotool", "key", "Escape"], check=False)
-            await away()
-
-        async def chat_settings(name):
-            await press("Профиль", "Настройки")
-            await press(telegram.russian["lng_settings_section_chat_settings"]["value"])
-            await away()
-            screen.shot(name)
 
         await end_of_list("end-dark")
         await chat_settings("settings-dark")
@@ -1275,7 +1301,7 @@ async def run(binary, sources, folder, out, mode="run"):
     if mode == "accounts":
         telegram.people = [1000001 + i for i in range(100)]
         telegram.waiting = list(telegram.people)
-    if mode not in ("showcase", "notice"):
+    if mode not in ("showcase", "notice", "line"):
         telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                           "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
@@ -1283,6 +1309,12 @@ async def run(binary, sources, folder, out, mode="run"):
             await numbers_typed()
         elif mode in ("showcase", "notice"):
             await showcase()
+        elif mode == "line":
+            await enter(a, 0)
+            await enter(b, 960)
+            await screen.click(a, "Stand B")
+            await asyncio.sleep(2)
+            await lined()
         else:
             await enter(a, 0)
             await (many(100) if mode == "accounts" else wheels() if mode == "wheel" else pictures())
@@ -1309,7 +1341,7 @@ async def run(binary, sources, folder, out, mode="run"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"], ["showcase"], ["notice"]) and len(sys.argv) == 6:
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"], ["showcase"], ["notice"], ["line"]) and len(sys.argv) == 6:
         sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)
