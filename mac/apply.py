@@ -601,6 +601,42 @@ def trace():
           "        telenokTrace(\"shows \\(image == nil ? \"nothing\" : \"it\") in \\(bounds.size)\")\n", 1))
 
 
+# --- The connection engine. ---
+
+IOS = "submodules/telegram-ios/submodules/"
+
+
+def engine():
+    """One engine always: neither Telegram's server nor a slow network moves us to MtProtoKit. Its streams also say
+    which protocol TLS agreed on and take only a certificate the system trusts (the engine is apart, engine/split.py)."""
+    network = IOS + "TelegramCore/Sources/Network/"
+    edit(network + "Network.swift",
+         ("    let build = networkEngineStateBuild(appVersion: appVersion)\n    if let rustDisabled = networkEngineServerFlag(appConfiguration: appConfiguration) {\n"
+          "        if rustDisabled {\n            return \"mtproto_engine_rust_disabled\"\n        }\n"
+          "    } else if let engineState = engineState, engineState.serverDisabledRust(build: build) {\n"
+          "        return \"mtproto_engine_rust_disabled for another account\"\n    }\n"
+          "    if let engineState = engineState, engineState.locallyDisabledRust(build: build, timestamp: timestamp) {\n"
+          "        return \"engine crash loop\"\n    }\n    return nil\n", "    return nil\n", 1),
+         ("                rustDisabledReason = networkLivenessDisabledReason()\n", "                rustDisabledReason = nil\n", 1),
+         ("        let _ = self.rustEngineDisabled.swap(true)\n        let _ = self.rustEngineWaitsForWebProxy.swap(false)\n"
+          "        self.switchEngine(to: .mtProtoKit, reason: reason)\n",
+          "        Logger.shared.log(\"Network\", \"the engine stays: \\(reason)\")\n", 1))
+    edit(IOS + "MTProtoRustEngine/Sources/MTProtoRustEngine/RustStreamHost.swift",
+         ("                    sec_protocol_options_set_verify_block(security, { _, _, complete in\n"
+          "                        complete(true)\n                    }, queue)\n",
+          "                    sec_protocol_options_set_verify_block(security, { _, trust, complete in\n"
+          "                        let chain = sec_trust_copy_ref(trust).takeRetainedValue()\n"
+          "                        let named = SecTrustSetPolicies(chain, SecPolicyCreateSSL(true, serverName as CFString)) == errSecSuccess\n"
+          "                        complete(named && !serverName.isEmpty && SecTrustEvaluateWithError(chain, nil))\n"
+          "                    }, DispatchQueue.global(qos: .userInitiated))\n", 1),
+         ("            mt_stream_opened(self.engine, stream)\n",
+          "            let tls = nw_connection_copy_protocol_metadata(connection, nw_protocol_copy_tls_definition())\n"
+          "            if let tls {\n"
+          "                let agreed = sec_protocol_metadata_get_negotiated_protocol(nw_tls_copy_sec_protocol_metadata(tls)).map { String(cString: $0) } ?? \"\"\n"
+          "                agreed.withCString { mt_stream_opened_alpn(self.engine, stream, MTString(data: $0, length: strlen($0))) }\n"
+          "            } else {\n                mt_stream_opened(self.engine, stream)\n            }\n", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -620,3 +656,4 @@ if __name__ == "__main__":
         tails()
         trace()
         long()
+        engine()
