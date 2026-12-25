@@ -15,6 +15,8 @@ sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
 if [ -n "${GREY:-}" ]; then
   export PREVIEW="$RUNNER_TEMP/preview.dylib" TELENOK_PLATES=1
   clang -fobjc-arc -dynamiclib -framework AppKit -framework QuartzCore -o "$PREVIEW" "$(dirname "$0")/preview.m" && codesign --force --sign - "$PREVIEW" || exit 1
+  # "Online" takes the text's accent in the new build; the earlier one takes the buttons', which this picture has nowhere else.
+  python3 -c 'import json, sys; p = sys.argv[1]; look = json.load(open(p)); dark = look["dark"]; dark["accent"] = dark["basicAccent"] = dark["link"]; json.dump(look, open(p, "w"))' "$looks/look.json" || exit 1
 fi
 # The owner's choice was shown without tails.
 defaults write me.telenok.app telenok.messageTails -bool false

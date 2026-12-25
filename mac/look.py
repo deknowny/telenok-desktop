@@ -238,6 +238,11 @@ def plates():
           "        guard let tint = customTint, !LiquidGlassView.veils(tint, palette) else {\n", 1),
          # Flat, as the row is: no line around it.
          ("        if hasBorder {\n            let borderColor", "        if hasBorder, forceBlur || !System.telenokPlates {\n            let borderColor", 1))
+    # "Online" in the header is on the grey now: the text's accent there, the buttons' own was too dark in the dark theme.
+    edit("packages/ChatUI/Sources/ChatUI/ChatHeaderBubblesView.swift",
+         ("statusColor: theme.colors.grayText, highlightColor: theme.colors.accent)", "statusColor: theme.colors.grayText, highlightColor: theme.colors.link)", 1),
+         ("            let textColor = theme.colors.accent\n            activities.update(with: inputActivities, for: width, theme: theme.activity(key: 4,",
+          "            let textColor = theme.colors.link\n            activities.update(with: inputActivities, for: width, theme: theme.activity(key: 2474,", 1))
     edit("packages/ChatListUI/Sources/ChatListUI/PeersListController.swift",
          ("        searchView.searchTheme = .init(theme.colors.background, theme.search.searchImage",
           "        let telenokGrey = telenokLookGrey(theme.colors)\n"
