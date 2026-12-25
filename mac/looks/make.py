@@ -129,9 +129,9 @@ CAPSULE = '''        HStack(spacing: 0) {
 
 
 def tabs(text):
-    """Calls, chats and the account, as on Windows; the contacts are behind the new chat's button."""
+    """Calls, chats and the account, as on Windows; the contacts come when their switch in the settings is on."""
     text = replace(text, ('meta tabGroup = "tabs"\nmeta tabGroupState = "group"\n', "", 1),
-                   ("func fadeTop() = max(0, capsuleTop() - 24)\n", "func barTabs() = filter(range(0, count(tabs)), i => tabs[i].id != \"contacts\" || i == group.selected)\n"
+                   ("func fadeTop() = max(0, capsuleTop() - 24)\n", "func barTabs() = range(0, count(tabs))\n"
                     "func named(i) = i == shown() && tabs[i].icon != \"avatar\" && tabs[i].title != \"\"\n"
                     "func fadeTop() = max(0, viewport.height - 104)\n", 1),
                    (".gradient(colors: fadeColors(), angle: 270, stops: fadeStops())",

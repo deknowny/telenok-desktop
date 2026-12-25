@@ -133,6 +133,10 @@ def screens():
     # Our grey is dark enough to read, so a slider's empty part looked like its full one.
     edit("packages/LoomNative/Sources/LoomNative/Controls/SelectSizeControl.swift",
          ("colors.grayText.cgColor", "colors.grayText.withAlphaComponent(0.35).cgColor", 2))
+    # Calls, chats and the account at first; the switch of the contacts' tab is off until a person turns it on.
+    edit("packages/InAppSettings/Sources/InAppSettings/BaseApplicationSettings.swift",
+         ("showCallsTab: true, showContactsTab: true,", "showCallsTab: true, showContactsTab: false,", 1),
+         ('Int32.self, forKey: "ct") ?? 1) != 0', 'Int32.self, forKey: "ct") ?? 0) != 0', 1))
     # "Online" is green, as on Windows.
     edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
          ("generateHitActiveIcon(activeColor: palette.accent, backgroundColor: palette.background)",

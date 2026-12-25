@@ -21,6 +21,11 @@ X, Y, WIDE, HIGH = 220, 60, 1160, 730
 class Telegram(stand.Telegram):
     """The other one's telephone rings: the call's window then has its ordinary words."""
 
+    def on_help_getCountriesList(self, session, query):
+        """The invented numbers are written as people write them."""
+        code = {"_": "help.countryCode", "country_code": "999", "patterns": ["XX XXX XXX"]}
+        return {"_": "help.countriesList", "hash": 1, "countries": [{"_": "help.country", "iso2": "FT", "default_name": "Test", "country_codes": [code]}]}
+
     def on_phone_requestCall(self, session, query):
         result = super().on_phone_requestCall(session, query)
         result["phone_call"]["receive_date"] = int(time.time())
