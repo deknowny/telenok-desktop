@@ -293,7 +293,7 @@ async def run(app, scheme, prime, russian, out, name):
         return False
 
     async def switches():
-        """What a person turns on and off by hand: the tails of messages and Telegram's glass."""
+        """What a person turns on and off by hand: the tails of messages. The saving mode is opened too."""
         subprocess.run(["cliclick", "c:454,750"], check=False)  # The account on the bar under the list.
         await asyncio.sleep(4)
         await shot("switch-settings")
@@ -308,12 +308,18 @@ async def run(app, scheme, prime, russian, out, name):
         await asyncio.sleep(4)
         done = await press("open-general", "Основные", "Общие") and done
         done = await press("saving", "Режим энергосбережения", "Энергосбережение") and done
-        done = await press("glass-off", "Стекло Telegram") and done
+        # The flat grey is there instead of the glass, so the glass has no switch: the list is read, the row is not in it.
+        if not await asyncio.to_thread(find, "Анимации в меню"):
+            print(name, "NOT FOUND the list of the saving mode", flush=True)
+            done = False
+        elif await asyncio.to_thread(find, "Стекло Telegram"):
+            print(name, "THE SWITCH OF THE GLASS IS BACK", flush=True)
+            done = False
         subprocess.run(["cliclick", "c:362,750"], check=False)
         await asyncio.sleep(3)
         await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
-        await shot("switch-glass-chat")
+        await shot("switch-chat-again")
         print(name, "switches", "found" if done else "NOT ALL FOUND", flush=True)
         return done
 
