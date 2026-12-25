@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""One large picture of a stored Windows build in Russian, with the stand's server as Telegram.
+"""One large picture of a stored Windows build in Russian or, with SHOWCASE_LANGUAGE=en, in English, with the stand's server as Telegram.
 
-usage: telenok-win-showcase.py <Telenok.exe> <sources> <work folder> <out dir> <ru.strings>
+usage: telenok-win-showcase.py <Telenok.exe> <sources> <work folder> <out dir> <strings of the language>
 """
 import asyncio
 import ctypes
@@ -18,6 +18,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import telenok_stand_showcase  # noqa: E402
 
+ENGLISH = telenok_stand_showcase.LANGUAGE == "en"
+WHOM = telenok_stand_showcase.NAMES[1000002]
+
 
 def load(name):
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / (name + ".py"))
@@ -28,7 +31,7 @@ def load(name):
 
 def larger_screen():
     """1920x1080 when the machine's screen can."""
-    script = ("Set-DisplayResolution -Width 1920 -Height 1080 -Force; Set-Culture ru-RU")
+    script = ("Set-DisplayResolution -Width 1920 -Height 1080 -Force; Set-Culture " + ("en-US" if ENGLISH else "ru-RU"))
     subprocess.run(["powershell", "-NoProfile", "-Command", script], check=False, timeout=60)
     time.sleep(3)
     user = ctypes.windll.user32
@@ -170,7 +173,7 @@ async def run(exe, sources, folder, out, russian):
         await asyncio.to_thread(screen.keys, "{ESC}")
         await asyncio.sleep(1)
         await night()
-        await press("Лена")
+        await press(WHOM)
         await away()
         await for_store("2-light")
 
@@ -189,7 +192,7 @@ async def run(exe, sources, folder, out, russian):
         await away()
 
     async def chat_settings():
-        await press("Профиль", "Настройки", seconds=15)
+        await press(*(("Profile", "Settings") if ENGLISH else ("Профиль", "Настройки")), seconds=15)
         await press(telegram.russian["lng_settings_section_chat_settings"]["value"], seconds=15)
         await away()
 
@@ -202,13 +205,13 @@ async def run(exe, sources, folder, out, russian):
         await asyncio.to_thread(screen.keys, "{ESC}")
         await asyncio.sleep(1)
         await night()
-        await press("Лена")
+        await press(WHOM)
         await away()
         await asyncio.to_thread(screen.shot, "chat-light")
         await end_of_list("end-light")
         await chat_settings()
         await asyncio.to_thread(screen.shot, "settings-light")
-        await press("Как в Telegram", seconds=15)
+        await press("As in Telegram" if ENGLISH else "Как в Telegram", seconds=15)
         await asyncio.to_thread(screen.shot, "restart")
         await press(telegram.russian["lng_settings_restart_now"]["value"], "Restart", seconds=15)
         await asyncio.sleep(12)
@@ -224,11 +227,11 @@ async def run(exe, sources, folder, out, russian):
         # Telegram Desktop opens its settings after such a restart, a click beside them closes them.
         await asyncio.to_thread(screen.click, (240, 590))
         await asyncio.sleep(1)
-        await press("Лена")
+        await press(WHOM)
         await away()
         await asyncio.to_thread(screen.shot, "telegram-light")
         await night()
-        await press("Лена")  # Escape has closed the chat too.
+        await press(WHOM)  # Escape has closed the chat too.
         await away()
         await asyncio.to_thread(screen.shot, "telegram-dark")
 
@@ -253,7 +256,7 @@ async def run(exe, sources, folder, out, russian):
         ctypes.windll.user32.SetWindowPos(wintypes.HWND(window.handle), 0, *area, 0x0004)
         await asyncio.sleep(3)
         await asyncio.to_thread(screen.shot, "chats")
-        await press("Лена")
+        await press(WHOM)
         try:
             await press("Отключить", "Disable", seconds=6)
             await press("Отключить", "Disable", seconds=4)  # A question may follow.
@@ -262,7 +265,7 @@ async def run(exe, sources, folder, out, russian):
         if store:
             await store_pictures()
             return 0
-        if desktop and await asyncio.to_thread(screen.place, "Поделиться контактом"):
+        if desktop and await asyncio.to_thread(screen.place, "Поделиться контактом", "Share this contact"):
             ctypes.windll.user32.SetCursorPos(880, 202)  # The column of the profile, closed for the picture.
             ctypes.windll.user32.mouse_event(2, 0, 0, 0, 0)
             ctypes.windll.user32.mouse_event(4, 0, 0, 0, 0)

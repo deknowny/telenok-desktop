@@ -1,4 +1,6 @@
-"""The stand's server for one large picture: Telegram's own Russian strings and chats of invented people."""
+"""The stand's server for one large picture: Telegram's own Russian strings, or the app's English ones, and chats of
+invented people."""
+import os
 import re
 import time
 
@@ -17,6 +19,20 @@ TALK = ("Ты уже поставил Телёнок на компьютер?", 
         "А позвонить с него можно?", "Можно, прямо из чата",
         "Здорово. Вечером дома?", "Да, с семи",
         "Тогда вечером созвонимся", "Давай в восемь, я наберу")
+LANGUAGE = os.environ.get("SHOWCASE_LANGUAGE") or "ru"
+if LANGUAGE == "en":
+    NAMES = {1000001: "Victor", 1000002: "Emma"}
+    CHATS = (("Alice", "Shall we meet by the station at seven?"), ("Dad", "Got through right away, I hear you well"),
+             ("Kevin", "Sent you the photos from the rink"), ("Molly", "Thank you, it turned out delicious"),
+             ("Isaac", "Tomorrow is on, I have the tickets"), ("Sophie", "Put the episode on, it's short"),
+             ("Theo", "Installed it on my laptop, all is here"), ("Grandma", "Happy holidays! See you on the first"),
+             ("Oliver", "Left the keys at the front desk"), ("Daisy", "Is your tree up already?"),
+             ("Mike", "A game tonight?"), ("Vera", "I'll send the recipe later"), ("Greg", "Got home, all is well"),
+             ("Nina", "Look at this cat"))
+    TALK = ("Have you installed Telenok on your computer yet?", "Yes, just now. All my chats are here",
+            "Can you call from it?", "Yes, right from the chat",
+            "Great. Are you home tonight?", "Yes, from seven",
+            "Let's talk tonight then", "I'll call you at eight")
 
 
 def strings(path):
@@ -46,7 +62,7 @@ class Telegram(telenok_stand_server.Telegram):
         self.crowd = [name for name, _ in CHATS]
 
     def on_help_getConfig(self, session, query):
-        return {**super().on_help_getConfig(session, query), "suggested_lang_code": "ru", "lang_pack_version": 1,
+        return {**super().on_help_getConfig(session, query), "suggested_lang_code": LANGUAGE, "lang_pack_version": 1,
                 "base_lang_pack_version": 1}
 
     def on_langpack_getLanguage(self, session, query):

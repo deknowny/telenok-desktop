@@ -15,6 +15,8 @@ on:
         required: true
       showcase:
         description: store for the pictures of the page in Microsoft Store
+      language:
+        description: ru or en
 
 permissions:
   contents: read
@@ -71,9 +73,14 @@ jobs:
         shell: bash
         env:
           SHOWCASE: ${{ inputs.showcase || 'desktop' }}
+          SHOWCASE_LANGUAGE: ${{ inputs.language || 'ru' }}
         run: |
-          curl -sSf -m 60 -L -o "$RUNNER_TEMP/ru.strings" https://translations.telegram.org/ru/tdesktop/export
-          python -X utf8 .github/scripts/telenok-win-showcase.py "$RUNNER_TEMP/build/Telenok.exe" . "$RUNNER_TEMP/stand" "$GITHUB_WORKSPACE/win-enter" "$RUNNER_TEMP/ru.strings"
+          if [ "$SHOWCASE_LANGUAGE" = en ]; then
+            cp Telegram/Resources/langs/lang.strings "$RUNNER_TEMP/ui.strings"
+          else
+            curl -sSf -m 60 -L -o "$RUNNER_TEMP/ui.strings" https://translations.telegram.org/ru/tdesktop/export
+          fi
+          python -X utf8 .github/scripts/telenok-win-showcase.py "$RUNNER_TEMP/build/Telenok.exe" . "$RUNNER_TEMP/stand" "$GITHUB_WORKSPACE/win-enter" "$RUNNER_TEMP/ui.strings"
 
       - uses: actions/upload-artifact@v7
         name: Upload screenshots.
