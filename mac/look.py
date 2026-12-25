@@ -130,6 +130,9 @@ def screens():
         package = "SettingsUI" if name.startswith("settings.") else "ChatListUI"
         path = SRC / ("packages/%s/Sources/%s/Loom/%s.loom" % (package, package, name))
         path.write_text(change(path.read_text()))
+    # Our grey is dark enough to read, so a slider's empty part looked like its full one.
+    edit("packages/LoomNative/Sources/LoomNative/Controls/SelectSizeControl.swift",
+         ("colors.grayText.cgColor", "colors.grayText.withAlphaComponent(0.35).cgColor", 2))
     # "Online" is green, as on Windows.
     edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
          ("generateHitActiveIcon(activeColor: palette.accent, backgroundColor: palette.background)",
@@ -141,22 +144,33 @@ def screens():
 
 def calls():
     """Telegram's blues that no theme rules: the call's background, the group call's button."""
+    screen = False
+
     def quiet(found):
         red, green, blue = (int(found[2][i:i + 2], 16) / 255 for i in (0, 2, 4))
         hue, deep, bright = colorsys.rgb_to_hsv(red, green, blue)
+        if screen and 236 < hue * 360 <= 290 and deep > 0.4:  # The violets beside them, as calm as the rest.
+            return found[1] + "".join("%02X" % round(255 * one) for one in colorsys.hsv_to_rgb(hue, deep * 0.6, bright * 0.62))
         if not (180 <= hue * 360 <= 236 and deep > 0.4):
             return found[0]
-        return found[1] + "".join("%02X" % round(255 * one) for one in colorsys.hsv_to_rgb(245 / 360, deep * 0.55, bright * 0.85))
+        return found[1] + "".join("%02X" % round(255 * one) for one in colorsys.hsv_to_rgb(245 / 360, deep * 0.55, bright * (0.62 if screen else 0.85)))
     for path, count in (("packages/CallVideoLayer/Sources/CallBackgroundLayer.swift", 7), ("packages/PrivateCallScreen/Sources/PeerCallBackdrop.swift", 7),
                         ("packages/PrivateCallScreen/Sources/Loom/call.peer.loom", 4), ("packages/GroupCallScreenUI/Sources/GroupCallScreenUI/Loom/calls.groupcall.loom", 4),
                         ("packages/ChatUI/Sources/ChatUI/Loom/chat.header.part.panels.loom", 2)):
-        text = (SRC / path).read_text()
+        text, screen = (SRC / path).read_text(), path.endswith(("CallBackgroundLayer.swift", "PeerCallBackdrop.swift"))
         new = re.sub(r"(#|0x)([0-9a-fA-F]{6})\b", quiet, text)
         changed = sum(a != b for a, b in zip(re.findall(r"(?:#|0x)[0-9a-fA-F]{6}\b", text), re.findall(r"(?:#|0x)[0-9a-fA-F]{6}\b", new)))
         if changed < count:
             sys.exit("%s: %d blues, expected %d" % (path, changed, count))
         (SRC / path).write_text(new)
         print("quiet", path, changed)
+    # The system's own blur turns into flat light grey where there is little transparency, and a white picture is lost on it.
+    edit("packages/PrivateCallScreen/Sources/Loom/call.peer.loom",
+         ('.backdrop(material: "light").cornerRadius(25, curve: active ? "circular" : "continuous")',
+          '.background("#000000@0.24").cornerRadius(25, curve: active ? "circular" : "continuous")', 1))
+    # The letter was as small as in the list, in a circle three times wider.
+    edit("packages/PrivateCallScreen/Sources/PeerCallAvatarImages.swift",
+         ("placeholderFont: { _ in .avatar(17) }", "placeholderFont: { _ in .avatar(46) }", 1))
 
 
 def chat():
@@ -167,12 +181,19 @@ def chat():
           "        if let even = palette.telenokColor(\"wallpaper\") {\n            return .color(color: even)\n        }\n", 1),
          ("        if let value = _chatServiceItemColor {\n            return value\n        } else {\n",
           "        if let value = _chatServiceItemColor {\n            return value\n"
-          "        } else if case .builtin = wallpaper.wallpaper, let value = colors.telenokColor(\"service\") {\n            return value\n"
+          "        } else if telenokPlainChat, let value = colors.telenokColor(\"service\") {\n            return value\n"
           "        } else {\n", 1),
          ("        if let value = _chatServiceItemTextColor {\n            return value\n        } else {\n",
           "        if let value = _chatServiceItemTextColor {\n            return value\n"
-          "        } else if case .builtin = wallpaper.wallpaper, let value = colors.telenokColor(\"serviceText\") {\n            return value\n"
+          "        } else if telenokPlainChat, let value = colors.telenokColor(\"serviceText\") {\n            return value\n"
           "        } else {\n", 1),
+         # The dark theme has no wallpaper at first: the list's grey would stand behind the messages.
+         ("    case .none:\n        backgroundMode = .color(color: palette.listBackground)\n",
+          "    case .none:\n        backgroundMode = .color(color: palette.telenokColor(\"wallpaper\") ?? palette.listBackground)\n", 1),
+         ("    private var _chatServiceItemColor: NSColor?\n",
+          "    /// Telenok: nobody has chosen a wallpaper; the light theme calls that .builtin, the dark one .none.\n"
+          "    private var telenokPlainChat: Bool {\n        switch wallpaper.wallpaper {\n        case .builtin, .none:\n            return true\n"
+          "        default:\n            return false\n        }\n    }\n    private var _chatServiceItemColor: NSColor?\n", 1),
          ("            case .builtin:\n                return true\n            case .none:\n                return false\n",
           "            case .builtin:\n                return !colors.telenokOurs\n            case .none:\n                return false\n", 1),
          ("open class TelegramPresentationTheme : PresentationTheme {\n",
