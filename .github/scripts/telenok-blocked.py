@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The app of a stored Linux build where Telegram is closed: does mthell find a way, is it started anew in silence.
+"""The app of a stored build where Telegram is closed: does mthell find a way, is it started anew in silence.
 
-usage: telenok-blocked.py <app> <work folder> <under_the_app|from_the_start|nothing_then_all>      as the group `blocked`, sudo without a password
+usage: telenok-blocked.py <app> <work folder> <under_the_app|from_the_start|nothing_then_all>      on Linux as the group `blocked`, sudo without a password
 
-Only for a runner of CI. Rules are for that group alone. Nobody signs in: the start page asks Telegram for its config,
+Only for a runner of CI. On Linux the rules are for that group alone, on Windows Telegram's networks are led nowhere
+for the whole machine. Nobody signs in: the start page asks Telegram for its config,
 and the app itself tells the silence ("Telegram does not answer", a minute without answers). Packets are dropped, not
 refused, as censors do. Only the kinds of the ways are printed, never addresses.
 """
@@ -11,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -19,6 +21,7 @@ TELEGRAM = ("149.154.160.0/20,91.108.4.0/22,91.108.8.0/22,91.108.12.0/22,91.108.
             "91.105.192.0/23,185.76.151.0/24")
 SILENT, ROUTE = "Telegram does not answer", r"Telenok Net: route (\w+), dc"
 AROUND = {"gateway", "public"}
+WINDOWS = os.name == "nt"
 
 
 def rules(*lines):
@@ -31,8 +34,64 @@ def rules(*lines):
     subprocess.run(["sudo", "ip6tables", "-A", "BLOCKED", "-j", "DROP"], check=True)
 
 
+def powershell(script):
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", "$ErrorActionPreference = 'Stop'; " + script],
+                          capture_output=True, text=True)
+    if done.returncode:
+        print(done.stderr[-1500:])
+        sys.exit("failed: powershell")
+
+
+def lead(way):
+    """Windows: Telegram's networks to a neighbour that is not there, or into the loopback, or back as they were."""
+    networks = ",".join("'%s'" % one for one in TELEGRAM.split(","))
+    script = "Get-NetRoute -DestinationPrefix %s -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false; " % networks
+    if way == "neighbour":
+        script += ("$d = Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1; "
+                   "$i = $d.InterfaceIndex; $n = ($d.NextHop -replace '\\.\\d+$', '.251'); "
+                   "Remove-NetNeighbor -InterfaceIndex $i -IPAddress $n -Confirm:$false -ErrorAction SilentlyContinue; "
+                   "New-NetNeighbor -InterfaceIndex $i -IPAddress $n -LinkLayerAddress 020000000251 -State Permanent | Out-Null; ")
+    elif way == "loopback":
+        script += "$i = 1; $n = '0.0.0.0'; "
+    if way:
+        script += ("foreach ($one in %s) { New-NetRoute -DestinationPrefix $one -InterfaceIndex $i -NextHop $n "
+                   "-RouteMetric 1 -PolicyStore ActiveStore | Out-Null }" % networks)
+    powershell(script)
+
+
+def silent():
+    """Telegram neither answers nor refuses."""
+    begin = time.monotonic()
+    try:
+        socket.create_connection(("149.154.167.51", 443), 12).close()
+        result = "answers"
+    except TimeoutError:
+        result = "silent"
+    except OSError as error:
+        result = "refused, %s" % error.errno
+    print("Telegram: %s, %.1f s" % (result, time.monotonic() - begin), flush=True)
+    return result == "silent"
+
+
+def opened():
+    if WINDOWS:
+        lead(None)
+    else:
+        rules()
+
+
 def closed():
-    rules("-d %s -j DROP" % TELEGRAM)
+    if not WINDOWS:
+        rules("-d %s -j DROP" % TELEGRAM)
+        if not silent():
+            sys.exit("failed: Telegram is not closed")
+        return
+    for way in "neighbour", "loopback":
+        lead(way)
+        print("closed by:", way)
+        if silent():
+            return
+    sys.exit("failed: Telegram is not closed")
 
 
 class Failed(Exception):
@@ -57,10 +116,13 @@ def shown(line):
 
 class App:
     def __init__(self, app, folder):
-        self.folder = folder
+        self.app, self.folder = app, folder
         folder.mkdir()
+        self.run()
+
+    def run(self):
         self.started = time.monotonic()
-        self.process = subprocess.Popen([str(app), "-debug", "-workdir", str(folder)],
+        self.process = subprocess.Popen([str(self.app), "-debug", "-workdir", str(self.folder)],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def lines(self):
@@ -86,7 +148,7 @@ class App:
             if done():
                 print("ok: %s, %.0f s" % (what, time.monotonic() - begin), flush=True)
                 return
-            time.sleep(0.5)
+            time.sleep(0.1)
         self.fail(what)
 
     def quiet(self, what, seconds, after):
@@ -116,7 +178,7 @@ class App:
 
 def under_the_app(exe, work):
     print("== the network is open, then Telegram is closed under the running app", flush=True)
-    rules()
+    opened()
     one = App(exe, work / "open")
     one.until("a direct way", 60, lambda: "direct" in one.routes())
     one.quiet("Telegram answers", 80, 0)
@@ -130,11 +192,19 @@ def under_the_app(exe, work):
 def from_the_start(exe, work):
     closed()
     print("== Telegram is closed from the first start", flush=True)
-    two = App(exe, work / "closed")
-    two.until("a way around", 120, lambda: AROUND & set(two.routes()))
-    two.quiet("Telegram answers by it", 80, len(two.lines()))
-    if "direct" in two.routes():
-        two.fail("a direct way through a closed network: the rules do not work")
+    for turn in range(3):
+        two = App(exe, work / ("closed-%d" % turn))
+        two.until("a way around", 120, lambda: AROUND & set(two.routes()))
+        print("FIRST CONNECTION: %.1f s" % (time.monotonic() - two.started), flush=True)
+        if not turn:
+            two.quiet("Telegram answers by it", 80, len(two.lines()))
+        if "direct" in two.routes():
+            two.fail("a direct way through a closed network: the rules do not work")
+        two.stop()
+    seen = len(two.lines())
+    two.run()
+    two.until("a way around", 120, lambda: AROUND & set(two.routes(seen)))
+    print("THE NEXT START: %.1f s" % (time.monotonic() - two.started), flush=True)
     two.stop()
 
 
@@ -146,7 +216,7 @@ def nothing_then_all(exe, work):
     if three.routes():
         three.fail("a way through a closed network: the rules do not work")
     seen = len(three.lines())
-    rules()
+    opened()
     three.until("a way when the network is back", 180, lambda: three.routes(seen))
     three.quiet("Telegram answers by it", 150, len(three.lines()))  # The second pause is of two minutes.
     three.stop()
@@ -156,7 +226,7 @@ def main(app, work, case):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
     work.mkdir(parents=True)
-    exe = work / "app/Telenok"
+    exe = work / "app" / ("Telenok.exe" if WINDOWS else "Telenok")
     exe.parent.mkdir()
     shutil.copy2(app, exe)
     exe.chmod(0o755)

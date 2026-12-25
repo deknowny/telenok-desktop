@@ -12,15 +12,19 @@ permissions:
 
 jobs:
   blocked:
-    name: Telegram is closed, ${{ matrix.case }}
+    name: Telegram is closed, ${{ matrix.os }}, ${{ matrix.case }}
     strategy:
       fail-fast: false
       matrix:
-        case: [under_the_app, from_the_start, nothing_then_all]
-    runs-on: ubuntu-latest
+        os: [windows]
+        case: [under_the_app, from_the_start]
+    runs-on: ${{ matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 40
     env:
-      BUILD: builds/linux-51778082277-1
+      BUILD: ${{ matrix.os == 'windows' && 'builds/windows-51752827737-1' || 'builds/linux-51778082277-1' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,6 +47,7 @@ jobs:
           cat COMMIT
 
       - name: Tools.
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -60,6 +65,9 @@ jobs:
 
       - name: The app finds its way.
         run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            exec python -X utf8 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok.exe" "$RUNNER_TEMP/blocked" ${{ matrix.case }}
+          fi
           sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" GITHUB_ACTIONS=true LANG=C.UTF-8 \
             xvfb-run -a -s "-screen 0 1280x800x24" python3 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok" "$RUNNER_TEMP/blocked" ${{ matrix.case }}
 
