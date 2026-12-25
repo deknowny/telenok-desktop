@@ -99,6 +99,7 @@
     <file alias="settings/devices/device_web_safari.lottie">../../icons/settings/devices/device_web_safari.lottie</file>
   </qresource>
   <qresource prefix="/misc">
+    <file alias="telenok_licenses.json">../../telenok_licenses.json</file>
     <file alias="default_shortcuts-custom.json">../../default_shortcuts-custom.json</file>
     <file alias="me.telenok.desktop.desktop">../../../../lib/xdg/me.telenok.desktop.desktop</file>
   </qresource>

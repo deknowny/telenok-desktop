@@ -401,6 +401,12 @@ bool CallInvite() {
 	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_INVITE");
 }
 
+std::optional<QString> Licenses() {
+	return qEnvironmentVariableIsSet("TELENOK_FEED_DEMO_LICENSES")
+		? std::make_optional(qEnvironmentVariable("TELENOK_FEED_DEMO_LICENSES"))
+		: std::nullopt;
+}
+
 std::vector<PersonPost> New() {
 	auto all = Extra() ? Extras() : QJsonArray();
 	for (const auto &post : People()) {

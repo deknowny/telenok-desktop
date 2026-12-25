@@ -89,6 +89,7 @@ constexpr Entry kEntries[] = {
 	{ "lng_wallet_passcode_forgot_about", "Без код-пароля это устройство не может открыть сохранённые ключи кошелька. Можно удалить все ключи кошелька на этом устройстве вместе с код-паролем и продолжить пользоваться Телёнком — из аккаунта вы не выйдете." },
 	{ "lng_premium_unavailable", "Эта функция доступна с подпиской **Telegram Premium**.\n\nВ Телёнке **Telegram Premium** не продаётся." },
 	{ "lng_telenok_privacy_policy", "Политика конфиденциальности" },
+	{ "lng_telenok_licenses", "Лицензии" },
 	{ "lng_telenok_about_links", "Вопросы и поддержка: {support_link}.\nПолитика конфиденциальности: {privacy_link}." },
 	{ "lng_telenok_stars_unavailable", "Звёзды в Телёнке не продаются." },
 	{ "lng_telenok_bubble_tails", "Хвостики у сообщений" },

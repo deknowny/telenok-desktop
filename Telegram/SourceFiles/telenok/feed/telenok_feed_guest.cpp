@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_card.h"
 #include "telenok/feed/telenok_feed_demo.h"
 #include "telenok/feed/telenok_feed_thread.h"
+#include "telenok/telenok_licenses_box.h"
 #include "window/themes/window_theme.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -171,6 +172,11 @@ GuestScreen::GuestScreen(QWidget *parent, GuestCallbacks callbacks)
 		if (Demo::CallInvite()) {
 			base::call_delayed(crl::time(3000), this, [] {
 				Calls::ShowInviteDemo();
+			});
+		}
+		if (const auto library = Demo::Licenses()) {
+			base::call_delayed(crl::time(3000), this, [=] {
+				Telenok::ShowLicensesDemo(*library);
 			});
 		}
 		if (Demo::StartThread()) {

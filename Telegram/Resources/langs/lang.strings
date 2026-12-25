@@ -9477,6 +9477,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // Telenok
 "lng_telenok_privacy_policy" = "Telenok Privacy Policy";
+"lng_telenok_licenses" = "Licenses";
 "lng_telenok_about_links" = "Questions and support: {support_link}.\nPrivacy policy: {privacy_link}.";
 "lng_telenok_stars_unavailable" = "Stars can't be bought in Telenok.";
 "lng_telenok_calls_relay" = "Calls through relay";
