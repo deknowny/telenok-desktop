@@ -37,7 +37,7 @@ __attribute__((constructor)) static void start(void) {
         NSTimer *timer = [NSTimer timerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *one) {
             BOOL dark = [[NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]]
                          isEqualToString:NSAppearanceNameDarkAqua];
-            CGColorRef grey = dark ? CGColorCreateSRGB(0x2b / 255.0, 0x2b / 255.0, 0x2b / 255.0, 1) : CGColorCreateSRGB(0xd6 / 255.0, 0xd6 / 255.0, 0xde / 255.0, 1);
+            CGColorRef grey = dark ? CGColorCreateSRGB(0x2b / 255.0, 0x2b / 255.0, 0x2b / 255.0, 1) : CGColorCreateSRGB(0xdf / 255.0, 0xdf / 255.0, 0xe3 / 255.0, 1);
             BOOL first = painted == 0;
             [CATransaction begin];
             [CATransaction setDisableActions:YES];
