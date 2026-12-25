@@ -1190,7 +1190,7 @@ async def run(binary, sources, folder, out, mode="run"):
             """The card of our server above the chats, and «Invite a Friend» among attachments."""
             def row():
                 return next(box for _, role, name, box, showing in screen.nodes(a.process.pid)
-                            if role != "list" and showing and box.width > 200 and name.strip().startswith("Лена"))
+                            if role != "list" and showing and box.width > 200 and name.strip().startswith("Лена,"))
 
             def card():
                 """The middle of what is between the search and the first chat, and the column's right edge."""
