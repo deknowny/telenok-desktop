@@ -1225,6 +1225,8 @@ async def run(binary, sources, folder, out, mode="run"):
             a.launch()
             await asyncio.sleep(15)
             screen.shot("notice-after-restart")
+            if card()[2] >= 30:
+                wrong.append("the closed card is back after a restart")
 
         if mode == "notice":
             return await noticed()
