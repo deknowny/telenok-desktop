@@ -16,16 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [linux]
-        case: [from_the_start]
-        turn: [1, 2]
+        os: [windows]
+        case: [under_the_app, from_the_start]
+        turn: [1]
     runs-on: ${{ matrix.os == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
     defaults:
       run:
         shell: bash
     timeout-minutes: 40
     env:
-      BUILD: ${{ matrix.os == 'windows' && 'builds/windows-51752827737-1' || 'builds/linux-51785181372-1' }}
+      BUILD: ${{ matrix.os == 'windows' && 'builds/windows-51778082623-1' || 'builds/linux-51785181372-1' }}
     steps:
       - uses: actions/checkout@v7
 
