@@ -19,8 +19,9 @@ jobs:
       - name: The look's files
         run: |
           mkdir from
-          for screen in chatlist.list main.tabbar; do
-            curl -fsSL -m 60 -o "from/$screen.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/ChatListUI/Sources/ChatListUI/Loom/$screen.loom"
+          for screen in ChatListUI/chatlist.list ChatListUI/main.tabbar SettingsUI/settings.root; do
+            package="${screen%/*}"; name="${screen#*/}"
+            curl -fsSL -m 60 -o "from/$name.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/$package/Sources/$package/Loom/$name.loom"
           done
           python3 mac/looks/make.py from looks
       - uses: actions/upload-artifact@v4

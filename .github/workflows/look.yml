@@ -57,7 +57,7 @@ jobs:
       - name: Screens compile
         run: |
           swift build --package-path src/packages/LoomTelegram -c release --product loom-screens --scratch-path screens 2>&1 | tail -5
-          for one in ChatListUI/Sources/ChatListUI ChatUI/Sources/ChatUI PrivateCallScreen/Sources GroupCallScreenUI/Sources/GroupCallScreenUI; do
+          for one in ChatListUI/Sources/ChatListUI ChatUI/Sources/ChatUI PrivateCallScreen/Sources GroupCallScreenUI/Sources/GroupCallScreenUI SettingsUI/Sources/SettingsUI; do
             screens/release/loom-screens "src/packages/$one/Loom" "compiled/${one%%/*}" "cache/${one%%/*}" 2>&1 | cut -c1-900
             [ "${PIPESTATUS[0]}" = 0 ] || exit 1
           done

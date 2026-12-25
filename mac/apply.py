@@ -273,6 +273,14 @@ def own_data():
          ('appendingPathComponent("Telegram", isDirectory: true)', 'appendingPathComponent("Telenok", isDirectory: true)', 1))
     edit("packages/TelegramCallsCore/Sources/TelegramCallsCore/OpusDredWeightsLoader.swift",
          ('"Telegram/OpusDredWeights"', '"Telenok/OpusDredWeights"', 1))
+    # The assistant inside (Dictator's package, a repository of its own that identity() does not reach) opened the folder of
+    # Telegram's group by name and put away what lay in its teleharness-updates.
+    assistant = "tools/agent-harness/Packages/LocalAgent/Sources/LocalAgent/"
+    edit(assistant + "LocalAgentClient.swift",
+         ('appGroup = "%s.%s"' % (OLD_TEAM, OLD_BUNDLE), 'appGroup = "%s.%s"' % (TEAM, BUNDLE), 1),
+         ('"Library/Application Support/AgentHarness/agent.sock"', '"Library/Application Support/Telenok AgentHarness/agent.sock"', 1))
+    edit(assistant + "LocalAgentPermissions.swift",
+         ('sharedFolderName = "AgentHarness"', 'sharedFolderName = "Telenok AgentHarness"', 1))
     # The keychain has no folders, only names. Upstream leaves its release builds' names bare and puts a debug build's
     # under a scope; ours are always under a scope of our own, and nothing is copied there from the bare ones.
     edit("packages/ApiCredentials/Sources/ApiCredentials/Config.swift",

@@ -126,9 +126,14 @@ def screens():
           "        for (k, v) in telenok { cg[k] = v.cgColor }\n"
           "        if colors.telenokOurs {\n"
           "            for (k, v) in TelenokLook.shared.loom(dark: colors.isDark) { cg[k] = v.cgColor }\n        }\n", 1))
-    folder = SRC / "packages/ChatListUI/Sources/ChatListUI/Loom"
-    for name, change in (("chatlist.list.loom", make.rows), ("main.tabbar.loom", make.tabs)):
-        (folder / name).write_text(change((folder / name).read_text()))
+    for name, change in make.SCREENS.items():
+        package = "SettingsUI" if name.startswith("settings.") else "ChatListUI"
+        path = SRC / ("packages/%s/Sources/%s/Loom/%s.loom" % (package, package, name))
+        path.write_text(change(path.read_text()))
+    # "Online" is green, as on Windows.
+    edit("packages/TelegramTheme/Sources/TelegramTheme/Appearance.swift",
+         ("generateHitActiveIcon(activeColor: palette.accent, backgroundColor: palette.background)",
+          "generateHitActiveIcon(activeColor: palette.greenUI, backgroundColor: palette.background)", 1))
     # The account's own picture on the last tab, with one account too.
     edit("packages/ChatListUI/Sources/ChatListUI/TabBarLoomLibrary.swift",
          ("        let avatar = tab.hasMultipleAccounts\n", "        let avatar = true\n", 1))

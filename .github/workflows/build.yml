@@ -2,7 +2,7 @@ name: telenok-mac
 on:
   push:
     branches: [claude-mac-upstream-build]
-    paths: [mac/apply.py, mac/build-store.sh, "mac/*.png", "mac/*.svg", mac/icon.json, .github/workflows/build.yml]
+    paths: [mac/apply.py, mac/look.py, mac/looks/make.py, mac/build-store.sh, "mac/*.png", "mac/*.svg", mac/icon.json, .github/workflows/build.yml]
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,7 @@ jobs:
       - name: Make it Telenok
         run: |
           python3 telenok/mac/apply.py src
+          python3 telenok/mac/look.py src
           cd src
           plutil -lint Telegram-Mac/Info.plist Telegram.xcodeproj/project.pbxproj
           for f in packages/ColorPalette/Sources/ColorPalette/ColorPalette.swift packages/Localization/Sources/Localization/LocalizableExtension.swift \

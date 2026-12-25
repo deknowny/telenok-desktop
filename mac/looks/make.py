@@ -3,7 +3,7 @@
 
 make.py <upstream's screens> <out> writes out/look.json and out/screens, for a Debug build that reads files (TELENOK_LOOK,
 TG_LOOM_OVERRIDES): that is how a change is seen in minutes. look.py puts the same into the app itself.
-<upstream's screens> holds chatlist.list.loom and main.tabbar.loom of 46a3378ec0.
+<upstream's screens> holds chatlist.list.loom, main.tabbar.loom and settings.root.loom of 46a3378ec0.
 """
 import json
 from pathlib import Path
@@ -15,15 +15,18 @@ COLOURS = {
               "selected": "#e7e7ed", "selectedGrey": "#5f5f69", "hover": "#efeff3", "badge": "#6a66a0", "muted": "#70707a",
               "accent": "#5b5788", "press": "#5b5788", "fill": "#6a66a0", "in": "#f0f0f4", "inGrey": "#666670", "out": "#e4e2f2", "outText": "#1f1f24",
               "outGrey": "#5b5875", "ticks": "#565094", "date": "#f4f4f7", "dateText": "#5f5f69", "pressed": "#d3d0e6",
-              "bar": "#ffffff", "barLine": "#44447a29", "shadow": "#44447a", "online": "#3f9a48"},
+              "bar": "#ffffff", "barLine": "#44447a29", "shadow": "#44447a", "online": "#3f9a48", "track": "#d9d9e1"},
     "dark": {"column": "#1c1c20", "chat": "#18181b", "field": "#26262b", "line": "#27272d", "text": "#e4e4e9", "grey": "#9d9da7",
              "selected": "#2b2b32", "selectedGrey": "#a9a9b3", "hover": "#232328", "badge": "#5f5b8c", "muted": "#3b3b44",
              "accent": "#b4b0dc", "press": "#8a86c0", "fill": "#67648c", "in": "#2a2a30", "inGrey": "#a3a3ad", "out": "#353347", "outText": "#ecebf3",
              "outGrey": "#b1afc4", "ticks": "#ffffffe5", "date": "#212126", "dateText": "#a9a9b3", "pressed": "#4a4866",
-             "bar": "#26262b", "barLine": "#ffffff0e", "shadow": "#09090f", "online": "#6fbf73"}}
+             "bar": "#26262b", "barLine": "#ffffff0e", "shadow": "#09090f", "online": "#6fbf73", "track": "#484852"}}
+# The circles with letters, as on Windows, the same in both themes: the dark one's own were too pale for a white letter.
+FACES = {"Red": ("#ff845e", "#d45246"), "Orange": ("#febb5b", "#f68136"), "Violet": ("#b694f9", "#6c61df"), "Green": ("#9ad164", "#46ba43"),
+         "Cyan": ("#5bcbe3", "#359ad4"), "Blue": ("#5caffa", "#408acf"), "Pink": ("#ff8aac", "#d95574")}
 ROW, FACE = 54, 40
 ROLES = {
-    "column": "background grayUI", "chat": "chatBackground wallpaper", "field": "grayBackground grayForeground",
+    "column": "background grayUI", "chat": "chatBackground wallpaper", "field": "grayBackground", "track": "grayForeground",
     "line": "border", "text": "text indicatorColor listSelectionText textBubble_incoming chatReplyTextEnabled chatReplyTextEnabledBubble_incoming "
     "monospacedPre monospacedCode monospacedPreBubble_incoming monospacedCodeBubble_incoming",
     "grey": "grayText darkGrayText grayIcon listGrayText chatReplyTextDisabled waveformBackground", "selected": "listSelectionBackground",
@@ -139,8 +142,25 @@ def tabs(text):
     return text[:start] + CAPSULE + text[end + len("        }.fillWidth().pixelCenter().padding(top: capsuleTop())\n"):]
 
 
+def settings(text):
+    """The open item has the same quiet plate as the open chat; its picture and words stay as they were."""
+    return replace(
+        text, ('icon(selected == id && active != "" ? active : image)', "icon(image)", 1), ('selected == id ? "accentText" : color', "color", 2),
+        ('.background(selected == id ? "accent" : "#00000000").cornerRadius(20).pressColor(selected == id ? "accent" : "highlight")',
+         '.background(selected == id ? "listSelection" : "#00000000").cornerRadius(12).pressColor(selected == id ? "listSelection" : "highlight")', 1),
+        ('active ? "accentText" : "text"', '"text"', 1), ('active ? "accentText" : "secondary"', '"secondary"', 1),
+        ('active ? header.mark + ":selected" : header.mark', "header.mark", 1),
+        ('.background(active ? "accentSelect" : "card")', '.background(active ? "listSelection" : "card")', 1))
+
+
+SCREENS = {"chatlist.list": rows, "main.tabbar": tabs, "settings.root": settings}
+
+
 def look():
     values = {side: {role: one[key] for key, roles in ROLES.items() for role in roles.split()} for side, one in COLOURS.items()}
+    for side in COLOURS:
+        for name, (top, bottom) in FACES.items():
+            values[side].update({"peerAvatar%sTop" % name: top, "peerAvatar%sBottom" % name: bottom})
     values["loom"] = {side: {token: one[key] for token, key in TOKENS.items()} for side, one in COLOURS.items()}
     values["sizes"] = {"row": ROW}
     return values
@@ -150,8 +170,8 @@ def main(screens, out):
     folder = out / "screens"
     folder.mkdir(parents=True, exist_ok=True)
     (out / "look.json").write_text(json.dumps(look(), indent=1))
-    (folder / "chatlist.list.loom").write_text(rows((screens / "chatlist.list.loom").read_text()))
-    (folder / "main.tabbar.loom").write_text(tabs((screens / "main.tabbar.loom").read_text()))
+    for name, change in SCREENS.items():
+        (folder / (name + ".loom")).write_text(change((screens / (name + ".loom")).read_text()))
 
 
 if __name__ == "__main__":

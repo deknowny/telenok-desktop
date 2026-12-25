@@ -101,8 +101,11 @@ async def main(app, scheme, prime, russian, out):
         if await asyncio.to_thread(stand.find, "Русский"):
             await click("Русский")
             await wait(1)
-            await click("OK", "ОК")
+            if not await click("OK", "ОК"):  # White letters on our colour are not always read: the button stands under the window's middle.
+                cliclick("c:%d,%d" % (X + WIDE // 2, Y + HIGH // 2 + 89))
             await wait(6)
+            if await asyncio.to_thread(stand.find, "Выберите язык"):
+                sys.exit("the question about the language stays")
         for attempt in range(4):
             if not await asyncio.to_thread(stand.find, *stand.TIPS):
                 break
@@ -138,7 +141,7 @@ async def main(app, scheme, prime, russian, out):
         await ready()
         await settings()
         await shot("settings-" + kind)
-        for name, texts in (("notifications", ("Уведомления и звуки", "Уведомления")), ("general", ("Основные", "Общие", "Основные настройки")),
+        for name, texts in (("notifications", ("Уведомления и звук", "Уведомления и звуки", "Уведомления")), ("general", ("Основные", "Общие", "Основные настройки")),
                             ("appearance", ("Оформление", "Внешний вид"))):
             await scene("settings-%s-%s" % (name, kind), *texts)
         await ready()
