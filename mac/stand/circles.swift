@@ -1,5 +1,6 @@
 // circles <png>: which of the eight circles of the list are drawn, + or -, for a window at 220,60.
-// A circle's place is compared with the empty strip to the left of it.
+// A circle is compared with the gap under it: the list may be a card, so what is to the left of a circle says nothing.
+// Under a strip (13.3.0 on the stand) the list starts a row lower, and the first sign is "-".
 import AppKit
 guard let data = FileManager.default.contents(atPath: CommandLine.arguments[1]), let image = NSBitmapImageRep(data: data),
       let screen = NSScreen.screens.first?.frame.width else { exit(2) }
@@ -9,6 +10,6 @@ func color(_ x: CGFloat, _ y: CGFloat) -> [CGFloat] {
     return [one.redComponent, one.greenComponent, one.blueComponent]
 }
 print((0..<8).map { row in
-    let y = CGFloat(185 + 70 * row)
-    return zip(color(236, y), color(226, y)).map { abs($0 - $1) }.reduce(0, +) > 0.24 ? "+" : "-"
+    let y = CGFloat(189 + 70 * row)
+    return zip(color(242, y), color(242, y + 34)).map { abs($0 - $1) }.reduce(0, +) > 0.24 ? "+" : "-"
 }.joined())

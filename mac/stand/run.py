@@ -230,6 +230,10 @@ async def run(app, scheme, prime, russian, out, name):
                 subprocess.run(["cliclick", "c:%d,%d" % (int(row[0]) + 87, int(row[1]) + 105)], check=False)
             await asyncio.sleep(6)
 
+    def count(what):
+        return subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "circles"), str(out / ("%s-%s.png" % (name, what)))],
+                              capture_output=True, text=True, check=False).stdout.strip()
+
     async def look(kind):
         """The list and an open chat, in an app started in this look: a change on the go leaves traces on a runner."""
         await asyncio.to_thread(start)
@@ -252,14 +256,18 @@ async def run(app, scheme, prime, russian, out, name):
         subprocess.run(["cliclick", "m:5,500"], check=False)
         await asyncio.sleep(3)
         await shot("list-" + kind)
-        circles = subprocess.run([str(Path(os.environ["RUNNER_TEMP"]) / "circles"), str(out / ("%s-list-%s.png" % (name, kind)))],
-                                 capture_output=True, text=True, check=False).stdout.strip()
+        circles = count("list-" + kind)
         print(name, kind, "circles", circles or "not counted", flush=True)
+        if "-" in circles[1:]:  # Late or lost?
+            await asyncio.sleep(10)
+            await shot("list-%s-later" % kind)
+            print(name, kind, "circles in 10 s", count("list-%s-later" % kind), flush=True)
         done = await asyncio.to_thread(click, "Лена")
         await asyncio.sleep(4)
         subprocess.run(["cliclick", "m:5,500"], check=False)
         await asyncio.sleep(2)
         await shot("chat-" + kind)
+        print(name, kind, "circles beside the chat", count("chat-" + kind), flush=True)
         return done
 
     try:

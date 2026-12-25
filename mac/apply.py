@@ -112,6 +112,10 @@ def name():
           "    format = telenokNamed(key: key, format, language: language.baseLanguageCode)\n"
           "    let result = applyArguments(format, args, capture: capture)\n", 1),
          ("    let format: String = resolveFormat(", "    var format: String = resolveFormat(", 1),
+         # The Loom screens ask for a string without arguments here, past translate().
+         ("    return _LocalizedStringFor(key, primary: language.primaryLanguage, secondary: language.secondaryLanguage) ?? key\n",
+          "    return telenokNamed(key: key, _LocalizedStringFor(key, primary: language.primaryLanguage, "
+          "secondary: language.secondaryLanguage) ?? key, language: language.baseLanguageCode)\n", 1),
          ("public func translate(key: String, _ args: [CVarArg]) -> String {",
           "// Telenok: the strings where Telegram's text names this app. Telegram as the network and the account stays.\n"
           "private let telenokKeys: Set<String> = [%s]\n"

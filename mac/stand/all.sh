@@ -42,6 +42,8 @@ if [ -n "${SIGN_IN:-}" ]; then
   echo "sign-in copy after its shots: $(version "$work/133-sign-in/Telegram.app")"
 fi
 code=0
+# Telegram's own app is the first to run here: a first run on a clean Mac has lost circles of the list, whose fault is that?
+run "$work/native/Telegram.app" native || code=1
 # Builds on 13.2 have the look that is gone: beside them only Telegram's own app is worth a picture.
 case "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" in
   13.2*) ;;
@@ -51,5 +53,4 @@ case "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" in
 esac
 # Its layer is not in the public sources: the older of the two first.
 run "$work/133/Telegram.app" store 234 || run "$work/133/Telegram.app" store235 235 || code=1
-run "$work/native/Telegram.app" native || code=1
 exit $code
