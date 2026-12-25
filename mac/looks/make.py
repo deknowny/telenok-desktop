@@ -11,12 +11,12 @@ import re
 import sys
 
 COLOURS = {
-    "light": {"column": "#f7f7f9", "chat": "#ffffff", "field": "#f0f0f4", "line": "#e6e6eb", "text": "#1f1f24", "grey": "#666670",
-              "selected": "#e7e7ed", "selectedGrey": "#5f5f69", "hover": "#efeff3", "badge": "#6a66a0", "muted": "#70707a",
-              "accent": "#5b5788", "press": "#5b5788", "fill": "#6a66a0", "in": "#f0f0f4", "inGrey": "#666670", "out": "#e4e2f2", "outText": "#1f1f24",
+    "light": {"column": "#f7f7f9", "chat": "#ffffff", "field": "#d6d6de", "line": "#e6e6eb", "text": "#1f1f24", "grey": "#5a5a64",
+              "selected": "#d6d6de", "selectedGrey": "#55555f", "hover": "#e6e6ec", "badge": "#6a66a0", "muted": "#70707a",
+              "accent": "#4f4b7a", "press": "#5b5788", "fill": "#6a66a0", "in": "#e2e2e9", "inGrey": "#5a5a64", "out": "#e4e2f2", "outText": "#1f1f24",
               "outGrey": "#5b5875", "ticks": "#565094", "date": "#f4f4f7", "dateText": "#5f5f69", "pressed": "#d3d0e6",
-              "bar": "#e7e7ed", "barLine": "#e7e7ed", "shadow": "#c9c9d4", "online": "#3f9a48", "page": "#efeff3", "track": "#d9d9e1"},
-    "dark": {"column": "#1c1c20", "chat": "#18181b", "field": "#26262b", "line": "#27272d", "text": "#e4e4e9", "grey": "#9d9da7",
+              "bar": "#d6d6de", "barLine": "#d6d6de", "shadow": "#c9c9d4", "online": "#3f9a48", "page": "#efeff3", "track": "#d9d9e1"},
+    "dark": {"column": "#1c1c20", "chat": "#18181b", "field": "#2b2b32", "line": "#27272d", "text": "#e4e4e9", "grey": "#9d9da7",
              "selected": "#2b2b32", "selectedGrey": "#a9a9b3", "hover": "#232328", "badge": "#5f5b8c", "muted": "#3b3b44",
              "accent": "#b4b0dc", "press": "#8a86c0", "fill": "#67648c", "in": "#2a2a30", "inGrey": "#a3a3ad", "out": "#353347", "outText": "#ecebf3",
              "outGrey": "#b1afc4", "ticks": "#ffffffe5", "date": "#212126", "dateText": "#a9a9b3", "pressed": "#4a4866",
