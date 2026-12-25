@@ -120,6 +120,15 @@ jobs:
           set -euo pipefail
           grep -oE '"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+"' Telegram/SourceFiles/mtproto/mtproto_dc_options.cpp | tr -d '"' | sort -u |
           while read -r one; do sudo ip addr add "$one/32" dev lo; done
+          # Some of GitHub's machines come with a program on the stand's port.
+          sudo ss -Htnap 'sport = :443'
+          sudo fuser -k 443/tcp || true
+          sleep 2
+          if [ -n "$(sudo ss -Htln 'sport = :443')" ]; then
+            sudo ss -Htlnp 'sport = :443'
+            echo "::error::port 443 is taken"
+            exit 1
+          fi
           sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
           sudo groupadd stand
           for tables in iptables ip6tables; do
