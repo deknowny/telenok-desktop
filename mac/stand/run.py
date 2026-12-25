@@ -192,7 +192,7 @@ async def run(app, scheme, prime, russian, out, name):
             except subprocess.TimeoutExpired:
                 process.kill()
         process = subprocess.Popen([str(binary), "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"],
-                                   stdout=app_log, stderr=subprocess.STDOUT)
+                                   stdout=app_log, stderr=subprocess.STDOUT, env={**os.environ, "TELENOK_TRACE": "1"})
 
     async def window(what):
         return await asyncio.to_thread(script, 'tell application "System Events" to tell (first process whose unix id '
@@ -289,6 +289,12 @@ async def run(app, scheme, prime, russian, out, name):
         await shot("start")
         await russian_chosen()
         opened = await look("light")
+        # A circle lost for good: that picture stays as "-lost", the look is taken again and the log says so.
+        if "-" in count("list-light")[1:] + count("chat-light")[1:]:
+            print(name, "LOST A CIRCLE, light again", flush=True)
+            for kind in ("list-light", "chat-light"):
+                (out / ("%s-%s.png" % (name, kind))).rename(out / ("%s-%s-lost.png" % (name, kind)))
+            opened = await look("light")
         await dark(True)
         opened = await look("dark") and opened
         await dark(False)

@@ -490,6 +490,48 @@ def long():
          ("                try? handle.close()\n", "                handle.closeFile()\n", 1))
 
 
+def trace():
+    """TELENOK_TRACE=1, on the stand: the way of every circle of the list, to find where one is lost on a first start.
+    The stand's people are invented; without the variable nothing is written."""
+    edit("packages/LoomPeerImages/Sources/LoomPeerImages/LoomPeerAvatars.swift",
+         ("public final class LoomPeerAvatars: LoomImageSource, LoomPeerLookup {\n",
+          "private let telenokTraces = ProcessInfo.processInfo.environment[\"TELENOK_TRACE\"] != nil\n\n"
+          "private func telenokTrace(_ text: @autoclosure () -> String) {\n"
+          "    if telenokTraces {\n        fputs(\"circle source \" + text() + \"\\n\", stderr)\n    }\n}\n\n"
+          "public final class LoomPeerAvatars: LoomImageSource, LoomPeerLookup {\n", 1),
+         ("        guard let peer = peers[load.peerId] else {\n            load.disposable.set(nil)\n",
+          "        guard let peer = peers[load.peerId] else {\n            telenokTrace(\"\\(load.peerId.toInt64()) unknown yet\")\n"
+          "            load.disposable.set(nil)\n", 1),
+         ("            load.disposable.set(nil)\n            update(cached, false)\n",
+          "            load.disposable.set(nil)\n            telenokTrace(\"\\(load.peerId.toInt64()) kept \\(load.size)\")\n"
+          "            update(cached, false)\n", 1),
+         ("|> deliverOnImageDisplayQueue).start(next: { image, animated in\n            update(image, animated)\n",
+          "|> deliverOnImageDisplayQueue).start(next: { image, animated in\n"
+          "            telenokTrace(\"\\(peer.id.toInt64()) drawn \\(image == nil ? \"empty\" : \"well\")\")\n"
+          "            update(image, animated)\n", 1),
+         ("            load.disposable.dispose()\n            self?.loads",
+          "            load.disposable.dispose()\n            telenokTrace(\"\\(load.peerId.toInt64()) given up\")\n            self?.loads", 1))
+    edit("packages/Loom/Sources/LoomUI/Layers.swift",
+         ("final class ImageLayer: LoomLayer {\n",
+          "private let telenokTraces = ProcessInfo.processInfo.environment[\"TELENOK_TRACE\"] != nil\n\n"
+          "final class ImageLayer: LoomLayer {\n"
+          "    private func telenokTrace(_ what: @autoclosure () -> String) {\n"
+          "        guard telenokTraces, let name = sourceKey?.name, name.hasPrefix(\"peer:\") else { return }\n"
+          "        fputs(\"circle layer \\(UInt(bitPattern: ObjectIdentifier(self).hashValue) % 100000) \\(name) \" + what() + \"\\n\", stderr)\n"
+          "    }\n\n", 1),
+         ("    func reset(keepContents: Bool = false) {\n",
+          "    func reset(keepContents: Bool = false) {\n        telenokTrace(\"reset, picture kept: \\(keepContents)\")\n", 1),
+         ("            guard let self = self, self.generation == g else { return }\n            let loading = LoomImageLoad.loading === self\n",
+          "            guard let self = self, self.generation == g else { return }\n            let loading = LoomImageLoad.loading === self\n"
+          "            self.telenokTrace(\"came \\(image == nil ? \"empty\" : \"well\"), at once: \\(loading), \"\n"
+          "                              + \"already shown: \\(image != nil && image === LoomImageLoad.offered)\")\n", 1),
+         ("generation == g, contents != nil { contents = nil }\n",
+          "generation == g, contents != nil {\n            telenokTrace(\"cleared after asking\")\n            contents = nil\n        }\n", 1),
+         ("        let fromThumbnail = fadesFromThumbnail && image != nil\n",
+          "        let fromThumbnail = fadesFromThumbnail && image != nil\n"
+          "        telenokTrace(\"shows \\(image == nil ? \"nothing\" : \"it\") in \\(bounds.size)\")\n", 1))
+
+
 if __name__ == "__main__":
     if sys.argv[2:] == ["--key"]:
         key()
@@ -506,4 +548,5 @@ if __name__ == "__main__":
         plates()
         card()
         circles()
+        trace()
         long()
