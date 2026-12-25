@@ -53,6 +53,10 @@ jobs:
           clang -fsyntax-only -Wall -Werror -I ffi ffi/shim.c
           swiftc -typecheck -target arm64-apple-macos11.0 -I ffi \
             src/submodules/telegram-ios/submodules/MTProtoRustEngine/Sources/MTProtoRustEngine/TelenokOtherRoutes.swift
+      - uses: actions/cache@v4
+        with:
+          path: src/packages/LoomTelegram/.build/devtools
+          key: loom-tool-46a3378ec0
       - name: The sheet
         run: |
           cd src
@@ -63,13 +67,21 @@ jobs:
                              "Hand": "Icon_FreezeAccount_Option1", "Telegram": "Icon_Option_Telegram"}.items():
               picture, = (assets / (icon + ".imageset")).glob("*@2x.png")
               shutil.copy(picture, "tools/loom/theme/images/icon.telenok%s.png" % name)
+          # The runner's compiler takes the name for the local one declared below it.
+          tool = pathlib.Path("packages/Loom/Sources/LoomCommandLine/LoomCommandLine.swift")
+          text = tool.read_text()
+          old = 'let outputFlags = args.dropFirst(2).indices.filter { args[$0] == "-o" }'
+          assert text.count(old) == 1
+          tool.write_text(text.replace(old, old.replace("args", "self.args")))
           PY
           screens=packages/InputDataUI/Sources/InputDataUI/Loom
-          time tools/loom/loom check "$screens/telenok.secondlayer.loom"
-          tools/loom/loom check packages/DataUsageUI/Sources/DataUsageUI/Loom/settings.data_storage.loom
           mkdir -p ../shots
-          tools/loom/loom shot "$screens/telenok.secondlayer.loom" --all ../shots || true
-          tools/loom/loom test "$screens/telenok.secondlayer.loom"
+          bad=0
+          time tools/loom/loom check "$screens/telenok.secondlayer.loom" || bad=1
+          tools/loom/loom check packages/DataUsageUI/Sources/DataUsageUI/Loom/settings.data_storage.loom || bad=1
+          tools/loom/loom test "$screens/telenok.secondlayer.loom" || bad=1
+          tools/loom/loom shot "$screens/telenok.secondlayer.loom" --all ../shots || bad=1
+          exit $bad
       - uses: actions/upload-artifact@v4
         if: always()
         with:
