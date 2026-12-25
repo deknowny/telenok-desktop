@@ -565,7 +565,9 @@ class Telegram:
         return {"_": "nearestDc", "country": "ES", "this_dc": DC, "nearest_dc": DC}
 
     def on_help_getAppConfig(self, session, query):
-        return {"_": "help.appConfig", "hash": 1, "config": {"_": "jsonObject", "value": []}}
+        return {"_": "help.appConfig", "hash": 1, "config": {"_": "jsonObject", "value": [
+            # As Telegram has it: without this a signed-out app offers only the phone number.
+            {"_": "jsonObjectValue", "key": "qr_login_code", "value": {"_": "jsonString", "value": "primary"}}]}}
 
     def on_auth_bindTempAuthKey(self, session, query):
         permanent = self.keys.get(struct.pack("<Q", query["perm_auth_key_id"]))
