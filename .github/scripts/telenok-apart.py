@@ -33,7 +33,7 @@ HOME = Path.home()
 THEIRS = re.compile(r"telegram|tdesktop", re.I)
 OURS = re.compile(r"telenok|телёнок", re.I)
 KEYS = re.compile(r"\\Software\\(Telegram|Classes\\(tg|ton|tonsite|tdesktop[^\\]*|telegram[^\\]*)(\\|$)|CLSID\\\{F11932D3[^\\]*(\\|$)|RegisteredApplications$"
-                  r"|Microsoft\\Windows\\CurrentVersion\\(Run|Uninstall\\\{53F49750))", re.I)
+                  r"|Microsoft\\Windows\\CurrentVersion\\(Run$|Uninstall\\\{53F49750))", re.I)
 APPDATA = Path(os.environ.get("APPDATA", HOME))
 MENU = APPDATA / "Microsoft/Windows/Start Menu/Programs"
 wrong, notes, noise, running = [], [], set(), []
@@ -71,7 +71,7 @@ def registry():
     for line in file.read_text(encoding="utf-16").splitlines():
         if line.startswith("["):
             key = line[1:-1]
-            if KEYS.search(key):
+            if KEYS.search(key) and not key.endswith(("\\Run", "\\RegisteredApplications")):  # Shared by all apps.
                 seen[key] = ""
         elif "=" in line and KEYS.search(key):
             name, value = line.split("=", 1)
@@ -91,8 +91,25 @@ def opener():
     return first.split(": ")[-1].strip() if first.startswith("Default") else ""
 
 
+def choices():
+    """What the person's list of apps for links says, Linux."""
+    file = HOME / ".config/mimeapps.list"
+    lines = file.read_text().splitlines() if not WINDOWS and file.exists() else []
+    return {"mimeapps.list " + one.split("=")[0]: one for one in lines if re.match(r"x-scheme-handler/(tg|ton|tonsite)=", one)}
+
+
 def state(more=()):
-    return {"file": files(more), "registry": registry(), "links": {"tg://": opener()}}
+    return {"file": files(more), "registry": registry(), "links": {"tg://": opener(), **choices()}}
+
+
+def forget_ours():
+    """As on a computer that has not seen Telenok: links are taken at the first start only."""
+    for root in places():
+        for one in list(root.iterdir()) if root.is_dir() else ():
+            for path in [one, *(one.iterdir() if one.name in ("share", "Programs") and one.is_dir() else ())]:
+                if OURS.search(path.name):
+                    print("forgotten", path, flush=True)
+                    shutil.rmtree(path) if path.is_dir() else path.unlink()
 
 
 def compare(what, before, after):
@@ -280,6 +297,7 @@ def main(theirs, folder, out):
     close(ours.exe, process)
     ours.away()
     compare("Telenok alone, removed", empty, state())
+    forget_ours()
 
     # Telegram in its account.
     if WINDOWS:
