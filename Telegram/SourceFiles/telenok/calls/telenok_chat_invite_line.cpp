@@ -114,7 +114,8 @@ void AddChatInviteLine(not_null<UserData*> user) {
 	message.text.append(ChatLineText(
 		russian,
 		user->firstName.isEmpty() ? user->name() : user->firstName));
-	message.text.append('\n').append(tr::link(ChatLineButton(russian), 1));
+	message.text.append('\n').append(
+		tr::link(tr::underline(ChatLineButton(russian)), 1));
 	message.links.push_back(InviteHandler(user));
 
 	const auto id = user->owner().nextLocalMessageId();
