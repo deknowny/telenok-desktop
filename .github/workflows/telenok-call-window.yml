@@ -184,7 +184,7 @@ jobs:
           ldd app/Telenok | grep "not found" || true
 
       - name: GNOME.
-        if: matrix.what == 'showcase'
+        if: contains(fromJSON('["showcase", "notice"]'), matrix.what)
         run: |
           sudo apt-get install -qq -y --no-install-recommends gnome-shell gnome-shell-extension-ubuntu-dock ubuntu-wallpapers \
             yaru-theme-gnome-shell yaru-theme-icon yaru-theme-gtk gnome-text-editor nautilus fonts-ubuntu gsettings-ubuntu-schemas \
@@ -211,7 +211,7 @@ jobs:
           mkdir -m 700 -p $XDG_RUNTIME_DIR
           Xvfb :91 -screen 0 1920x1080x24 -ac > /opt/out/xvfb.log 2>&1 &
           sleep 2
-          if [ "${{ matrix.what }}" = showcase ]; then
+          if [ "${{ matrix.what }}" = showcase ] || [ "${{ matrix.what }}" = notice ]; then
             export XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_SESSION_TYPE=x11 GNOME_SHELL_SESSION_MODE=ubuntu LIBGL_ALWAYS_SOFTWARE=1
             gsettings set org.gnome.desktop.background picture-uri file:///usr/share/backgrounds/warty-final-ubuntu.png
             gsettings set org.gnome.desktop.background picture-uri-dark file:///usr/share/backgrounds/warty-final-ubuntu.png

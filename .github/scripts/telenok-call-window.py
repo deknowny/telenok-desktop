@@ -377,6 +377,14 @@ DRAWER = {"title": "Stand title", "description": "Stand description", "facts": [
           "primary_button": "Send Telenok link", "secondary_button": "Not today"}
 
 
+NOTICE = {"format": 2, "version": 1, "notices": [{
+    "id": "stand", "ru": {"title": "Новое оформление", "text": "Выберите тему и цвет сообщений"},
+    "en": {"title": "New look", "text": "Choose a theme and the color of messages"},
+    "button": {"ru": "Открыть", "en": "Open"}, "icon": {"kind": "symbol", "value": "bell.fill"},
+    "action": "telenok://settings/themes", "dismissible": True, "starts_at": 1700000000, "ends_at": 2000000000,
+    "priority": 1, "style": "info", "targeting": {"platforms": ["desktop"], "audience_percent": 100}}]}
+
+
 def rule(point, surface, title, action, button, **more):
     return {"point": point, "surface": surface, "title": title, "text": "Rule text", "illustration": "phone",
             "buttons": [{"action": action, "title": button}, {"action": "close", "title": "Later"}], **more}
@@ -489,7 +497,7 @@ async def run(binary, sources, folder, out, mode="run"):
 
     log = (out / "server.log").open("w", buffering=1)
     kind, more = telenok_stand_server.Telegram, {}
-    if mode == "showcase":
+    if mode in ("showcase", "notice"):
         kind = telenok_stand_showcase.Telegram
         more["russian"] = telenok_stand_showcase.strings(sources / "ru.strings")
     telegram = kind(
@@ -1076,6 +1084,10 @@ async def run(binary, sources, folder, out, mode="run"):
             await asyncio.sleep(3)
 
         a.options, a.lang = ["-scale", "100"], "ru_RU.UTF-8"
+        if mode == "notice":
+            fixture = folder / "notice.json"
+            fixture.write_text(json.dumps(NOTICE, ensure_ascii=False))
+            os.environ["TELENOK_NOTICE_FIXTURE"] = str(fixture)
         await a.start(0)
         link, begin = (telegram.russian[one]["value"] for one in ("lng_switch_to_this", "lng_start_msgs"))
         for _ in range(60):  # It may start in Russian by itself.
@@ -1125,6 +1137,49 @@ async def run(binary, sources, folder, out, mode="run"):
             await click(right - 36, top + 59)
         await away()
         screen.shot("dark")
+
+        async def noticed():
+            """The card of our server above the chats, and «Invite a Friend» among attachments."""
+            def row():
+                return next(box for _, role, name, box, showing in screen.nodes(a.process.pid)
+                            if role != "list" and showing and box.width > 200 and name.strip().startswith("Лена"))
+
+            def card():
+                """The middle of what is between the search and the first chat, and the column's right edge."""
+                first = row()
+                return first.x + first.width, (top + 70 + first.y) // 2, first.y - top - 70
+
+            screen.tree(a)
+            edge_x, middle, height = card()
+            print("card", edge_x, middle, height, flush=True)
+            if height < 30:
+                wrong.append("no card above the chats: %d" % height)
+            await night()
+            await press("Лена")
+            await away()
+            screen.shot("notice-light")
+            subprocess.run(["xdotool", "mousemove", str(edge_x + 24), str(at["Y"] + at["HEIGHT"] - edge - 24)], check=True)
+            await asyncio.sleep(3)
+            screen.shot("attach")
+            await away()
+            await click(left + 150, middle)
+            await away()
+            screen.shot("notice-pressed")
+            subprocess.run(["xdotool", "key", "--delay", "500", "Escape", "Escape"], check=False)
+            await asyncio.sleep(2)
+            await click(edge_x - 20, middle)
+            await away()
+            screen.shot("notice-closed")
+            if card()[2] >= 30:
+                wrong.append("the card is there after its cross")
+            a.process.send_signal(signal.SIGTERM)
+            await asyncio.sleep(5)
+            a.launch()
+            await asyncio.sleep(15)
+            screen.shot("notice-after-restart")
+
+        if mode == "notice":
+            return await noticed()
 
         async def end_of_list(name):
             wheel(left + 200, top + 400, 30)
@@ -1220,13 +1275,13 @@ async def run(binary, sources, folder, out, mode="run"):
     if mode == "accounts":
         telegram.people = [1000001 + i for i in range(100)]
         telegram.waiting = list(telegram.people)
-    if mode != "showcase":
+    if mode not in ("showcase", "notice"):
         telegram.crowd = ["Anna", "Boris", "Clara", "David", "Elena", "Felix", "Greta", "Hugo", "Irina", "Jonas",
                           "Klara", "Leo", "Maria", "Nikita", "Olga", "Peter"]
     try:
         if mode == "numbers":
             await numbers_typed()
-        elif mode == "showcase":
+        elif mode in ("showcase", "notice"):
             await showcase()
         else:
             await enter(a, 0)
@@ -1254,7 +1309,7 @@ async def run(binary, sources, folder, out, mode="run"):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["prepare"] and len(sys.argv) == 4:
         prepare(Path(sys.argv[2]), sys.argv[3])
-    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"], ["showcase"]) and len(sys.argv) == 6:
+    elif sys.argv[1:2] in (["run"], ["invite"], ["rules"], ["accounts"], ["wheel"], ["numbers"], ["showcase"], ["notice"]) and len(sys.argv) == 6:
         sys.exit(asyncio.run(run(*(Path(one).resolve() for one in sys.argv[2:]), sys.argv[1])))
     else:
         sys.exit(__doc__)
