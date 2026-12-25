@@ -1227,6 +1227,46 @@ async def run(binary, sources, folder, out, mode="run"):
             screen.shot("notice-after-restart")
             if card()[2] >= 30:
                 wrong.append("the closed card is back after a restart")
+            await invited()
+
+        async def invited():
+            """«Invite a Friend» up to the message: the menu, a chat of the box, the text, one sending."""
+            def sent():
+                return [one for one in telegram.events if one["event"] == "message sent"]
+
+            def in_box():
+                return next(((box.x + 60, box.y + box.height // 2)
+                             for _, role, name, box, showing in screen.nodes(a.process.pid)
+                             if role != "list" and showing and 0 < box.width < 600 and box.x > left + 150
+                             and re.split(r"[,\n]", name.strip())[0] == "Аня"), None)
+
+            await press("Лена")
+            row = next(box for _, role, name, box, showing in screen.nodes(a.process.pid)
+                       if role != "list" and showing and box.width > 200 and name.strip().startswith("Лена,"))
+            clip_x, clip_y = row.x + row.width + 24, at["Y"] + at["HEIGHT"] - edge - 24
+            subprocess.run(["xdotool", "mousemove", str(clip_x), str(clip_y)], check=True)
+            await asyncio.sleep(3)
+            subprocess.run(["xdotool", "mousemove", str(clip_x + 96), str(clip_y - 157), "sleep", "0.5", "click", "1"],
+                           check=True)
+            await asyncio.sleep(3)
+            screen.shot("invite-whom")
+            screen.tree(a)
+            where = in_box()
+            if where is None:
+                wrong.append("no box of chats after Invite a Friend")
+                return
+            subprocess.run(["xdotool", "mousemove", str(where[0] - 4), str(where[1] - 2), "sleep", "0.2", "mousemove",
+                            str(where[0]), str(where[1]), "sleep", "0.2", "click", "1"], check=True)
+            await asyncio.sleep(3)
+            screen.shot("invite-text")
+            if sent():
+                wrong.append("the invitation is sent before the person sends it")
+            subprocess.run(["xdotool", "key", "Return"], check=True)
+            await asyncio.sleep(4)
+            screen.shot("invite-sent")
+            print("invitation", sent(), flush=True)
+            if len(sent()) != 1 or sent()[0]["name"] != "Аня" or "https://telenok.me" not in sent()[0]["text"]:
+                wrong.append("not one invitation to the chosen chat: %s" % sent())
 
         if mode == "notice":
             return await noticed()

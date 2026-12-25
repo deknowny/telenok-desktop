@@ -70,6 +70,17 @@ class Telegram(telenok_stand_server.Telegram):
             result.pop("last_name")
         return result
 
+    def on_messages_sendMessage(self, session, query):
+        """A text to one of the chats: what «Invite a Friend» ends with."""
+        person, whom = self.me(session), self.target(self.me(session), query["peer"])
+        number = 2000 + self.pts
+        self.event("message sent", peer=whom, name=self.user(whom, person)["first_name"], text=query["message"])
+        self.pts += 1
+        return self.updates(person, {"_": "updateMessageID", "id": number, "random_id": query["random_id"]}, {
+            "_": "updateNewMessage", "pts": self.pts, "pts_count": 1, "message": {
+                "_": "message", "id": number, "out": True, "from_id": self.peer(person), "peer_id": self.peer(whom),
+                "date": int(time.time()), "message": query["message"]}})
+
     def crowd_message(self, i):
         return {**super().crowd_message(i), "message": CHATS[i][1], "date": int(time.time()) - 1500 * (i + 1)}
 
