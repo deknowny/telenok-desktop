@@ -259,11 +259,14 @@ bool Router::start() {
 		LOG(("Telenok Net: the router did not start."));
 		return false;
 	}
+	// "dd": frames with their length in bytes. With a plain secret it is
+	// in words of four bytes, and answers that come through a proxy have
+	// a random tail: after the first odd one nothing could be read.
 	_proxy = MTP::ProxyData{
 		.type = MTP::ProxyData::Type::Mtproto,
 		.host = kRouterHost,
 		.port = endpoint.port,
-		.password = QString::fromLatin1(QByteArray(
+		.password = u"dd"_q + QString::fromLatin1(QByteArray(
 			reinterpret_cast<const char*>(endpoint.secret),
 			sizeof(endpoint.secret)).toHex()),
 	};
