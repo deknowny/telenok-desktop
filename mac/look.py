@@ -251,6 +251,17 @@ def plates():
           "        searchView.setBorder(color: telenokGrey ?? theme.colors.border.withAlphaComponent(0.75), width: 1)\n", 1))
 
 
+def letters():
+    """The letters on the avatars in the face of the names beside them: Telegram draws them bold and rounded."""
+    edit("packages/LoomNative/Sources/LoomNative/Presentation/ThemeFonts.swift",
+         ("        case .avatar:\n"
+          "            if #available(macOS 10.15, *), let descriptor = NSFont.boldSystemFont(ofSize: size).fontDescriptor.withDesign(.rounded), "
+          "let font = NSFont(descriptor: descriptor, size: size) {\n                return font\n            }\n"
+          "            return NSFont(name: \".SFCompactRounded-Semibold\", size: size) ?? .systemFont(ofSize: size, weight: .heavy)\n",
+          "        case .avatar:  // A step smaller: this face is wider to the eye.\n"
+          "            return .systemFont(ofSize: (size * 1.8).rounded() / 2, weight: .semibold)\n", 1))
+
+
 def bar():
     """Where the bar of tabs is, for clicks and for the list's end: on the line of the chat's field, 40 points high.
 
@@ -279,3 +290,4 @@ if __name__ == "__main__":
     rows()
     plates()
     bar()
+    letters()
