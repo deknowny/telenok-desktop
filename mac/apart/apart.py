@@ -180,15 +180,22 @@ def enter(app, server, out, name):
 def button_out(app, server, out):
     """Out of the account as a person goes: Settings, Edit, Log Out, Log Out, and yes. True when the server was told."""
     process, alive = launch(app, 15, out, "4-telenok-before-out")
+    left = lambda: any(one["event"] == "left" for one in server.events)
     front = 'tell application "System Events" to tell (first process whose unix id is %d) to ' % process.pid
-    for one in ("set frontmost to true", "set position of window 1 to {220, 60}", "set size of window 1 to {1160, 730}"):
+    for one in ("set frontmost to true", "set position of window 1 to {120, 30}", "set size of window 1 to {780, 600}"):
         stand.script(front + one)
     time.sleep(3)
     stand.click("OK", "ОК")  # The offer of a language.
     time.sleep(4)
-    subprocess.run(["cliclick", "c:466,742"], check=False)  # The last tab of the list, Settings: a picture, no text.
+    for _ in range(3):  # The first start shows a tip over everything, with a cross in the corner.
+        if not stand.find("Appearance", *stand.TIPS):
+            break
+        subprocess.run(["cliclick", "c:868,62"], check=False)
+        time.sleep(2)
+    # The last tab of the list, Settings: a picture, no text. The runner's screen is 1024 by 768, the Dock is below.
+    subprocess.run(["cliclick", "c:366,582"], check=False)
     time.sleep(4)
-    left = lambda: any(one["event"] == "left" for one in server.events)
+    subprocess.run(["screencapture", "-x", str(out / "4-telenok-out-0.png")], check=False)
     words = ("Log Out", "Выйти", "Выход")
     for step, texts in enumerate((("Edit", "Изм.", "Изменить профиль"), words, words, ("OK", "ОК", *words), ("OK", "ОК")), 1):
         if left():
