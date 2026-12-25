@@ -99,7 +99,7 @@ CAPSULE = '''        HStack(spacing: 0) {
                                     Image(tabs[i].avatar).frame(width: i == shown() ? 24 : 26, height: i == shown() ? 24 : 26).cornerRadius(13)
                                 }.frame(width: 30, height: 30)
                             } else if tabs[i].icon == "lottie" {
-                                Media(tabs[i].lottie).frame(width: 40, height: 40).margin(leading: -9, trailing: -9).color(i == shown() ? "telenokAccent" : "text")
+                                Media(tabs[i].lottie).frame(width: 40, height: 40).margin(leading: -9, top: -4, bottom: -4, trailing: -9).color(i == shown() ? "telenokAccent" : "text")
                             } else {
                                 Image(i == shown() ? tabs[i].selectedImage : tabs[i].image).frame(width: 22, height: 22)
                             }
@@ -142,7 +142,7 @@ def tabs(text):
                     "func placeWidth(i) = named(i) ? 132 : floor((capsuleWidth() - 8 - (wide() ? 132 : 0)) / max(1, count(tabs) - (wide() ? 1 : 0)))\n"
                     "func fadeTop() = capsuleTop() + 20\n", 1),
                    ("func fadeHeight() = viewport.height - fadeTop()\n", "func fadeHeight() = 32\n", 1),
-                   (".gradient(colors: fadeColors(), angle: 270, stops: fadeStops())", ".background(.background)", 1))
+                   (".gradient(colors: fadeColors(), angle: 270, stops: fadeStops())", ".background(\"card\")", 1))
     start = text.index("    } else if !viewport.hidden {\n        HStack(spacing: 0) {\n") + len("    } else if !viewport.hidden {\n")
     end = text.index("        }.fillWidth().pixelCenter().padding(top: capsuleTop())\n", start)
     return text[:start] + CAPSULE + text[end + len("        }.fillWidth().pixelCenter().padding(top: capsuleTop())\n"):]
