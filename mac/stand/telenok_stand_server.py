@@ -634,6 +634,9 @@ class Telegram:
 
     def on_messages_getPeerDialogs(self, session, query):
         person = self.me(session)
+        if all(one["_"] == "inputDialogPeerFolder" for one in query["peers"]):
+            # The archive, and it is empty: a chat in its place is an answer Telegram never gives, and a debug build falls on it.
+            return {"_": "messages.peerDialogs", "users": self.users(person), "state": self.state()}
         return {"_": "messages.peerDialogs", "dialogs": [self.dialog(person)], "messages": [self.last(person)],
                 "users": self.users(person), "state": self.state()}
 

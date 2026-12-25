@@ -4,7 +4,7 @@ name: telenok-mac-apart
 on:
   push:
     branches: [claude-mac-upstream-build]
-    paths: ["mac/apart/**", .github/workflows/apart.yml]
+    paths: ["mac/apart/**", "mac/stand/*server.py", .github/workflows/apart.yml]
   workflow_dispatch:
 permissions:
   contents: read

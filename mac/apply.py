@@ -284,6 +284,22 @@ def own_data():
           "            LSSetDefaultHandlerForURLScheme(", 1))
 
 
+def recovery():
+    """After a fall at the start upstream offers to download Telegram. Ours sends to our own site, in every build."""
+    say = 'appCurrentLanguage.baseLanguageCode.hasPrefix("ru") ? "%s" : "%s"'
+    edit("packages/CrashRecoveryUI/Sources/CrashRecoveryUI/CrashRecovery.swift",
+         ('"https://macos.telegram.org"', '"https://telenok.me"', 1),
+         ('"macappstore://apps.apple.com/app/id747648890"', '"https://telenok.me"', 1),
+         ("    static let websiteDetail = L.crashRecovery.websiteDetail\n",
+          "    static let websiteDetail = %s\n" % (say % ("Новая версия Телёнка — на telenok.me.", "The newest Telenok is at telenok.me.")), 1),
+         ("    static let openWebsite = L.crashRecovery.openWebsite\n",
+          "    static let openWebsite = %s\n" % (say % ("Открыть telenok.me", "Open telenok.me")), 1),
+         ("    static let websiteLink = L.crashRecovery.websiteLink\n", '    static let websiteLink = "telenok.me"\n', 1))
+    edit("Telegram-Mac/app/AppDelegate.swift",
+         ("        #if APP_STORE\n        return .appStore\n        #elseif GITHUB || DEBUG\n        return .website\n"
+          "        #else\n        return .updater(crashRecoveryUpdater())\n        #endif\n", "        return .website\n", 1))
+
+
 def icon():
     layered = SRC / "Telegram-Mac/AppIcon.icon"
     shutil.rmtree(layered)
@@ -480,6 +496,7 @@ if __name__ == "__main__":
         menu()
         identity()
         own_data()
+        recovery()
         icon()
         updates()
         plates()
