@@ -107,9 +107,8 @@ async def main(app, scheme, prime, russian, out):
     async def picture(step):
         """The open chat, Appearance and General: what a person sees of all the choices."""
         await front("key code 53")
-        await front('keystroke "1" using control down')
         await wait(1)
-        await aside(stand.click, "Чаты")
+        points("c:360,%d" % (Y + 735))  # The chats on the bar: their word is there only when they are open.
         await wait(2)
         await aside(stand.click, "Лена")
         await wait(4)
@@ -186,12 +185,6 @@ async def main(app, scheme, prime, russian, out):
         points("c:1057,%d" % (Y + 721))
         await wait(3)
         await shot("step-3-size")
-        points("c:716,%d" % (Y + 594))
-        await wait(5)
-        await shot("step-4-papers")
-        (out / "wallpapers-open.txt").write_text(str(await aside(stand.find, "Готово", "Применить", "Установить", "Отмена")))
-        await front("key code 53")
-        await wait(2)
         await general()
         await toggle(472)
         await shot("step-5-contacts")
@@ -199,6 +192,24 @@ async def main(app, scheme, prime, russian, out):
         await shot("step-6-calls")
         await again("changed")
         compare("second", "changed-now", False)
+
+        # A wallpaper: the green one of the three the stand has.
+        await appearance()
+        points("c:716,%d" % (Y + 594))
+        await wait(5)
+        await shot("step-4-papers")
+        points("c:682,%d" % (Y + 471))
+        await wait(4)
+        await shot("step-4-paper-chosen")
+        if not await aside(stand.click, "Применить", "Установить", "Готово", "Установить обои", "Применить обои"):
+            print("no question about the wallpaper", flush=True)
+        await wait(4)
+        await shot("step-4-paper-set")
+        for _ in range(2):
+            await front("key code 53")
+            await wait(1)
+        await again("paper")
+        compare("changed-again", "paper-again", False, "chat")
 
         # Another theme, then our look back: the first theme, its first accent, everything else as it was.
         await appearance()
