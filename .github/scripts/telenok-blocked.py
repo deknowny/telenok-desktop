@@ -42,21 +42,14 @@ def powershell(script):
         sys.exit("failed: powershell")
 
 
-def lead(way):
-    """Windows: Telegram's networks to a neighbour that is not there, or into the loopback, or back as they were."""
+def lead(away):
+    """Windows: Telegram's networks into the loopback, where nobody answers, or back as they were."""
     networks = ",".join("'%s'" % one for one in TELEGRAM.split(","))
     script = "Get-NetRoute -DestinationPrefix %s -ErrorAction SilentlyContinue | Remove-NetRoute -Confirm:$false; " % networks
-    if way == "neighbour":
-        script += ("$d = Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1; "
-                   "$i = $d.InterfaceIndex; $n = ($d.NextHop -replace '\\.\\d+$', '.251'); "
-                   "Remove-NetNeighbor -InterfaceIndex $i -IPAddress $n -Confirm:$false -ErrorAction SilentlyContinue; "
-                   "New-NetNeighbor -InterfaceIndex $i -IPAddress $n -LinkLayerAddress 020000000251 -State Permanent | Out-Null; ")
-    elif way == "loopback":
-        script += "$i = 1; $n = '0.0.0.0'; "
-    if way:
-        script += ("foreach ($one in %s) { New-NetRoute -DestinationPrefix $one -InterfaceIndex $i -NextHop $n "
-                   "-RouteMetric 1 -PolicyStore ActiveStore | Out-Null }" % networks)
-    powershell(script)
+    if away:
+        script += ("foreach ($one in %s) { New-NetRoute -DestinationPrefix $one -InterfaceIndex 1 -NextHop 0.0.0.0 "
+                   "-RouteMetric 1 -PolicyStore ActiveStore | Out-Null }; " % networks)
+    powershell(script + "exit 0")  # No routes to take away is no error.
 
 
 def silent():
@@ -75,23 +68,18 @@ def silent():
 
 def opened():
     if WINDOWS:
-        lead(None)
+        lead(False)
     else:
         rules()
 
 
 def closed():
-    if not WINDOWS:
+    if WINDOWS:
+        lead(True)
+    else:
         rules("-d %s -j DROP" % TELEGRAM)
-        if not silent():
-            sys.exit("failed: Telegram is not closed")
-        return
-    for way in "neighbour", "loopback":
-        lead(way)
-        print("closed by:", way)
-        if silent():
-            return
-    sys.exit("failed: Telegram is not closed")
+    if not silent():
+        sys.exit("failed: Telegram is not closed")
 
 
 class Failed(Exception):
