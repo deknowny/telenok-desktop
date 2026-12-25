@@ -1,32 +1,36 @@
 #!/usr/bin/env python3
-"""After apply.py, for the build of looks only, never for people: colours and sizes come from a file at the start.
+"""After apply.py: Telenok's own look for Mac, inside the app.
 
     look.py <checkout>
 
-TELENOK_LOOK=<json> is {"light": {role: "#rrggbb[aa]"}, "dark": {...}, "loom": {"light": {token: colour}, "dark": {...}},
-"sizes": {name: number}}. Without the file the app is as apply.py left it. The screens themselves come from
-TG_LOOM_OVERRIDES=<directory>, which a Debug build of upstream reads already.
+The colours belong to Telegram's own light and dark themes as they are at first; another theme, another accent or a
+wallpaper of one's own look as in Telegram. TELENOK_LOOK=<json of looks/make.py> puts other colours in their place at
+the start, to try them without a build.
 """
+import colorsys
+import json
 import re
 import sys
 
 import apply
-from apply import SRC, edit
+from apply import HERE, SRC, edit
+
+sys.path.insert(0, str(HERE / "looks"))
+import make  # noqa: E402
 
 LOOK = """
-/// Telenok: the looks laid side by side; their colours and sizes come from a file.
+/// Telenok: the colours and sizes of our look; a file may stand in for them.
 public final class TelenokLook: @unchecked Sendable {
     public static let shared = TelenokLook()
     private let values: [String: Any]
-    public let on: Bool
 
     private init() {
         let path = ProcessInfo.processInfo.environment["TELENOK_LOOK"] ?? ""
-        let data = FileManager.default.contents(atPath: path) ?? Data()
-        values = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
-        on = !values.isEmpty
+        let file = FileManager.default.contents(atPath: path).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        let usual = (try? JSONSerialization.jsonObject(with: Data(telenokUsualLook.utf8))) as? [String: Any]
+        values = file ?? usual ?? [:]
         if !path.isEmpty {
-            fputs("look \\(path) \\(on ? "read" : "NOT READ")\\n", stderr)
+            fputs("look \\(path) \\(file != nil ? "read" : "NOT READ")\\n", stderr)
         }
     }
 
@@ -57,6 +61,22 @@ public final class TelenokLook: @unchecked Sendable {
     }
 }
 
+public extension ColorPalette {
+    /// Our look is on: Telegram's own theme with the accent it has at first. A saved palette comes back with rounded colours.
+    var telenokOurs: Bool {
+        guard parent == .dayClassic || parent == .nightAccent, let usual = TelenokLook.shared.color("accent", dark: isDark),
+              let a = accent.usingColorSpace(.sRGB), let b = usual.usingColorSpace(.sRGB) else {
+            return false
+        }
+        return abs(a.redComponent - b.redComponent) < 0.01 && abs(a.greenComponent - b.greenComponent) < 0.01
+            && abs(a.blueComponent - b.blueComponent) < 0.01
+    }
+
+    func telenokColor(_ role: String) -> NSColor? {
+        return telenokOurs ? TelenokLook.shared.color(role, dark: isDark) : nil
+    }
+}
+
 private func telenokLight(_ role: String, _ usual: NSColor) -> NSColor {
     return TelenokLook.shared.color(role, dark: false) ?? usual
 }
@@ -83,42 +103,73 @@ def palettes():
         if one < 100 or many != 1:
             sys.exit("%s: %d colours and %d lists" % (name, one, many))
         text = text[:start] + body + text[end:]
-    (SRC / path).write_text(text + LOOK)
+    look = json.dumps(make.look(), separators=(",", ":"))
+    (SRC / path).write_text(text + LOOK + "\nprivate let telenokUsualLook = ##\"%s\"##\n" % look)
     edit(path,
+         # A quiet plate under the open chat in every theme: the rows are drawn for it.
          ("            return monochromeGray(isDark ? 0.38 : 0.91)\n        }\n        return accentSelect\n",
           "            return monochromeGray(isDark ? 0.38 : 0.91)\n        }\n"
-          "        return TelenokLook.shared.color(\"listSelectionBackground\", dark: isDark) ?? accentSelect\n", 1),
-         ("        return parent.isMonochrome ? text : underSelectedColor\n",
-          "        return TelenokLook.shared.color(\"listSelectionText\", dark: isDark) ?? (parent.isMonochrome ? text : underSelectedColor)\n", 1),
+          "        return telenokColor(\"listSelectionBackground\") ?? monochromeGray(isDark ? 0.38 : 0.91)\n", 1),
+         ("        return parent.isMonochrome ? text : underSelectedColor\n", "        return telenokColor(\"listSelectionText\") ?? text\n", 1),
          ("        return parent.isMonochrome ? darkGrayText : underSelectedColor\n",
-          "        return TelenokLook.shared.color(\"listSelectionGrayText\", dark: isDark) ?? (parent.isMonochrome ? darkGrayText : underSelectedColor)\n", 1),
+          "        return telenokColor(\"listSelectionGrayText\") ?? darkGrayText\n", 1),
          ("    public var hasSubtleListSelection: Bool {\n        return parent.isMonochrome\n",
-          "    public var hasSubtleListSelection: Bool {\n        return parent.isMonochrome || TelenokLook.shared.on\n", 1))
+          "    public var hasSubtleListSelection: Bool {\n        return true\n", 1))
 
 
 def screens():
     edit("Telegram-Mac/packages-integration/hooks/LoomUIContextExtensions.swift",
          ("        for (k, v) in map { cg[k] = v.cgColor }\n",
           "        for (k, v) in map { cg[k] = v.cgColor }\n"
-          "        for (k, v) in TelenokLook.shared.loom(dark: colors.isDark) { cg[k] = v.cgColor }\n", 1))
+          "        let telenok: [String: NSColor] = [\"telenokBar\": colors.background, \"telenokBarLine\": colors.border, "
+          "\"telenokAccent\": colors.accent,\n                                          \"telenokShadow\": .black, \"telenokBadge\": colors.badge]\n"
+          "        for (k, v) in telenok { cg[k] = v.cgColor }\n"
+          "        if colors.telenokOurs {\n"
+          "            for (k, v) in TelenokLook.shared.loom(dark: colors.isDark) { cg[k] = v.cgColor }\n        }\n", 1))
+    folder = SRC / "packages/ChatListUI/Sources/ChatListUI/Loom"
+    for name, change in (("chatlist.list.loom", make.rows), ("main.tabbar.loom", make.tabs)):
+        (folder / name).write_text(change((folder / name).read_text()))
+    # The account's own picture on the last tab, with one account too.
+    edit("packages/ChatListUI/Sources/ChatListUI/TabBarLoomLibrary.swift",
+         ("        let avatar = tab.hasMultipleAccounts\n", "        let avatar = true\n", 1))
+
+
+def calls():
+    """Telegram's blues that no theme rules: the call's background, the group call's button."""
+    def quiet(found):
+        red, green, blue = (int(found[2][i:i + 2], 16) / 255 for i in (0, 2, 4))
+        hue, deep, bright = colorsys.rgb_to_hsv(red, green, blue)
+        if not (180 <= hue * 360 <= 236 and deep > 0.4):
+            return found[0]
+        return found[1] + "".join("%02X" % round(255 * one) for one in colorsys.hsv_to_rgb(245 / 360, deep * 0.55, bright * 0.85))
+    for path, count in (("packages/CallVideoLayer/Sources/CallBackgroundLayer.swift", 7), ("packages/PrivateCallScreen/Sources/PeerCallBackdrop.swift", 7),
+                        ("packages/PrivateCallScreen/Sources/Loom/call.peer.loom", 4), ("packages/GroupCallScreenUI/Sources/GroupCallScreenUI/Loom/calls.groupcall.loom", 4),
+                        ("packages/ChatUI/Sources/ChatUI/Loom/chat.header.part.panels.loom", 2)):
+        text = (SRC / path).read_text()
+        new = re.sub(r"(#|0x)([0-9a-fA-F]{6})\b", quiet, text)
+        changed = sum(a != b for a, b in zip(re.findall(r"(?:#|0x)[0-9a-fA-F]{6}\b", text), re.findall(r"(?:#|0x)[0-9a-fA-F]{6}\b", new)))
+        if changed < count:
+            sys.exit("%s: %d blues, expected %d" % (path, changed, count))
+        (SRC / path).write_text(new)
+        print("quiet", path, changed)
 
 
 def chat():
-    """One even colour behind the messages; dates in colours of their own."""
+    """One even colour behind the messages until a person chooses a wallpaper; dates in colours of their own."""
     edit("packages/TelegramTheme/Sources/TelegramTheme/TelegramPresentationTheme.swift",
-         ("    #if !SHARE\n    var backgroundMode: TableBackgroundMode\n",
-          "    #if !SHARE\n    if let even = TelenokLook.shared.color(\"wallpaper\", dark: palette.isDark) {\n"
-          "        return .color(color: even)\n    }\n    var backgroundMode: TableBackgroundMode\n", 1),
+         ("    public static func defaultBackground(_ palette: ColorPalette)-> TableBackgroundMode {\n",
+          "    public static func defaultBackground(_ palette: ColorPalette)-> TableBackgroundMode {\n"
+          "        if let even = palette.telenokColor(\"wallpaper\") {\n            return .color(color: even)\n        }\n", 1),
          ("        if let value = _chatServiceItemColor {\n            return value\n        } else {\n",
           "        if let value = _chatServiceItemColor {\n            return value\n"
-          "        } else if let value = TelenokLook.shared.color(\"service\", dark: colors.isDark) {\n            return value\n"
+          "        } else if case .builtin = wallpaper.wallpaper, let value = colors.telenokColor(\"service\") {\n            return value\n"
           "        } else {\n", 1),
          ("        if let value = _chatServiceItemTextColor {\n            return value\n        } else {\n",
           "        if let value = _chatServiceItemTextColor {\n            return value\n"
-          "        } else if let value = TelenokLook.shared.color(\"serviceText\", dark: colors.isDark) {\n            return value\n"
+          "        } else if case .builtin = wallpaper.wallpaper, let value = colors.telenokColor(\"serviceText\") {\n            return value\n"
           "        } else {\n", 1),
-         ("    open var hasWallpaper: Bool {\n        if !self.bubbled {\n",
-          "    open var hasWallpaper: Bool {\n        if !self.bubbled || TelenokLook.shared.color(\"wallpaper\", dark: colors.isDark) != nil {\n", 1),
+         ("            case .builtin:\n                return true\n            case .none:\n                return false\n",
+          "            case .builtin:\n                return !colors.telenokOurs\n            case .none:\n                return false\n", 1),
          ("open class TelegramPresentationTheme : PresentationTheme {\n",
           "/// Telenok: a size of the look, for the modules that do not see the palette's own.\n"
           "public func telenokLookSize(_ name: String, _ usual: CGFloat) -> CGFloat {\n"
@@ -134,40 +185,9 @@ def rows():
          ("    static let rowHeight: CGFloat = 70\n", "    static let rowHeight: CGFloat = telenokLookSize(\"row\", 70)\n", 1))
 
 
-def column():
-    """The list's column: how far from the window's edge, how round, and the system's own see-through sidebar under it."""
-    edit("Telegram-Mac/app/ApplicationContext.swift",
-         ("            leftController.insets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 0)\n",
-          "            let edge = telenokLookSize(\"edge\", 8)\n"
-          "            leftController.insets = NSEdgeInsets(top: edge, left: edge, bottom: edge, right: 0)\n", 1))
-    edit("Telegram-Mac/app/MainViewController.swift",
-         ("        let radius = MainShellLoomLibrary.shellCornerRadius(compact: compactCorners)\n",
-          "        let usual = MainShellLoomLibrary.shellCornerRadius(compact: compactCorners)\n"
-          "        let radius = compactCorners ? usual : telenokLookSize(\"corner\", usual)\n"
-          "        telenokSidebar?.maskImage = MainController_View.telenokMask(radius)\n", 1),
-         ("    private var backdrop: MainShellBackdrop?\n",
-          "    private var backdrop: MainShellBackdrop?\n    private var telenokSidebar: NSVisualEffectView?\n\n"
-          "    private static func telenokMask(_ radius: CGFloat) -> NSImage? {\n        guard radius > 0 else {\n            return nil\n        }\n"
-          "        let side = radius * 2 + 1\n"
-          "        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in\n"
-          "            NSColor.black.setFill()\n            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()\n"
-          "            return true\n        }\n"
-          "        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)\n"
-          "        image.resizingMode = .stretch\n        return image\n    }\n", 1),
-         ("        self.backdrop = backdrop\n",
-          "        self.backdrop = backdrop\n"
-          "        if telenokLookSize(\"sidebar\", 0) > 0 {\n"
-          "            let sidebar = NSVisualEffectView(frame: bounds)\n            sidebar.material = .sidebar\n"
-          "            sidebar.blendingMode = .behindWindow\n            sidebar.state = .active\n"
-          "            addSubview(sidebar, positioned: .below, relativeTo: backdrop)\n            telenokSidebar = sidebar\n        }\n", 1),
-         ("            transition.updateFrame(view: backdrop, frame: CGRect(origin: .zero, size: size))\n",
-          "            transition.updateFrame(view: backdrop, frame: CGRect(origin: .zero, size: size))\n"
-          "            telenokSidebar?.frame = CGRect(origin: .zero, size: size)\n", 1))
-
-
 if __name__ == "__main__":
     palettes()
     screens()
+    calls()
     chat()
     rows()
-    column()

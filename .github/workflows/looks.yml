@@ -1,5 +1,5 @@
 name: telenok-mac-looks
-# Three looks of the same build side by side, for choosing one; the build itself comes from look.yml.
+# Our look on every screen, light and dark; the build comes from look.yml, the colours and screens from here.
 on:
   push:
     branches: [claude-mac-upstream-build]
@@ -10,53 +10,23 @@ concurrency:
   group: telenok-mac-looks
   cancel-in-progress: true
 jobs:
-  # Whether upstream's own compiler takes the screens: minutes, without the app.
-  screens:
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - name: Upstream's screens and compiler
-        run: |
-          git clone -q --filter=blob:none --no-checkout https://github.com/TelegramMessenger/Telegram-macOS src
-          cd src
-          git sparse-checkout set packages/LoomTelegram packages/ChatListUI/Sources/ChatListUI/Loom packages/ChatUI/Sources/ChatUI/Loom tools/loom
-          git checkout -q 46a3378ec0
-          git submodule update -q --init --checkout --filter=blob:none -- packages/Loom
-      - name: Make the looks
-        run: |
-          mkdir from
-          cp src/packages/ChatListUI/Sources/ChatListUI/Loom/{chatlist.list,main.tabbar,main.shell}.loom from/
-          cp src/packages/ChatUI/Sources/ChatUI/Loom/chat.header.stack.loom from/
-          python3 mac/looks/make.py from looks
-      - uses: actions/upload-artifact@v4
-        with:
-          name: looks
-          path: looks
-      - name: They compile
-        run: |
-          cd src/packages/LoomTelegram
-          swift build -c release --product loom-screens 2>&1 | tail -5
-          tool="$(swift build -c release --show-bin-path)/loom-screens"
-          cd "$GITHUB_WORKSPACE"
-          code=0
-          for look in calm warm bold; do
-            for package in ChatListUI ChatUI; do
-              rm -rf one; cp -R "src/packages/$package/Sources/$package/Loom" one
-              for screen in looks/$look/screens/*.loom; do
-                [ ! -f "one/$(basename "$screen")" ] || cp "$screen" one/
-              done
-              echo "== $look $package"
-              "$tool" one "compiled/$look-$package" "cache/$package" 2>&1 | cut -c1-600 || code=1
-              [ "${PIPESTATUS[0]}" = 0 ] || code=1
-            done
-          done
-          exit $code
   stored:
     runs-on: ubuntu-latest
     outputs:
       branch: ${{ steps.find.outputs.branch }}
     steps:
+      - uses: actions/checkout@v4
+      - name: The look's files
+        run: |
+          mkdir from
+          for screen in chatlist.list main.tabbar; do
+            curl -fsSL -m 60 -o "from/$screen.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/ChatListUI/Sources/ChatListUI/Loom/$screen.loom"
+          done
+          python3 mac/looks/make.py from looks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: looks
+          path: looks
       - id: find
         env:
           KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
@@ -70,7 +40,7 @@ jobs:
           echo "build ${branch:-is not there yet}"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
   shots:
-    needs: [screens, stored]
+    needs: [stored]
     if: needs.stored.outputs.branch != ''
     runs-on: macos-26
     timeout-minutes: 60

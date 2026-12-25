@@ -1,5 +1,5 @@
 #!/bin/bash
-# The looks on the stand: shots.sh <Telenok.app that reads files> <folder made by make.py> <directory>. Nobody signs in.
+# Our look on the stand: shots.sh <Telenok.app that reads files> <folder made by make.py> <directory>. Nobody signs in.
 set -uo pipefail
 app="$1"; looks="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"
 stand="$(cd "$(dirname "$0")/../stand" && pwd)"; work="$RUNNER_TEMP/stand"; mkdir -p "$work"
@@ -12,14 +12,12 @@ swiftc -O -o "$RUNNER_TEMP/find-text" "$stand/find-text.swift" || exit 1
 swiftc -O -o "$RUNNER_TEMP/circles" "$stand/circles.swift" || exit 1
 echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
 sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
-# The bubbles of these looks have no tails.
+# The owner's choice was shown without tails.
 defaults write me.telenok.app telenok.messageTails -bool false
-code=0
-for look in calm warm bold; do
-  TELENOK_LOOK="$looks/$look/look.json" TG_LOOM_OVERRIDES="$looks/$look/screens" \
-    "$work/py/bin/python" "$stand/run.py" "$app" "$work/api.tl" "$work/prime.cpp" "$work/ru.strings" "$out" "$look" || code=1
-  # Whether the colours were read and whether a screen was refused.
-  grep -h -i -E "^look |override|Loom screen" "$out/$look-app.log" | sort | uniq -c | head -20
-  grep -q "^look .* read" "$out/$look-app.log" || { echo "$look: THE COLOURS WERE NOT READ"; code=1; }
-done
+TELENOK_LOOK="$looks/look.json" TG_LOOM_OVERRIDES="$looks/screens" \
+  "$work/py/bin/python" "$(dirname "$0")/scenes.py" "$app" "$work/api.tl" "$work/prime.cpp" "$work/ru.strings" "$out"
+code=$?
+# Whether the colours were read and whether a screen was refused.
+grep -h -i -E "^look |override|Loom screen" "$out/app.log" | sort | uniq -c | head -20
+grep -q "^look .* read" "$out/app.log" || { echo "THE COLOURS WERE NOT READ"; code=1; }
 exit $code

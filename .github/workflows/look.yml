@@ -1,5 +1,5 @@
 name: telenok-mac-look
-# The build whose colours and screens come from files: for choosing a look, never for people.
+# A Debug build with our look inside, which also takes colours and screens from files: for pictures, never for people.
 on:
   push:
     branches: [claude-mac-upstream-build]
@@ -53,6 +53,14 @@ jobs:
       # The palettes are one long expression each: whether the compiler takes them shows here, not in an hour.
       - name: Palettes compile
         run: time swift build --package-path src/packages/ColorPalette --scratch-path palettes 2>&1 | tail -30; exit "${PIPESTATUS[0]}"
+      # The screens go through upstream's own compiler here, in minutes, and not at the end of the app.
+      - name: Screens compile
+        run: |
+          swift build --package-path src/packages/LoomTelegram -c release --product loom-screens --scratch-path screens 2>&1 | tail -5
+          for one in ChatListUI/Sources/ChatListUI ChatUI/Sources/ChatUI PrivateCallScreen/Sources GroupCallScreenUI/Sources/GroupCallScreenUI; do
+            screens/release/loom-screens "src/packages/$one/Loom" "compiled/${one%%/*}" "cache/${one%%/*}" 2>&1 | cut -c1-900
+            [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+          done
       # The key comes last and only into this file; it is never printed.
       - name: Key
         env:
