@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The app of a stored Linux build where Telegram is closed: does mthell find a way, is it started anew in silence.
 
-usage: telenok-blocked.py <app> <work folder>      as the group `blocked`, sudo without a password
+usage: telenok-blocked.py <app> <work folder> <under_the_app|from_the_start|nothing_then_all>      as the group `blocked`, sudo without a password
 
 Only for a runner of CI. Rules are for that group alone. Nobody signs in: the start page asks Telegram for its config,
 and the app itself tells the silence ("Telegram does not answer", a minute without answers). Packets are dropped, not
@@ -152,7 +152,7 @@ def nothing_then_all(exe, work):
     three.stop()
 
 
-def main(app, work):
+def main(app, work, case):
     if not os.environ.get("GITHUB_ACTIONS"):
         sys.exit("only for a runner of CI")
     work.mkdir(parents=True)
@@ -161,18 +161,17 @@ def main(app, work):
     shutil.copy2(app, exe)
     exe.chmod(0o755)
 
-    failed = []
-    for one in under_the_app, from_the_start, nothing_then_all:
-        try:
-            one(exe, work)
-        except Failed as error:
-            failed.append(str(error))
-    if failed:
-        sys.exit("failed: " + "; ".join(failed))
-    print("BLOCKED: a way is found every time")
+    try:
+        CASES[case](exe, work)
+    except Failed as error:
+        sys.exit("failed: %s" % error)
+    print("BLOCKED: a way is found")
+
+
+CASES = {one.__name__: one for one in (under_the_app, from_the_start, nothing_then_all)}
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[3] not in CASES:
         sys.exit(__doc__)
-    main(*map(Path, sys.argv[1:]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])

@@ -12,12 +12,15 @@ permissions:
 
 jobs:
   blocked:
-    name: Telegram is closed
-    if: false # Until the app waits longer.
+    name: Telegram is closed, ${{ matrix.case }}
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [under_the_app, from_the_start, nothing_then_all]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      BUILD: builds/linux-51752830030-1
+      BUILD: builds/linux-51778082277-1
     steps:
       - uses: actions/checkout@v7
 
@@ -58,10 +61,11 @@ jobs:
       - name: The app finds its way.
         run: |
           sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" GITHUB_ACTIONS=true LANG=C.UTF-8 \
-            xvfb-run -a -s "-screen 0 1280x800x24" python3 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok" "$RUNNER_TEMP/blocked"
+            xvfb-run -a -s "-screen 0 1280x800x24" python3 .github/scripts/telenok-blocked.py "$RUNNER_TEMP/build/Telenok" "$RUNNER_TEMP/blocked" ${{ matrix.case }}
 
   patience:
     name: The engine alone
+    if: false # Measured in 51777202293: 12.6 seconds, never for a client that waits for 8.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
