@@ -100,8 +100,9 @@ async def run(exe, sources, folder, out, russian):
     width, height = await asyncio.to_thread(larger_screen)
     print("screen %dx%d" % (width, height), flush=True)
     large = width >= 1600
-    desktop = os.environ.get("SHOWCASE") == "desktop"
-    if desktop:
+    desktop, store = (os.environ.get("SHOWCASE") == one for one in ("desktop", "store"))
+    unit = 1.5 if large and not desktop else 1
+    if desktop or store:
         await asyncio.to_thread(usual_desktop, out)
 
     app = folder / "Telenok.exe"
@@ -147,10 +148,36 @@ async def run(exe, sources, folder, out, russian):
                 await asyncio.to_thread(screen.shot, name)
                 user.SetCursorPos(box.left + 150, box.top + 400)
 
+    async def for_store(name):
+        """The app's window as it is on this screen, over the wallpaper of Windows, for the page in Store."""
+        from PIL import Image, ImageFilter, ImageGrab
+        box = (await asyncio.to_thread(screen.window)).rectangle()
+        window = ImageGrab.grab(bbox=(box.left, box.top, box.right, box.bottom))
+        picture = Image.open(out / "wallpaper.png").convert("RGB")
+        place = ((picture.width - window.width) // 2, (picture.height - window.height) // 2)
+        shadow = Image.new("L", picture.size)
+        shadow.paste(110, (place[0], place[1] + 12, place[0] + window.width, place[1] + 12 + window.height))
+        picture.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(24)))
+        picture.paste(window, place)
+        picture.save(out / ("store-%s.png" % name))
+
+    async def store_pictures():
+        await away()
+        await for_store("1-dark")
+        await chat_settings()
+        await for_store("3-look")
+        await asyncio.to_thread(screen.keys, "{ESC}")
+        await asyncio.to_thread(screen.keys, "{ESC}")
+        await asyncio.sleep(1)
+        await night()
+        await press("Лена")
+        await away()
+        await for_store("2-light")
+
     async def night():
         """Day becomes night or the other way round: the button in the main menu."""
         box = (await asyncio.to_thread(screen.window)).rectangle()
-        await asyncio.to_thread(screen.click, (box.left + 24, box.top + 24 + 23))
+        await asyncio.to_thread(screen.click, (box.left + int(24 * unit), box.top + int(47 * unit)))
         await asyncio.sleep(2)
         await asyncio.to_thread(screen.shot, "menu")
         await press(telegram.russian["lng_menu_night_mode"]["value"], "Night Mode", seconds=15)
@@ -232,6 +259,9 @@ async def run(exe, sources, folder, out, russian):
             await press("Отключить", "Disable", seconds=4)  # A question may follow.
         except enter.Failed as error:
             print(error, flush=True)
+        if store:
+            await store_pictures()
+            return 0
         if desktop and await asyncio.to_thread(screen.place, "Поделиться контактом"):
             ctypes.windll.user32.SetCursorPos(880, 202)  # The column of the profile, closed for the picture.
             ctypes.windll.user32.mouse_event(2, 0, 0, 0, 0)
