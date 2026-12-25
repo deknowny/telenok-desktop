@@ -227,7 +227,10 @@ def plates():
          ("        return colors.background.blended(", "        if let grey = colors.telenokColor(\"listSelectionBackground\") {\n            return grey\n        }\n"
           "        return colors.background.blended(", 1),
          # Telegram lays the background's colour over its glass, and the grey would be another one on every plate.
-         ("            applyTintOverlay(host: solid)\n", "            applyTintOverlay(host: solid, over: palette)\n", 1),
+         # The chat's header asks for a light or a dark plate by name and got Telegram's spare palette, white in place of our grey.
+         ("            solid.layer?.backgroundColor = LiquidGlassView.plate(palette).cgColor\n            applyTintOverlay(host: solid)\n",
+          "            let own = theme.colors.isDark == palette.isDark ? theme.colors : palette\n"
+          "            solid.layer?.backgroundColor = LiquidGlassView.plate(own).cgColor\n            applyTintOverlay(host: solid, over: own)\n", 1),
          ("    private func applyTintOverlay(host: NSView) {\n        guard let tint = customTint else {\n",
           "    private static func veils(_ tint: NSColor, _ palette: ColorPalette?) -> Bool {\n"
           "        guard tint.alphaComponent < 0.99, let a = tint.usingColorSpace(.sRGB), let b = palette?.background.usingColorSpace(.sRGB) else {\n"
