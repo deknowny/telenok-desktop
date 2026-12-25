@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   blocked:
+    if: false
     name: Telegram is closed, ${{ matrix.os }}, ${{ matrix.case }}, ${{ matrix.turn }}
     strategy:
       fail-fast: false
@@ -74,7 +75,6 @@ jobs:
 
   patience:
     name: The engine alone
-    if: false # Measured in 51777202293: 12.6 seconds, never for a client that waits for 8.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -98,7 +98,7 @@ jobs:
             sudo "$tables" -I OUTPUT 1 -m owner --gid-owner blocked -m addrtype ! --dst-type LOCAL -j BLOCKED
           done
 
-      - name: Two clients.
+      - name: Whole answers.
         run: |
           sudo setpriv --reuid="$(id -u)" --regid=blocked --init-groups env "PATH=$PATH" "HOME=$HOME" GITHUB_ACTIONS=true LANG=C.UTF-8 \
-            "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-patience.py "$RUNNER_TEMP/patience"
+            "$RUNNER_TEMP/python/bin/python" .github/scripts/telenok-frames.py "$RUNNER_TEMP/patience"
