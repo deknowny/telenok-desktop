@@ -22,17 +22,17 @@ TALK = ("Ты уже поставил Телёнок на компьютер?", 
 LANGUAGE = os.environ.get("SHOWCASE_LANGUAGE") or "ru"
 if LANGUAGE == "en":
     NAMES = {1000001: "Victor", 1000002: "Emma"}
-    CHATS = (("Alice", "Shall we meet by the station at seven?"), ("Dad", "Got through right away, I hear you well"),
-             ("Kevin", "Sent you the photos from the rink"), ("Molly", "Thank you, it turned out delicious"),
-             ("Isaac", "Tomorrow is on, I have the tickets"), ("Sophie", "Put the episode on, it's short"),
-             ("Theo", "Installed it on my laptop, all is here"), ("Grandma", "Happy holidays! See you on the first"),
-             ("Oliver", "Left the keys at the front desk"), ("Daisy", "Is your tree up already?"),
-             ("Mike", "A game tonight?"), ("Vera", "I'll send the recipe later"), ("Greg", "Got home, all is well"),
+    CHATS = (("Alice", "Meet at the station at seven?"), ("Dad", "The call was so clear, thank you!"),
+             ("Kevin", "Sent you the skating photos"), ("Molly", "Thanks, it was delicious"),
+             ("Isaac", "See you tomorrow, I got the tickets"), ("Sophie", "Watch this episode, it's short"),
+             ("Theo", "Got it on my laptop, works great"), ("Grandma", "Happy holidays! See you on Friday"),
+             ("Oliver", "I left the keys at the front desk"), ("Daisy", "Is your tree up already?"),
+             ("Mike", "Up for a game tonight?"), ("Vera", "I'll send the recipe later"), ("Greg", "Got home safe"),
              ("Nina", "Look at this cat"))
     TALK = ("Have you installed Telenok on your computer yet?", "Yes, just now. All my chats are here",
-            "Can you call from it?", "Yes, right from the chat",
-            "Great. Are you home tonight?", "Yes, from seven",
-            "Let's talk tonight then", "I'll call you at eight")
+            "Can you make calls with it?", "Yes, right from the chat",
+            "Great. Are you home tonight?", "Yes, after seven",
+            "Let's talk tonight, then", "I'll call you at eight")
 
 
 def strings(path):
