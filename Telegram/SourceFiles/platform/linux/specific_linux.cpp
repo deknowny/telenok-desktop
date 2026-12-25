@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QSystemTrayIcon>
 #include <QtGui/QDesktopServices>
+#include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QProcess>
 
@@ -739,8 +740,58 @@ QString psAppDataPath() {
 	return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + '/';
 }
 
+// Telenok: GLib leaves a removed app in the list as the default one.
+static void RemoveFromDefaultApps(const QList<QByteArray> &ids) {
+	const auto path = QStandardPaths::writableLocation(
+		QStandardPaths::GenericConfigLocation) + u"/mimeapps.list"_q;
+	auto file = QFile(path);
+	if (ids.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto lines = file.readAll().split('\n');
+	file.close();
+
+	auto result = QList<QByteArray>();
+	auto defaults = false;
+	for (const auto &line : lines) {
+		const auto trimmed = line.trimmed();
+		if (trimmed.startsWith('[')) {
+			defaults = (trimmed == "[Default Applications]");
+		}
+		const auto equals = line.indexOf('=');
+		if (!defaults || trimmed.startsWith('#') || equals < 0) {
+			result.push_back(line);
+			continue;
+		}
+		auto ours = false;
+		auto left = QList<QByteArray>();
+		for (const auto &app : line.mid(equals + 1).split(';')) {
+			const auto id = app.trimmed();
+			if (ids.contains(id)) {
+				ours = true;
+			} else if (!id.isEmpty()) {
+				left.push_back(id);
+			}
+		}
+		if (!ours) {
+			result.push_back(line);
+		} else if (!left.isEmpty()) {
+			result.push_back(line.left(equals + 1) + left.join(';'));
+		}
+	}
+	if (result == lines) {
+		return;
+	}
+	auto save = QSaveFile(path);
+	if (save.open(QIODevice::WriteOnly)) {
+		save.write(result.join('\n'));
+		save.commit();
+	}
+}
+
 void psDoCleanup() {
 	try {
+		auto ids = QList<QByteArray>();
 		Platform::AutostartToggle(false);
 		psSendToMenu(false, true);
 		for (const auto &descriptor : Core::Application::UrlSchemes()) {
@@ -753,10 +804,13 @@ void psDoCleanup() {
 				const auto line = std::string(app.get_commandline());
 				if (QString::fromStdString(line).contains(
 						descriptor.executable)) {
+					ids.push_back(QByteArray::fromStdString(
+						std::string(app.get_id())));
 					app.delete_();
 				}
 			}
 		}
+		RemoveFromDefaultApps(ids);
 	} catch (...) {
 	}
 }
