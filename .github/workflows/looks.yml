@@ -21,7 +21,7 @@ jobs:
           mkdir from
           for screen in ChatListUI/chatlist.list ChatListUI/main.tabbar SettingsUI/settings.root; do
             package="${screen%/*}"; name="${screen#*/}"
-            curl -fsSL -m 60 -o "from/$name.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/$package/Sources/$package/Loom/$name.loom"
+            curl -fsSL --retry 5 --retry-all-errors -m 60 -o "from/$name.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/$package/Sources/$package/Loom/$name.loom"
           done
           python3 mac/looks/make.py from looks
       - uses: actions/upload-artifact@v4

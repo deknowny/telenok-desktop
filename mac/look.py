@@ -251,6 +251,26 @@ def plates():
           "        searchView.setBorder(color: telenokGrey ?? theme.colors.border.withAlphaComponent(0.75), width: 1)\n", 1))
 
 
+def bar():
+    """Where the bar of tabs is, for clicks and for the list's end: on the line of the chat's field, 40 points high.
+
+    In a window of one column the list has no margin of its own, so the bar is lifted by the same 8 points."""
+    edit("packages/ChatListUI/Sources/ChatListUI/TabBarLoomLibrary.swift",
+         ("    public static let height: CGFloat = 48\n    public static let bottomGap: CGFloat = 16\n    public static let sideInset: CGFloat = 20\n"
+          "    public static let contentBottomInset: CGFloat = height + bottomGap\n",
+          "    public static let height: CGFloat = 40\n    public static var telenokLift: CGFloat = 0\n"
+          "    public static var bottomGap: CGFloat {\n        return 4 + telenokLift\n    }\n    public static let sideInset: CGFloat = 10\n"
+          "    public static var contentBottomInset: CGFloat {\n        return height + bottomGap + 12\n    }\n", 1),
+         ("            .double(Double(size.height)),\n            .bool(model.container?.tabBarHidden ?? true),\n",
+          "            .double(Double(max(0, size.height - MainTabBarGeometry.telenokLift))),\n            .bool(model.container?.tabBarHidden ?? true),\n", 1))
+    edit("packages/ChatListUI/Sources/ChatListUI/MainTabContainerHost.swift",
+         ("    static let barInset: CGFloat = 64\n", "    static var barInset: CGFloat {\n        return MainTabBarGeometry.contentBottomInset\n    }\n", 1))
+    edit("Telegram-Mac/app/ApplicationContext.swift",
+         ("        if state == .single {\n            leftController.insets = hasFolders ?",
+          "        MainTabBarGeometry.telenokLift = state == .single && !hasFolders ? 8 : 0\n"
+          "        if state == .single {\n            leftController.insets = hasFolders ?", 1))
+
+
 if __name__ == "__main__":
     palettes()
     screens()
@@ -258,3 +278,4 @@ if __name__ == "__main__":
     chat()
     rows()
     plates()
+    bar()

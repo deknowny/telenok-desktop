@@ -89,25 +89,27 @@ def rows(text, high=ROW, face=FACE):
 
 
 CAPSULE = '''        HStack(spacing: 0) {
-            HStack(spacing: 4, alignment: .center) {
+            HStack(spacing: 0, alignment: .center) {
                 for i in barTabs() key tabs[i].key {
-                    HStack(spacing: 6, alignment: .center) {
-                        if tabs[i].icon == "avatar" {
-                            ZStack {
-                                if i == shown() { Rect().frame(width: 32, height: 32).cornerRadius(16).border("telenokAccent", 1.5) }
-                                Image(tabs[i].avatar).frame(width: i == shown() ? 26 : 28, height: i == shown() ? 26 : 28).cornerRadius(14)
-                            }.frame(width: 32, height: 32)
-                        } else if tabs[i].icon == "lottie" {
-                            Media(tabs[i].lottie).frame(width: 40, height: 40).margin(leading: -9, trailing: -9).color(i == shown() ? "telenokAccent" : "text")
-                        } else {
-                            Image(i == shown() ? tabs[i].selectedImage : tabs[i].image).frame(width: 22, height: 22)
-                        }
-                        if named(i) { Text(tabs[i].title).font(size: 13, weight: .semibold).color("telenokAccent").lineLimit(1) }
-                        if tabs[i].badge != "" {
-                            HStack(spacing: 0) { Text(tabs[i].badge).font(size: 11, weight: .bold).color("white").lineLimit(1) }
-                                .justify(.center).padding(h: 5).frame(minWidth: 18, height: 18).background("telenokBadge").cornerRadius(9)
-                        }
-                    }.justify(.center).padding(h: named(i) ? 12 : 6).frame(minWidth: 44, height: 36).background(named(i) ? "telenokAccent@0.11" : "#00000000").cornerRadius(18)
+                    HStack(spacing: 0, alignment: .center) {
+                        HStack(spacing: 6, alignment: .center) {
+                            if tabs[i].icon == "avatar" {
+                                ZStack {
+                                    if i == shown() { Rect().frame(width: 30, height: 30).cornerRadius(15).border("telenokAccent", 1.5) }
+                                    Image(tabs[i].avatar).frame(width: i == shown() ? 24 : 26, height: i == shown() ? 24 : 26).cornerRadius(13)
+                                }.frame(width: 30, height: 30)
+                            } else if tabs[i].icon == "lottie" {
+                                Media(tabs[i].lottie).frame(width: 40, height: 40).margin(leading: -9, trailing: -9).color(i == shown() ? "telenokAccent" : "text")
+                            } else {
+                                Image(i == shown() ? tabs[i].selectedImage : tabs[i].image).frame(width: 22, height: 22)
+                            }
+                            if named(i) { Text(tabs[i].title).font(size: 13, weight: .semibold).color("telenokAccent").lineLimit(1) }
+                            if tabs[i].badge != "" {
+                                HStack(spacing: 0) { Text(tabs[i].badge).font(size: 11, weight: .bold).color("white").lineLimit(1) }
+                                    .justify(.center).padding(h: 5).frame(minWidth: 18, height: 18).background("telenokBadge").cornerRadius(9)
+                            }
+                        }.justify(.center).padding(h: named(i) ? 12 : 0).frame(height: 32).background(named(i) ? "telenokAccent@0.11" : "#00000000").cornerRadius(16)
+                    }.justify(.center).frame(width: placeWidth(i), height: 40).background("#00000000")
                         .id("tabs.item." + tabs[i].key).tooltip(tabs[i].title)
                         .onHover { emit("hoverTab", tabs[i].key, hovering) }
                         .onMenu { emit("longHoverTab", tabs[i].key) }
@@ -121,22 +123,26 @@ CAPSULE = '''        HStack(spacing: 0) {
                         }
                         .accessibility(tabs[i].title, role: "radioButton", value: i == group.selected)
                 }
-            }.id("tabs").padding(h: 4).frame(height: 44).background("telenokBar").cornerRadius(22).border("telenokBarLine", 0.5)
-                .shadow(color: "telenokShadow", radius: 10, x: 0, y: -6, opacity: 0.2, path: true)
+            }.id("tabs").justify(.center).frame(width: capsuleWidth(), height: 40).background("telenokBar").cornerRadius(20)
                 .accessibility(l10n("VoiceOver.Common.Tabs"), role: "tabGroup")
-        }.fillWidth().pixelCenter().justify(.center).padding(top: max(0, viewport.height - 54))
+        }.fillWidth().pixelCenter().justify(.center).padding(top: capsuleTop())
 '''
 
 
 def tabs(text):
-    """Calls, chats and the account, as on Windows; the contacts come when their switch in the settings is on."""
+    """Calls, chats and the account, as on Windows; the contacts come when their switch in the settings is on.
+
+    The bar stands on the line of the chat's field, as high as it, from edge to edge of the search above; look.py's bar()
+    tells the app the same place. Nothing fades: rows go under it, and a strip of the column's colour hides what is below."""
     text = replace(text, ('meta tabGroup = "tabs"\nmeta tabGroupState = "group"\n', "", 1),
+                   ("min(500, viewport.width - 40)", "min(500, viewport.width - 20)", 1), ("max(0, viewport.height - 64)", "max(0, viewport.height - 44)", 1),
                    ("func fadeTop() = max(0, capsuleTop() - 24)\n", "func barTabs() = range(0, count(tabs))\n"
-                    "func named(i) = i == shown() && tabs[i].icon != \"avatar\" && tabs[i].title != \"\"\n"
-                    "func fadeTop() = max(0, viewport.height - 104)\n", 1),
-                   (".gradient(colors: fadeColors(), angle: 270, stops: fadeStops())",
-                    ".gradient(colors: [color(.background, opacity: 0), color(.background, opacity: 0.34), color(.background, opacity: 0.78), "
-                    "color(.background, opacity: 0.95), color(.background, opacity: 1), color(.background, opacity: 1)], angle: 90, stops: [0, 0.26, 0.5, 0.72, 0.92, 1])", 1))
+                    "func wide() = shown() >= 0 && shown() < count(tabs) && tabs[shown()].icon != \"avatar\" && tabs[shown()].title != \"\" && capsuleWidth() >= 230\n"
+                    "func named(i) = i == shown() && wide()\n"
+                    "func placeWidth(i) = named(i) ? 132 : floor((capsuleWidth() - 8 - (wide() ? 132 : 0)) / max(1, count(tabs) - (wide() ? 1 : 0)))\n"
+                    "func fadeTop() = capsuleTop() + 20\n", 1),
+                   ("func fadeHeight() = viewport.height - fadeTop()\n", "func fadeHeight() = 32\n", 1),
+                   (".gradient(colors: fadeColors(), angle: 270, stops: fadeStops())", ".background(.background)", 1))
     start = text.index("    } else if !viewport.hidden {\n        HStack(spacing: 0) {\n") + len("    } else if !viewport.hidden {\n")
     end = text.index("        }.fillWidth().pixelCenter().padding(top: capsuleTop())\n", start)
     return text[:start] + CAPSULE + text[end + len("        }.fillWidth().pixelCenter().padding(top: capsuleTop())\n"):]

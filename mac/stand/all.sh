@@ -8,11 +8,11 @@ python3 -m venv "$work/py"; "$work/py/bin/pip" install -q cryptography==46.0.3
 # Away from where it was built: a debug build may take its library from there, with Telegram's own key in it.
 case "$app" in */dd/Build/*) mv "${app%%/dd/Build/*}/dd" "$work/built"; app="$work/built/Build/${app##*/dd/Build/}" ;; esac
 D=https://raw.githubusercontent.com/telegramdesktop/tdesktop
-curl -fsSL -m 60 -o "$work/api-233.tl" "$D/a6df181ac4/Telegram/SourceFiles/mtproto/scheme/api.tl"
-curl -fsSL -m 60 -o "$work/api-234.tl" "$D/cfcbbde709/Telegram/SourceFiles/mtproto/scheme/api.tl"
-curl -fsSL -m 60 -o "$work/api-235.tl" "$D/38dc2f5bb8/Telegram/SourceFiles/mtproto/scheme/api.tl"
-curl -fsSL -m 60 -o "$work/prime.cpp" "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
-curl -fsSL -m 60 -o "$work/ru.strings" https://translations.telegram.org/ru/macos/export
+curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$work/api-233.tl" "$D/a6df181ac4/Telegram/SourceFiles/mtproto/scheme/api.tl"
+curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$work/api-234.tl" "$D/cfcbbde709/Telegram/SourceFiles/mtproto/scheme/api.tl"
+curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$work/api-235.tl" "$D/38dc2f5bb8/Telegram/SourceFiles/mtproto/scheme/api.tl"
+curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$work/prime.cpp" "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
+curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$work/ru.strings" https://translations.telegram.org/ru/macos/export
 if [ ! -d "$work/native/Telegram.app" ]; then
   curl -fsSL -m 180 -o "$work/native.dmg" https://telegram.org/dl/macos
   mount="$(hdiutil attach -nobrowse -readonly "$work/native.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"

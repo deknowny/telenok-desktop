@@ -143,8 +143,22 @@ async def main(app, scheme, prime, russian, out):
         await ready()
         await shot("empty-" + kind)  # No chat is chosen yet.
         await scene("chat-" + kind, "Лена", wait_for=4)
+        for turn in range(6):  # The end of the list: the last chat has to stand clear of the bar.
+            cliclick("m:374,450")
+            await asyncio.to_thread(subprocess.run, [str(Path(os.environ["RUNNER_TEMP"]) / "scroll-down")])
+            await wait(0.4)
+        await wait(1)
+        await shot("end-" + kind)
         if os.environ.get("PREVIEW"):
+            cliclick("c:275,758")  # The calls, the first on the bar.
+            await wait(3)
+            await shot("calls-" + kind)
+            await settings()
+            await shot("settings-" + kind)
             return
+        await ready()
+        await click("Лена")
+        await wait(3)
         cliclick("c:640,85")  # The name over the chat: the profile.
         await wait(4)
         await shot("profile-" + kind)
