@@ -35,12 +35,32 @@ def closed():
     rules("-d %s -j DROP" % TELEGRAM)
 
 
+class Failed(Exception):
+    pass
+
+
+def shown(line):
+    """A line of the engine without addresses, names, keys and which of the proxies it was."""
+    line = re.sub(r"\b([pw])[0-9a-f]{12}\b", r"\1#", line)
+    line = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b(:\d+)?", "<ip>", line)
+    line = re.sub(r"\b[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b", "<name>", line, flags=re.IGNORECASE)
+    line = re.sub(r"[0-9A-Za-z+/=_-]{24,}", "<key>", line)
+    counts = {}
+
+    def once(found):
+        counts[found[0]] = counts.get(found[0], 0) + 1
+        return ""
+    line = re.sub(r"\b[pw]#[^,()]*", once, line)
+    line = re.sub(r"(, )+", ", ", line)
+    return line[:600] + "".join(" | %d x %s" % (count, what.strip()) for what, count in counts.items())
+
+
 class App:
     def __init__(self, app, folder):
         self.folder = folder
         folder.mkdir()
         self.started = time.monotonic()
-        self.process = subprocess.Popen([str(app), "-workdir", str(folder)],
+        self.process = subprocess.Popen([str(app), "-debug", "-workdir", str(folder)],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def lines(self):
@@ -48,6 +68,12 @@ class App:
         for log in sorted(self.folder.glob("log*.txt")):
             found += [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if "Telenok Net" in line]
         return found
+
+    def engine(self):
+        for log in sorted(self.folder.glob("DebugLogs/log*.txt")):
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "Telenok Net: [" in line:
+                    yield shown(line)
 
     def routes(self, after=0):
         return [found[1] for line in self.lines()[after:] if (found := re.search(ROUTE, line))]
@@ -76,7 +102,11 @@ class App:
 
     def fail(self, what):
         print(*self.lines(), sep="\n")
-        sys.exit("failed: " + what)
+        print("-- the engine", *list(self.engine())[-120:], sep="\n")
+        self.process.kill()
+        self.process.wait()
+        print("failed:", what, flush=True)
+        raise Failed(what)
 
     def stop(self):
         self.process.kill()
@@ -84,15 +114,7 @@ class App:
         print("ways:", self.routes(), flush=True)
 
 
-def main(app, work):
-    if not os.environ.get("GITHUB_ACTIONS"):
-        sys.exit("only for a runner of CI")
-    work.mkdir(parents=True)
-    exe = work / "app/Telenok"
-    exe.parent.mkdir()
-    shutil.copy2(app, exe)
-    exe.chmod(0o755)
-
+def under_the_app(exe, work):
     print("== the network is open, then Telegram is closed under the running app", flush=True)
     rules()
     one = App(exe, work / "open")
@@ -104,6 +126,9 @@ def main(app, work):
     one.quiet("Telegram answers by it", 80, len(one.lines()))
     one.stop()
 
+
+def from_the_start(exe, work):
+    closed()
     print("== Telegram is closed from the first start", flush=True)
     two = App(exe, work / "closed")
     two.until("a way around", 120, lambda: AROUND & set(two.routes()))
@@ -112,6 +137,8 @@ def main(app, work):
         two.fail("a direct way through a closed network: the rules do not work")
     two.stop()
 
+
+def nothing_then_all(exe, work):
     print("== nothing is open, then all is", flush=True)
     rules("-m addrtype ! --dst-type LOCAL -j DROP")
     three = App(exe, work / "nothing")
@@ -123,6 +150,25 @@ def main(app, work):
     three.until("a way when the network is back", 180, lambda: three.routes(seen))
     three.quiet("Telegram answers by it", 150, len(three.lines()))  # The second pause is of two minutes.
     three.stop()
+
+
+def main(app, work):
+    if not os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("only for a runner of CI")
+    work.mkdir(parents=True)
+    exe = work / "app/Telenok"
+    exe.parent.mkdir()
+    shutil.copy2(app, exe)
+    exe.chmod(0o755)
+
+    failed = []
+    for one in under_the_app, from_the_start, nothing_then_all:
+        try:
+            one(exe, work)
+        except Failed as error:
+            failed.append(str(error))
+    if failed:
+        sys.exit("failed: " + "; ".join(failed))
     print("BLOCKED: a way is found every time")
 
 
