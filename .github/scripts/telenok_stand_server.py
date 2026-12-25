@@ -444,7 +444,7 @@ class Telegram:
             asyncio.get_running_loop().call_later(late.seconds, self.send, session, answer)
             return
         except RpcError as error:
-            answer = struct.pack("<II", RPC_ERROR, 400) + pack_bytes(str(error).encode())
+            answer = struct.pack("<II", RPC_ERROR, getattr(error, "code", 400)) + pack_bytes(str(error).encode())
         except Exception as error:
             self.event("method failed", method=name, error=repr(error))
             answer = struct.pack("<II", RPC_ERROR, 400) + pack_bytes(b"STAND_FAILED")
@@ -589,6 +589,8 @@ class Telegram:
 
     def on_messages_getPeerDialogs(self, session, query):
         person = self.me(session)
+        if all(one["_"] == "inputDialogPeerFolder" for one in query["peers"]):  # The archive: there is none.
+            return {"_": "messages.peerDialogs", "users": self.users(person), "state": self.state()}
         return {"_": "messages.peerDialogs", "dialogs": [self.dialog(person)], "messages": [self.last(person)],
                 "users": self.users(person), "state": self.state()}
 
