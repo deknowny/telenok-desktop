@@ -121,10 +121,16 @@ def main(app, out):
     dark(True)
     shot("2-question-dark")
     dark(False)
-    place = find("официальная технология Telegram.")
-    if place:  # The link is the first two words of the line.
-        run("cliclick", "c:%d,%d" % (int(place[0]) - 40, int(place[1])))
-    expect("the explanation opens", wait("Как это работает", 6))
+    opened = False
+    for way in ("c:{x},{y}", "m:{x},{y} w:400 dd:{x},{y} w:80 du:{x},{y}"):
+        # The link is the first two words of the line, or a piece of its own.
+        whole, alone = find("официальная технология Telegram."), find("официальная технология")
+        place = alone or (whole and [int(whole[0]) - 40, whole[1]])
+        print("link", whole, alone, way, flush=True)
+        if place and not opened:
+            run("cliclick", *way.format(x=place[0], y=place[1]).split())
+            opened = wait("Как это работает", 5)
+    expect("the explanation opens", opened)
     shot("3-explanation")
     expect("the explanation closes", click("Понятно") and wait(TITLE, 6))
     expect("no answer is kept yet", answer() == 0)
@@ -139,7 +145,7 @@ def main(app, out):
     expect("the button is there", click("Усилить шифрование"))
     shot("5-agreed")
     expect("a yes is kept", answer() == 1)
-    expect("the sheet looks for a connection", bool(find(TITLE)))
+    expect("the sheet looks for a connection", wait(TITLE, 6))
     late = wait("Пока не получается, пробуем дальше", 20)
     shot("5-still-trying")
     expect("it says that it goes on trying", late)
