@@ -1186,6 +1186,7 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 	builder.scope([&] {
 		install = (cAlphaVersion()
 			|| Core::BuildIsCanary
+			|| !Core::HasBetaUpdates
 			|| KSandbox::isInside())
 			? nullptr
 			: builder.addButton({
@@ -1467,6 +1468,7 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 	const auto inner = options->entity();
 	const auto install = (cAlphaVersion()
 		|| Core::BuildIsCanary
+		|| !Core::HasBetaUpdates
 		|| KSandbox::isInside())
 		? nullptr
 		: inner->add(object_ptr<Button>(

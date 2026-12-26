@@ -19,7 +19,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // used in Updater.cpp and Setup.iss for Windows
 constexpr auto AppId = "{AE7958A1-F883-4B41-8C34-35B08DEF37FE}"_cs; // Telenok: not the Telegram Desktop installer id.
-constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
 constexpr auto AppName = "Telenok"_cs;
 constexpr auto AppFile = "Telenok"_cs;
 constexpr auto AppVersion = 7004007;
@@ -27,6 +26,7 @@ constexpr auto AppVersionStr = "7.4.7";
 // Telenok release version, shown to people. AppVersion above stays the
 // upstream base: local data migrations and the version sent to Telegram
 // servers depend on it.
+constexpr auto TelenokVersion = 1000; // 0.1.0 as in AppVersion, updates compare it: raise both.
 constexpr auto TelenokVersionStr = "0.1.0";
 constexpr auto AppBetaVersion = false;
 constexpr auto AppAlphaVersion = TDESKTOP_ALPHA_VERSION;

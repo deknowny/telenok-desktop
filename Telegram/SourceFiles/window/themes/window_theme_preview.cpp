@@ -724,7 +724,15 @@ void Generator::paintRow(const Row &row) {
 	auto fullWidth = _dialogsList.width();
 	auto fullRect = QRect(x, y, fullWidth, st::dialogsRowHeight);
 	if (row.active || row.selected) {
-		_p->fillRect(fullRect, row.active ? st::dialogsBgActive[_palette] : st::dialogsBgOver[_palette]);
+		auto hq = PainterHighQualityEnabler(*_p);
+		_p->setPen(Qt::NoPen);
+		_p->setBrush(row.active
+			? st::dialogsBgActive[_palette]
+			: st::dialogsBgOver[_palette]);
+		_p->drawRoundedRect(
+			fullRect.marginsRemoved(st::dialogsRowBgMargins),
+			st::dialogsRowBgRadius,
+			st::dialogsRowBgRadius);
 	}
 	const auto &st = st::defaultDialogRow;
 	paintUserpic(

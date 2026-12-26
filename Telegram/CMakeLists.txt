@@ -2236,10 +2236,13 @@ PRIVATE
     telenok/telenok_first_theme.h
     telenok/telenok_links.cpp
     telenok/telenok_links.h
+    telenok/telenok_look.cpp
+    telenok/telenok_look.h
     telenok/telenok_open_files.cpp
     telenok/telenok_open_files.h
     telenok/telenok_server_sign_in.cpp
     telenok/telenok_server_sign_in.h
+    telenok/telenok_stock_look_values.cpp
     telenok/telenok_tab_bar.cpp
     telenok/telenok_tab_bar.h
     test/test_activation.cpp
@@ -3321,7 +3324,8 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
         )
     endif()
 
-    if (DESKTOP_APP_SPECIAL_TARGET)
+    option(TELENOK_PACKER "Build the packer of updates without keys inside." OFF)
+    if (DESKTOP_APP_SPECIAL_TARGET OR TELENOK_PACKER)
         add_executable(Packer)
         init_target(Packer)
 
@@ -3347,6 +3351,9 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
 
         if (DESKTOP_APP_USE_PACKAGED)
             target_compile_definitions(Packer PRIVATE PACKER_USE_PACKAGED)
+        endif()
+        if (TELENOK_PACKER)
+            target_compile_definitions(Packer PRIVATE PACKER_DISABLE_PRIVATE)
         endif()
 
         if (WIN32 AND DESKTOP_APP_WIN7_BASELINE)

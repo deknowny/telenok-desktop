@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QSystemTrayIcon>
 #include <QtGui/QDesktopServices>
+#include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QProcess>
 
@@ -352,8 +353,7 @@ bool GenerateDesktopFile(
 
 	if (!Core::UpdaterDisabled()) {
 		DEBUG_LOG(("App Info: removing old .desktop files"));
-		QFile::remove(u"%1telegram.desktop"_q.arg(targetPath));
-		QFile::remove(u"%1telegramdesktop.desktop"_q.arg(targetPath));
+		// Telenok: telegram.desktop there is the official app's.
 
 		const auto appimagePath = u"file://%1%2"_q.arg(
 			cExeDir(),
@@ -492,7 +492,6 @@ void InstallLauncher() {
 
 	const auto icon = appIcons + ApplicationIconName() + u".png"_q;
 	QFile::remove(icon);
-	QFile::remove(icons + u"telegram.png"_q);
 	if (QFile::copy(u":/gui/art/logo_256.png"_q, icon)) {
 		DEBUG_LOG(("App Info: Icon copied to '%1'").arg(icon));
 	}
@@ -587,6 +586,17 @@ namespace Platform {
 
 void SetApplicationIcon(const QIcon &icon) {
 	QApplication::setWindowIcon(icon);
+}
+
+bool OpenedByAnotherApp(const base::Platform::UrlSchemeDescriptor &d) {
+	auto info = Gio::AppInfo::get_default_for_type(
+		"x-scheme-handler/" + d.protocol.toStdString(),
+		true);
+	if (!info) {
+		return false;
+	}
+	const auto line = std::string(info.get_commandline());
+	return !QString::fromStdString(line).contains(d.executable);
 }
 
 QString SingleInstanceLocalServerName(const QString &hash) {
@@ -730,10 +740,77 @@ QString psAppDataPath() {
 	return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + '/';
 }
 
+// Telenok: GLib leaves a removed app in the list as the default one.
+static void RemoveFromDefaultApps(const QList<QByteArray> &ids) {
+	const auto path = QStandardPaths::writableLocation(
+		QStandardPaths::GenericConfigLocation) + u"/mimeapps.list"_q;
+	auto file = QFile(path);
+	if (ids.isEmpty() || !file.open(QIODevice::ReadOnly)) {
+		return;
+	}
+	const auto lines = file.readAll().split('\n');
+	file.close();
+
+	auto result = QList<QByteArray>();
+	auto defaults = false;
+	for (const auto &line : lines) {
+		const auto trimmed = line.trimmed();
+		if (trimmed.startsWith('[')) {
+			defaults = (trimmed == "[Default Applications]");
+		}
+		const auto equals = line.indexOf('=');
+		if (!defaults || trimmed.startsWith('#') || equals < 0) {
+			result.push_back(line);
+			continue;
+		}
+		auto ours = false;
+		auto left = QList<QByteArray>();
+		for (const auto &app : line.mid(equals + 1).split(';')) {
+			const auto id = app.trimmed();
+			if (ids.contains(id)) {
+				ours = true;
+			} else if (!id.isEmpty()) {
+				left.push_back(id);
+			}
+		}
+		if (!ours) {
+			result.push_back(line);
+		} else if (!left.isEmpty()) {
+			result.push_back(line.left(equals + 1) + left.join(';'));
+		}
+	}
+	if (result == lines) {
+		return;
+	}
+	auto save = QSaveFile(path);
+	if (save.open(QIODevice::WriteOnly)) {
+		save.write(result.join('\n'));
+		save.commit();
+	}
+}
+
 void psDoCleanup() {
 	try {
+		auto ids = QList<QByteArray>();
 		Platform::AutostartToggle(false);
 		psSendToMenu(false, true);
+		for (const auto &descriptor : Core::Application::UrlSchemes()) {
+			base::Platform::UnregisterUrlScheme(descriptor);
+			// Telenok: and the menu's file with its place in the list of
+			// apps for links, or the app would open them when it is back.
+			auto apps = Gio::AppInfo::get_recommended_for_type(
+				"x-scheme-handler/" + descriptor.protocol.toStdString());
+			for (auto &app : apps) {
+				const auto line = std::string(app.get_commandline());
+				if (QString::fromStdString(line).contains(
+						descriptor.executable)) {
+					ids.push_back(QByteArray::fromStdString(
+						std::string(app.get_id())));
+					app.delete_();
+				}
+			}
+		}
+		RemoveFromDefaultApps(ids);
 	} catch (...) {
 	}
 }

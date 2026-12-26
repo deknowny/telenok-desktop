@@ -15,7 +15,7 @@ class QNetworkAccessManager;
 namespace Telenok::Feed {
 
 // Telenok's own thread of a server post on the guest's screen and in the
-// demo (with an account comments are Telegram's own, OD-340): the post
+// demo (with an account comments are Telegram's own): the post
 // on top, the comments as a tree with the commenters' photos, the field
 // when the server lets the reader write. A comment's menu: «Ответить»,
 // «Удалить» (one's own), «Скрыть» (the post's author), «Пожаловаться».

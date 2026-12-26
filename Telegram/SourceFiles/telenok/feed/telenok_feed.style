@@ -17,11 +17,6 @@ telenokFeedTitle: FlatLabel(defaultFlatLabel) {
 }
 telenokFeedTitleLeft: 18px;
 telenokFeedTitleTop: 17px;
-telenokFeedTabs: SettingsSlider(defaultTabsSlider) {
-	height: topBarHeight;
-	barTop: 50px;
-	labelTop: 18px;
-}
 telenokFeedTabsSkip: 16px;
 telenokFeedWeek: FlatLabel(defaultFlatLabel) {
 	textFg: windowSubTextFg;
@@ -208,14 +203,14 @@ telenokCardArrow: icon {{ "history_comments_open", msgInServiceFg }};
 telenokCardEyeIcon: icon {{ "history_views", msgInDateFg }};
 
 // The header: «Новое / Подписки / Мои» as iOS's capsule, the compose button.
-telenokHeaderHeight: 54px;
+telenokHeaderHeight: topBarHeight;
 telenokFeedRefresh: IconButton(defaultIconButton) {
 	width: 52px;
-	height: 54px;
+	height: topBarHeight;
 	icon: icon {{ "menu/restore", menuIconFg }};
 	iconOver: icon {{ "menu/restore", menuIconFgOver }};
-	iconPosition: point(14px, 15px);
-	rippleAreaPosition: point(5px, 6px);
+	iconPosition: point(14px, 11px);
+	rippleAreaPosition: point(5px, 2px);
 	rippleAreaSize: 42px;
 	ripple: RippleAnimation(defaultRippleAnimation) {
 		color: windowBgOver;

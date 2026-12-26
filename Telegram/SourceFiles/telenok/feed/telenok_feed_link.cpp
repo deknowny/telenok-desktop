@@ -43,7 +43,7 @@ std::vector<not_null<ChannelData*>> FollowedChannels(
 }
 
 void ForgetServerData(not_null<Main::Session*> session) {
-	// Written by the builds before OD-340: what waited for the server (the
+	// Written by the first builds: what waited for the server (the
 	// reader's signals), the token and the profile.
 	const auto keys = {
 		"telenok_feed_token",

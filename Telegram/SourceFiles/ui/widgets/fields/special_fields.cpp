@@ -81,7 +81,8 @@ void CountryCodeInput::correctValue(
 			_selected,
 			[](const QString &full) {
 				return Countries::Instance().validPhoneCode(full);
-			});
+			},
+			_countryChosen);
 		// An undo selects the text it brings back without telling of it.
 		_selected = int(selectedText().size());
 		if (fields) {

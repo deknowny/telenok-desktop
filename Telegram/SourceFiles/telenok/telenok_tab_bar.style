@@ -6,20 +6,21 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 using "ui/basic.style";
 
-// The measures of the iPhone's capsule (TelenokStyle.swift).
+telenokTabBarHeight: 44px;
 telenokTabBarInset: 4px;
-telenokTabBarKey: 56px;
+telenokTabBarKey: 44px;
 telenokTabBarGap: 4px;
-telenokTabBarMargin: 8px;
-telenokTabBarTextLeft: 4px;
-telenokTabBarTextSkip: 8px;
-telenokTabBarFont: font(16px semibold);
-telenokTabBarFontMin: 12px;
-telenokTabBarBadgeFont: font(13px bold);
-telenokTabBarBadgeHeight: 22px;
-telenokTabBarBadgePadding: 7px;
-telenokTabBarBadgeSkip: 6px;
-telenokTabBarBadgeShift: point(4px, -2px);
-telenokTabBarShadow: 34px;
+telenokTabBarMargin: 10px;
+telenokTabBarTextLeft: 12px;
+telenokTabBarTextRight: 13px;
+telenokTabBarTextSkip: 7px;
+telenokTabBarBadgeFont: font(12px bold);
+telenokTabBarBadgeHeight: 18px;
+telenokTabBarBadgePadding: 6px;
+telenokTabBarBadgeShift: point(2px, -2px);
+telenokTabBarUserpic: 28px;
+telenokTabBarShadow: 36px;
+// Where the list starts to go out, from the bottom.
+telenokTabBarFade: 104px;
 telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
 telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};

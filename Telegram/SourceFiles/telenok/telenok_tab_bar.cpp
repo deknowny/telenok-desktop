@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "lang/lang_tag.h"
 #include "main/main_session.h"
+#include "telenok/telenok_look.h"
 #include "ui/abstract_button.h"
 #include "ui/painter.h"
 #include "ui/rp_widget.h"
@@ -31,7 +32,8 @@ constexpr auto kCallsHiddenPref = "telenok_tab_bar_calls_hidden";
 
 [[nodiscard]] rpl::variable<bool> &TelegramBarVariable() {
 	static auto result = rpl::variable<bool>(
-		Core::App().settings().readPref<bool>(kTelegramBarPref));
+		TelegramLook()
+			|| Core::App().settings().readPref<bool>(kTelegramBarPref));
 	return result;
 }
 
@@ -52,19 +54,13 @@ constexpr auto kCallsHiddenPref = "telenok_tab_bar_calls_hidden";
 	return color;
 }
 
-// Black at 4%, blur 20, one point down. That is five steps of 1/255 at the
-// most, so each step is a shape of its own.
-void PaintShadow(QPainter &p, QRect capsule) {
-	const auto shift = style::ConvertScale(1);
-	p.setPen(Qt::NoPen);
-	p.setBrush(QColor(0, 0, 0, 1));
-	for (const auto distance : { 3, 8, 14, 21, 33 }) {
-		const auto extend = style::ConvertScale(distance);
-		const auto rect = capsule.translated(0, shift).marginsAdded(
-			{ extend, extend, extend, extend });
-		const auto radius = rect.height() / 2.;
-		p.drawRoundedRect(rect, radius, radius);
-	}
+// A soft shadow of the background's own color: its hue is kept, so it is
+// neither black nor grey.
+[[nodiscard]] QColor ShadowColor(QColor bg, QColor accent, bool light) {
+	const auto hue = (bg.hslHue() >= 0) ? bg.hslHue() : accent.hslHue();
+	return light
+		? QColor::fromHsl(std::max(hue, 0), 72, 95)
+		: QColor::fromHsl(std::max(hue, 0), 72, 12);
 }
 
 } // namespace
@@ -174,6 +170,13 @@ int TabBar::place(QRect area, bool shown) {
 		: (_mouse->height() + 2 * st::telenokTabBarMargin);
 }
 
+void TabBar::setFade(float64 value) {
+	if (_fade != value) {
+		_fade = value;
+		_plate->update();
+	}
+}
+
 void TabBar::refreshBadge() {
 	const auto owner = &_controller->session().data();
 	const auto count = owner->unreadBadge();
@@ -194,15 +197,14 @@ int TabBar::badgeWidth() const {
 			+ 2 * st::telenokTabBarBadgePadding));
 }
 
-// As on the iPhone: when it is narrow the gaps close first, then the title
-// gets smaller, then the selected tab shows its icon alone.
+// When it is narrow the gaps close first, then the selected tab shows its
+// icon alone.
 TabBar::Layout TabBar::computeLayout(int available) const {
-	const auto inset = st::telenokTabBarInset;
-	const auto key = st::telenokTabBarKey;
-	const auto icon = st::telenokTabBarChats.width();
+	const auto inset = int(st::telenokTabBarInset);
+	const auto key = int(st::telenokTabBarKey);
 	const auto maxWidth = available - 2 * st::telenokTabBarMargin;
 
-	auto result = Layout{ .font = st::telenokTabBarFont, .expanded = true };
+	auto result = Layout{ .expanded = true };
 	if (TabBarCalls()) {
 		result.keys.push_back({ .tab = Tab::Calls });
 	}
@@ -213,17 +215,16 @@ TabBar::Layout TabBar::computeLayout(int available) const {
 	auto gap = int(st::telenokTabBarGap);
 	auto selected = 0;
 	const auto count = [&] {
-		const auto lead = (key - icon) / 2 + st::telenokTabBarTextLeft;
 		selected = !result.expanded
 			? key
-			: (lead
-				+ icon
+			: (st::telenokTabBarTextLeft
+				+ st::telenokTabBarChats.width()
 				+ st::telenokTabBarTextSkip
-				+ result.font->width(chatsTitle())
+				+ st::semiboldFont->width(chatsTitle())
 				+ (_badge.isEmpty()
 					? 0
-					: (st::telenokTabBarBadgeSkip + badgeWidth()))
-				+ lead);
+					: (st::telenokTabBarTextSkip + badgeWidth()))
+				+ st::telenokTabBarTextRight);
 		result.width = 2 * inset + selected + others * (key + gap);
 	};
 	count();
@@ -231,25 +232,18 @@ TabBar::Layout TabBar::computeLayout(int available) const {
 		gap = 0;
 		count();
 	}
-	while (result.width > maxWidth && result.expanded) {
-		const auto size = result.font->size() - 1;
-		if (size >= st::telenokTabBarFontMin) {
-			result.font = style::font(
-				size,
-				result.font->flags(),
-				result.font->family());
-		} else {
-			result.expanded = false;
-		}
+	if (result.width > maxWidth) {
+		result.expanded = false;
 		count();
 	}
 	if (result.width > maxWidth) {
 		return {};
 	}
-	auto left = int(inset);
+	const auto height = st::telenokTabBarHeight - 2 * inset;
+	auto left = inset;
 	for (auto &one : result.keys) {
 		const auto width = (one.tab == Tab::Chats) ? selected : key;
-		one.rect = QRect(left, inset, width, key);
+		one.rect = QRect(left, inset, width, height);
 		left += width + gap;
 	}
 	return result;
@@ -262,16 +256,18 @@ void TabBar::relayout() {
 		_mouse->hide();
 		return;
 	}
-	const auto height = st::telenokTabBarKey + 2 * st::telenokTabBarInset;
-	const auto capsule = QRect(
+	const auto height = int(st::telenokTabBarHeight);
+	const auto fade = int(st::telenokTabBarFade);
+	_mouse->setGeometry(
 		_area.x() + (_area.width() - _layout.width) / 2,
 		_area.y() + _area.height() - st::telenokTabBarMargin - height,
 		_layout.width,
 		height);
-	const auto extend = int(st::telenokTabBarShadow);
-	_mouse->setGeometry(capsule);
-	_plate->setGeometry(capsule.marginsAdded(
-		{ extend, extend, extend, extend }));
+	_plate->setGeometry(
+		_area.x(),
+		_area.y() + _area.height() - fade,
+		_area.width(),
+		fade);
 
 	_calls->setVisible(_layout.keys.front().tab == Tab::Calls);
 	for (const auto &key : _layout.keys) {
@@ -287,59 +283,136 @@ void TabBar::relayout() {
 	_plate->update();
 }
 
+// Two shadows of a capsule, a wide one and one close to its edge, counted by
+// the distance to it: the edge of a blurred shape is an error function.
+void TabBar::prepareShadow(QSize capsule, QColor color, bool light) {
+	const auto ratio = style::DevicePixelRatio();
+	if (_shadowSize == capsule
+		&& _shadowColor == color
+		&& _shadow.devicePixelRatio() == ratio) {
+		return;
+	}
+	_shadowSize = capsule;
+	_shadowColor = color;
+
+	struct Part {
+		float64 opacity = 0.;
+		float64 sigma = 0.;
+		float64 shift = 0.;
+	};
+	const auto scale = style::ConvertScale(100) / 100. * ratio;
+	const auto parts = std::array<Part, 2>{ {
+		{ light ? 0.20 : 0.62, 10. * scale, 6. * scale },
+		{ light ? 0.12 : 0.45, 2. * scale, 1. * scale },
+	} };
+	const auto extend = int(st::telenokTabBarShadow) * ratio;
+	const auto size = capsule * ratio + QSize(2 * extend, 2 * extend);
+	const auto radius = capsule.height() * ratio / 2.;
+	const auto from = extend + radius;
+	const auto till = size.width() - extend - radius;
+
+	_shadow = QImage(size, QImage::Format_ARGB32_Premultiplied);
+	_shadow.setDevicePixelRatio(ratio);
+	for (auto y = 0; y != size.height(); ++y) {
+		const auto line = reinterpret_cast<QRgb*>(_shadow.scanLine(y));
+		for (auto x = 0; x != size.width(); ++x) {
+			auto clear = 1.;
+			for (const auto &part : parts) {
+				const auto dx = (x + 0.5)
+					- std::clamp(x + 0.5, from, std::max(from, till));
+				const auto dy = (y + 0.5) - from - part.shift;
+				const auto distance = std::sqrt(dx * dx + dy * dy) - radius;
+				clear *= 1. - part.opacity * 0.5 * std::erfc(
+					distance / (part.sigma * std::sqrt(2.)));
+			}
+			// Nothing is left at the edge of the image.
+			const auto edge = std::min({
+				x + 0.5,
+				y + 0.5,
+				size.width() - x - 0.5,
+				size.height() - y - 0.5,
+			}) / (8. * scale);
+			const auto alpha = (1. - clear) * std::min(edge, 1.);
+			line[x] = qPremultiply(qRgba(
+				color.red(),
+				color.green(),
+				color.blue(),
+				int(base::SafeRound(alpha * 255))));
+		}
+	}
+}
+
 void TabBar::paint(QPainter &p) {
 	if (_layout.keys.empty()) {
 		return;
 	}
 	auto hq = PainterHighQualityEnabler(p);
-	const auto extend = int(st::telenokTabBarShadow);
+	const auto bg = st::dialogsBg->c;
+	const auto light = IsLight(bg);
+	const auto accent = st::windowActiveTextFg->c;
+	if (_fade > 0.) {
+		auto gradient = QLinearGradient(0, 0, 0, _plate->height());
+		gradient.setStops({
+			{ 0., WithAlpha(bg, 0.) },
+			{ 0.26, WithAlpha(bg, 0.34 * _fade) },
+			{ 0.5, WithAlpha(bg, 0.78 * _fade) },
+			{ 0.72, WithAlpha(bg, 0.95 * _fade) },
+			{ 0.92, WithAlpha(bg, _fade) },
+			{ 1., WithAlpha(bg, _fade) },
+		});
+		p.fillRect(_plate->rect(), gradient);
+	}
+
+	p.translate(_mouse->pos() - _plate->pos());
 	const auto capsule = QRect(QPoint(), _mouse->size());
-	p.translate(extend, extend);
+	prepareShadow(capsule.size(), ShadowColor(bg, accent, light), light);
+	const auto extend = int(st::telenokTabBarShadow);
+	p.drawImage(-extend, -extend, _shadow);
 
-	PaintShadow(p, capsule);
-
-	// The iPhone's color of the pinned chats: the themes give it to the search
-	// field here, and it differs from a chat under the mouse.
-	const auto plate = st::filterInputInactiveBg->c;
-	const auto light = IsLight(plate);
+	// The search field has this color in the dark themes: it is lighter than
+	// the list. In the light ones the lightest is the window itself.
 	const auto line = 1. / style::DevicePixelRatio();
 	const auto rim = QRectF(capsule).marginsRemoved(
 		{ line / 2., line / 2., line / 2., line / 2. });
 	const auto radius = rim.height() / 2.;
 	p.setPen(Qt::NoPen);
-	p.setBrush(plate);
+	p.setBrush(light ? st::windowBg->c : st::filterInputInactiveBg->c);
 	p.drawRoundedRect(capsule, capsule.height() / 2., capsule.height() / 2.);
 	p.setPen(QPen(
-		light ? WithAlpha(Qt::black, 0.06) : WithAlpha(Qt::white, 0.07),
+		(light
+			? WithAlpha(ShadowColor(bg, accent, light), 0.16)
+			: WithAlpha(Qt::white, 0.055)),
 		line));
 	p.setBrush(Qt::NoBrush);
 	p.drawRoundedRect(rim, radius, radius);
 
-	const auto accent = st::windowActiveTextFg->c;
 	for (const auto &key : _layout.keys) {
 		switch (key.tab) {
-		case Tab::Calls: {
-			const auto &icon = st::telenokTabBarCalls;
-			p.setOpacity(_calls->isOver() ? 1. : 0.85);
-			icon.paintInCenter(p, key.rect, st::windowFg->c);
-			p.setOpacity(1.);
-		} break;
+		case Tab::Calls:
+			st::telenokTabBarCalls.paintInCenter(
+				p,
+				key.rect,
+				(_calls->isOver()
+					? st::dialogsMenuIconFgOver
+					: st::dialogsMenuIconFg)->c);
+			break;
 		case Tab::Chats: {
 			p.setPen(Qt::NoPen);
-			p.setBrush(WithAlpha(accent, light ? 0.10 : 0.14));
+			p.setBrush(WithAlpha(accent, _chats->isOver() ? 0.16 : 0.11));
 			const auto round = key.rect.height() / 2.;
 			p.drawRoundedRect(key.rect, round, round);
 			paintChats(p, key.rect, accent);
 		} break;
-		case Tab::Profile:
+		case Tab::Profile: {
+			const auto size = int(st::telenokTabBarUserpic);
 			_controller->session().user()->paintUserpic(
 				p,
 				_userpic,
-				key.rect.x(),
-				key.rect.y(),
-				key.rect.width(),
+				key.rect.x() + (key.rect.width() - size) / 2,
+				key.rect.y() + (key.rect.height() - size) / 2,
+				size,
 				true);
-			break;
+		} break;
 		}
 	}
 }
@@ -359,10 +432,8 @@ void TabBar::paintChats(QPainter &p, QRect rect, QColor accent) {
 		}
 		return;
 	}
-	const auto &font = _layout.font;
-	auto left = rect.x()
-		+ (rect.height() - icon.width()) / 2
-		+ st::telenokTabBarTextLeft;
+	const auto &font = st::semiboldFont;
+	auto left = rect.x() + st::telenokTabBarTextLeft;
 	icon.paint(
 		p,
 		left,
@@ -378,7 +449,7 @@ void TabBar::paintChats(QPainter &p, QRect rect, QColor accent) {
 		left,
 		rect.y() + (rect.height() - font->height) / 2 + font->ascent,
 		title);
-	left += font->width(title) + st::telenokTabBarBadgeSkip;
+	left += font->width(title) + st::telenokTabBarTextSkip;
 
 	if (!_badge.isEmpty()) {
 		const auto height = int(st::telenokTabBarBadgeHeight);
@@ -391,19 +462,12 @@ void TabBar::paintChats(QPainter &p, QRect rect, QColor accent) {
 }
 
 void TabBar::paintBadge(QPainter &p, QRect rect) {
-	// As on iPhone: always the accent, also when all the chats are muted, and
-	// the count reads on it by its lightness.
-	const auto accent = st::windowActiveTextFg->c;
-	const auto light = (0.299 * accent.redF()
-		+ 0.587 * accent.greenF()
-		+ 0.114 * accent.blueF()) > 0.6;
-	const auto &font = st::telenokTabBarBadgeFont;
 	const auto radius = rect.height() / 2.;
 	p.setPen(Qt::NoPen);
-	p.setBrush(accent);
+	p.setBrush(st::dialogsUnreadBg);
 	p.drawRoundedRect(rect, radius, radius);
-	p.setFont(font);
-	p.setPen(light ? Qt::black : Qt::white);
+	p.setFont(st::telenokTabBarBadgeFont);
+	p.setPen(st::dialogsUnreadFg);
 	p.drawText(rect, _badge, style::al_center);
 }
 

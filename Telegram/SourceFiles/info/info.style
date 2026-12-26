@@ -116,18 +116,18 @@ infoLayerMediaSearch: SearchFieldRow(infoMediaSearch) {
 	fieldCancelSkip: 46px;
 }
 infoTopBarSearchRow: SearchFieldRow(infoLayerMediaSearch) {
-	height: 52px;
-	padding: margins(0px, 12px, 8px, 10px);
+	height: 46px;
+	padding: margins(0px, 9px, 8px, 7px);
 	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
 		width: 51px;
-		height: 52px;
+		height: 46px;
 		cross: CrossAnimation {
 			size: 42px;
 			skip: 14px;
 			stroke: 1.5;
 			minScale: 0.3;
 		}
-		crossPosition: point(1px, 6px);
+		crossPosition: point(1px, 2px);
 	}
 }
 
@@ -135,7 +135,7 @@ infoSlideDuration: 0;
 
 infoTopBarBackIcon: icon {{ "info/info_back", boxTitleCloseFg }};
 infoTopBarBackIconOver: icon {{ "info/info_back", boxTitleCloseFgOver }};
-infoTopBarHeight: 54px;
+infoTopBarHeight: 46px;
 infoTopBarBack: IconButton(defaultIconButton) {
 	width: 60px;
 	height: infoTopBarHeight;
@@ -144,7 +144,7 @@ infoTopBarBack: IconButton(defaultIconButton) {
 	iconOver: infoTopBarBackIconOver;
 	iconPosition: point(11px, -1px);
 
-	rippleAreaPosition: point(6px, 6px);
+	rippleAreaPosition: point(6px, 2px);
 	rippleAreaSize: 42px;
 	ripple: defaultRippleAnimationBgOver;
 }
@@ -163,7 +163,7 @@ infoTopBarMediaCancel: IconButton(infoTopBarBack) {
 infoTopBarClose: IconButton(infoTopBarMediaCancel) {
 	width: 48px;
 	iconPosition: point(5px, -1px);
-	rippleAreaPosition: point(0px, 6px);
+	rippleAreaPosition: point(0px, 2px);
 }
 infoTopBarSearch: IconButton(infoTopBarBack) {
 	width: 56px;
@@ -175,7 +175,7 @@ infoTopBarMenu: IconButton(infoTopBarBack) {
 	icon: icon {{ "title_menu_dots", boxTitleCloseFg }};
 	iconOver: icon {{ "title_menu_dots", boxTitleCloseFgOver }};
 	iconPosition: point(18px, -1px);
-	rippleAreaPosition: point(1px, 6px);
+	rippleAreaPosition: point(1px, 2px);
 }
 infoTopBarMenuActive: icon {{ "title_menu_dots", windowActiveTextFg, point(0px, 0px) }};
 infoTopBarCall: IconButton(infoTopBarMenu) {
@@ -183,14 +183,14 @@ infoTopBarCall: IconButton(infoTopBarMenu) {
 	icon: icon {{ "top_bar_call", boxTitleCloseFg }};
 	iconOver: icon {{ "top_bar_call", boxTitleCloseFgOver }};
 	iconPosition: point(5px, -1px);
-	rippleAreaPosition: point(0px, 6px);
+	rippleAreaPosition: point(0px, 2px);
 }
 infoTopBarQr: IconButton(infoTopBarMenu) {
 	width: 48px;
 	icon: icon {{ "menu/qr_code", boxTitleCloseFg }};
 	iconOver: icon {{ "menu/qr_code", boxTitleCloseFgOver }};
 	iconPosition: point(8px, -1px);
-	rippleAreaPosition: point(0px, 6px);
+	rippleAreaPosition: point(0px, 2px);
 }
 infoTopBarKeysLegend: IconButton(infoTopBarQr) {
 	icon: icon {{ "menu/faq", boxTitleCloseFg }};
@@ -201,7 +201,7 @@ infoTopBarForward: IconButton(infoTopBarBack) {
 	icon: icon {{ "info/info_media_forward", boxTitleCloseFg }};
 	iconOver: icon {{ "info/info_media_forward", boxTitleCloseFgOver }};
 	iconPosition: point(10px, -1px);
-	rippleAreaPosition: point(1px, 6px);
+	rippleAreaPosition: point(1px, 2px);
 }
 infoTopBarDelete: IconButton(infoTopBarForward) {
 	icon: icon {{ "info/info_media_delete", boxTitleCloseFg }};
@@ -227,16 +227,16 @@ infoTopBar: InfoTopBar {
 	height: infoTopBarHeight;
 	back: infoTopBarBack;
 	title: infoTopBarTitle;
-	titlePosition: point(24px, 17px);
+	titlePosition: point(24px, 13px);
 	titleWithSubtitle: FlatLabel(infoTopBarTitle) {
 		style: semiboldTextStyle;
 	}
-	titleWithSubtitlePosition: point(16px, 8px);
+	titleWithSubtitlePosition: point(16px, 5px);
 	subtitle: FlatLabel(defaultFlatLabel) {
 		textFg: windowSubTextFg;
 		maxHeight: 20px;
 	}
-	subtitlePosition: point(16px, 28px);
+	subtitlePosition: point(16px, 23px);
 	badge: FlatLabel(defaultFlatLabel) {
 		textFg: windowSubTextFg;
 	}
@@ -335,6 +335,21 @@ infoLayerTopBarUnpinStories: IconButton(infoLayerTopBarForward) {
 	icon: icon {{ "menu/unpin", boxTitleCloseFg }};
 	iconOver: icon {{ "menu/unpin", boxTitleCloseFgOver }};
 }
+infoLayerTopBarSearchRow: SearchFieldRow(infoTopBarSearchRow) {
+	height: infoLayerTopBarHeight;
+	padding: margins(0px, 14px, 8px, 12px);
+	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
+		width: 51px;
+		height: infoLayerTopBarHeight;
+		cross: CrossAnimation {
+			size: 42px;
+			skip: 14px;
+			stroke: 1.5;
+			minScale: 0.3;
+		}
+		crossPosition: point(1px, 7px);
+	}
+}
 infoLayerTopBar: InfoTopBar(infoTopBar) {
 	height: infoLayerTopBarHeight;
 	back: infoLayerTopBarBack;
@@ -351,15 +366,15 @@ infoLayerTopBar: InfoTopBar(infoTopBar) {
 	storiesArchive: infoLayerTopBarArchiveStories;
 	storiesPin: infoLayerTopBarPinStories;
 	storiesUnpin: infoLayerTopBarUnpinStories;
-	search: infoTopBarSearch;
-	searchRow: infoTopBarSearchRow;
+	search: infoLayerTopBarSearch;
+	searchRow: infoLayerTopBarSearchRow;
 	radius: boxRadius;
 }
 
 infoLayerTopBarMenuPosition: point(48px, 37px);
 
 
-infoProfileTopBarHeightMax: 180px + infoLayerTopBarHeight;
+infoProfileTopBarHeightMax: 180px + infoTopBarHeight;
 
 infoProfileBirthdayConfettiSize: 360px;
 infoProfileBirthdayDigitSize: 64px;
@@ -381,7 +396,7 @@ infoProfileTopBarActionButtonTextPadding: 4px;
 infoProfileTopBarActionButtonsPadding: margins(18px, 0px, 18px, 16px);
 infoProfileTopBarActionButtonsHeight: infoProfileTopBarActionButtonSize + infoProfileTopBarActionButtonsPadding.topBottom;
 
-infoProfileTopBarStep2: infoProfileTopBarHeightMax - infoLayerTopBarHeight;
+infoProfileTopBarStep2: infoProfileTopBarHeightMax - infoTopBarHeight;
 infoProfileTopBarStep1: infoProfileTopBarStep2 - infoProfileTopBarActionButtonsHeight;
 
 infoProfileTopBarNoActionsHeightMax: infoProfileTopBarHeightMax - infoProfileTopBarActionButtonSize;
@@ -897,11 +912,11 @@ editPeerUsernameFieldMargins: margins(22px, 0px, 22px, 0px);
 historyTopBarBack: IconButton(infoTopBarBack) {
 	width: 52px;
 }
-topBarHeight: 54px;
-topBarMenuPosition: point(-6px, 45px);
+topBarHeight: 46px;
+topBarMenuPosition: point(-6px, 41px);
 topBarMenuGroupCallSkip: 20px;
 topBarBack: icon {{ "title_back", lightButtonFg }};
-topBarArrowPadding: margins(39px, 8px, 17px, 8px);
+topBarArrowPadding: margins(39px, 5px, 17px, 5px);
 topBarNameRightPadding: 3px;
 topBarClearButton: RoundButton(defaultLightButton) {
 	width: -18px;
@@ -912,9 +927,9 @@ topBarSearch: IconButton {
 
 	icon: icon {{ "top_bar_search", menuIconFg }};
 	iconOver: icon {{ "top_bar_search", menuIconFgOver }};
-	iconPosition: point(4px, 11px);
+	iconPosition: point(4px, 7px);
 
-	rippleAreaPosition: point(0px, 7px);
+	rippleAreaPosition: point(0px, 3px);
 	rippleAreaSize: 40px;
 	ripple: defaultRippleAnimationBgOver;
 }
@@ -923,7 +938,7 @@ topBarCloseChoose: IconButton(topBarSearch) {
 	icon: icon {{ "info/info_close", boxTitleCloseFg }};
 	iconOver: icon {{ "info/info_close", boxTitleCloseFgOver }};
 	iconPosition: point(10px, -1px);
-	rippleAreaPosition: point(7px, 7px);
+	rippleAreaPosition: point(7px, 3px);
 }
 topBarSkip: -5px;
 topBarCallSkip: -1px;
@@ -932,9 +947,9 @@ topBarMenuToggle: IconButton(topBarSearch) {
 
 	icon: menuToggleIcon;
 	iconOver: menuToggleIconOver;
-	iconPosition: point(16px, 17px);
+	iconPosition: point(16px, 13px);
 
-	rippleAreaPosition: point(0px, 7px);
+	rippleAreaPosition: point(0px, 3px);
 }
 topBarCall: IconButton(topBarSearch) {
 	icon: icon {{ "top_bar_call", menuIconFg }};
@@ -943,7 +958,7 @@ topBarCall: IconButton(topBarSearch) {
 topBarGroupCall: IconButton(topBarSearch) {
 	icon: icon {{ "top_bar_group_call", menuIconFg }};
 	iconOver: icon {{ "top_bar_group_call", menuIconFgOver }};
-	iconPosition: point(4px, 12px);
+	iconPosition: point(4px, 8px);
 }
 topBarInfo: IconButton(topBarSearch) {
 	icon: icon {{ "top_bar_profile", menuIconFg }};
@@ -954,7 +969,7 @@ topBarActionSkip: 10px;
 topBarActionButtonLargeRadius: 8px;
 
 topBarInfoButtonSize: size(52px, topBarHeight);
-topBarInfoButtonInnerSize: 42px;
+topBarInfoButtonInnerSize: 36px;
 topBarInfoButtonInnerPosition: point(2px, -1px);
 topBarInfoButton: UserpicButton(defaultUserpicButton) {
 	size: topBarInfoButtonSize;
@@ -963,7 +978,7 @@ topBarInfoButton: UserpicButton(defaultUserpicButton) {
 }
 topBarCommunityInfoButton: UserpicButton(topBarInfoButton) {
 	size: size(44px, topBarHeight);
-	photoSize: 34px;
+	photoSize: 32px;
 }
 topBarConnectingPosition: point(2px, 5px);
 topBarConnectingSkip: 6px;

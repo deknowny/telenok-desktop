@@ -3,7 +3,8 @@ name: Telenok Windows sign-in.
 # A sign-in by phone number and code in a stored Windows build: the app itself
 # with mthell inside, a server of the stand in the place of Telegram. No
 # account. The build must not become an artifact: only screenshots and the
-# result do.
+# result do. Every build is checked through its installer; the installer of the
+# build itself goes where the build is, into the private repository.
 
 on:
   push:
@@ -22,9 +23,9 @@ env:
 
 jobs:
   enter:
-    name: Number, code, chats
+    name: Installer, number, code, chats
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
 
@@ -42,12 +43,19 @@ jobs:
           git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
           cd "$RUNNER_TEMP/build"
           if [ ! -f Telenok.exe ]; then cat Telenok.exe.part-* > Telenok.exe; fi
-          grep ' \*\?Telenok.exe$' SHA256SUMS | sha256sum -c -
+          grep ' \*\?\(Telenok\|Updater\).exe$' SHA256SUMS | sha256sum -c -
+          [ -f Updater.exe ] || { echo '::error::The build has no Updater.exe'; exit 1; }
           cat COMMIT
 
       - name: Tools.
         shell: bash
-        run: python -m pip install -q cryptography==46.0.3 pillow pywinauto
+        run: |
+          set -euo pipefail
+          python -m pip install -q cryptography==46.0.3 pillow pywinauto
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$iscc" ] || choco install innosetup -y --no-progress
+          ls -l "$iscc"
+          echo "TELENOK_ISCC=$(cygpath -w "$iscc")" >> "$GITHUB_ENV"
 
       # Telegram's addresses are this machine's own; the app cannot leave it.
       - name: Telegram's addresses here, no way out for the app.
@@ -61,7 +69,9 @@ jobs:
               New-NetIPAddress -InterfaceIndex $loopback -IPAddress $one -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
           }
           Set-NetFirewallProfile -All -Enabled True -DefaultInboundAction Allow -DefaultOutboundAction Allow
-          New-NetFirewallRule -DisplayName 'Telenok stays here' -Direction Outbound -Action Block -Program "$env:RUNNER_TEMP\stand\Telenok.exe" | Out-Null
+          foreach ($app in "$env:RUNNER_TEMP\stand\Telenok.exe", "$env:APPDATA\Telenok\Telenok.exe") {
+              New-NetFirewallRule -DisplayName 'Telenok stays here' -Direction Outbound -Action Block -Program $app | Out-Null
+          }
           Start-Sleep 5
           Write-Host "$($addresses.Count) addresses"
 
@@ -77,3 +87,23 @@ jobs:
           path: win-enter\
           if-no-files-found: warn
           retention-days: 14
+
+      # The same installer, now with the app itself inside. Not signed yet.
+      - name: The installer to give away.
+        shell: bash
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*TelenokVersionStr = "\([0-9.]*\)".*/\1/p' Telegram/SourceFiles/core/version.h)"
+          mkdir -p "$RUNNER_TEMP/setup"
+          MSYS_NO_PATHCONV=1 "$TELENOK_ISCC" /Q "/DTelenokExe=$(cygpath -w "$RUNNER_TEMP/build/Telenok.exe")" \
+            "/DTelenokUpdater=$(cygpath -w "$RUNNER_TEMP/build/Updater.exe")" \
+            "/DTelenokVersion=$version" "/DTelenokOut=$(cygpath -w "$RUNNER_TEMP/setup")" 'Telegram\build\telenok-setup.iss'
+          cp "$RUNNER_TEMP/build/COMMIT" "$RUNNER_TEMP/setup/"
+          cd "$RUNNER_TEMP/setup"
+          sha256sum Telenok-setup-x64.exe > SHA256SUMS
+          ls -l
+          cat SHA256SUMS COMMIT
+          cd "$GITHUB_WORKSPACE"
+          .github/scripts/telenok-build-store.sh windows-setup "$RUNNER_TEMP/setup"

@@ -75,8 +75,8 @@ infoForumTopicIcon: ForumTopicIcon {
 	textTop: 4px;
 }
 
-dialogsUnreadFont: font(12px bold);
-dialogsUnreadHeight: 19px;
+dialogsUnreadFont: font(11px bold);
+dialogsUnreadHeight: 18px;
 dialogsUnreadPadding: 5px;
 
 dialogsRipple: RippleAnimation(defaultRippleAnimation) {
@@ -85,72 +85,75 @@ dialogsRipple: RippleAnimation(defaultRippleAnimation) {
 
 dialogsTextFont: normalFont;
 dialogsTextStyle: defaultTextStyle;
-dialogsDateFont: font(13px);
+dialogsDateFont: font(12px);
 dialogsDateSkip: 5px;
 
-dialogsRowHeight: 62px;
-dialogsFilterPadding: point(7px, 7px);
+dialogsRowHeight: 54px;
+// Telenok: a chat under the mouse and the open one, inside of the row.
+dialogsRowBgMargins: margins(6px, 2px, 6px, 2px);
+dialogsRowBgRadius: 9px;
+dialogsFilterPadding: point(7px, 3px);
 dialogsFilterSkip: 4px;
 
 defaultDialogRow: DialogRow {
 	height: dialogsRowHeight;
-	padding: margins(10px, 8px, 10px, 8px);
-	photoSize: 46px;
-	nameLeft: 68px;
-	nameTop: 10px;
-	textLeft: 68px;
-	textTop: 34px;
+	padding: margins(14px, 7px, 14px, 7px);
+	photoSize: 40px;
+	nameLeft: 66px;
+	nameTop: 8px;
+	textLeft: 66px;
+	textTop: 28px;
 }
 communityRequestableListItem: PeerListItem(defaultPeerListItem) {
-	height: dialogsRowHeight;            // == st::defaultDialogRow.height (62px)
-	photoSize: 46px;                     // == st::defaultDialogRow.photoSize
-	photoPosition: point(10px, 8px);     // == st::defaultDialogRow.padding left/top (10,8)
-	namePosition: point(68px, 10px);     // == st::defaultDialogRow.nameLeft / nameTop
-	statusPosition: point(68px, 34px);   // == st::defaultDialogRow.textLeft / textTop
+	height: dialogsRowHeight;            // == st::defaultDialogRow.height (54px)
+	photoSize: 40px;                     // == st::defaultDialogRow.photoSize
+	photoPosition: point(14px, 7px);     // == st::defaultDialogRow.padding left/top (14,7)
+	namePosition: point(66px, 8px);      // == st::defaultDialogRow.nameLeft / nameTop
+	statusPosition: point(66px, 28px);   // == st::defaultDialogRow.textLeft / textTop
 }
 communityRequestableList: PeerList(defaultPeerList) {
 	item: communityRequestableListItem;
 }
 taggedDialogRow: DialogRow(defaultDialogRow) {
-	height: 72px;
-	textTop: 30px;
-	tagTop: 52px;
+	height: 70px;
+	textTop: 28px;
+	tagTop: 50px;
 }
 forumDialogRow: DialogRow(defaultDialogRow) {
-	height: 80px;
-	textTop: 32px;
+	height: 76px;
+	textTop: 29px;
 	topicsSkip: 8px;
 	topicsSkipBig: 14px;
 	topicsHeight: 21px;
 }
 taggedForumDialogRow: DialogRow(forumDialogRow) {
-	height: 96px;
-	tagTop: 77px;
+	height: 92px;
+	tagTop: 73px;
 }
 communityInfoDialogRow: DialogRow(defaultDialogRow) {
-	padding: margins(22px, 8px, 18px, 8px);
-	nameLeft: 80px;
-	textLeft: 80px;
+	padding: margins(26px, 7px, 18px, 7px);
+	nameLeft: 78px;
+	textLeft: 78px;
 }
 communityInfoTaggedDialogRow: DialogRow(taggedDialogRow) {
-	padding: margins(22px, 8px, 18px, 8px);
-	nameLeft: 80px;
-	textLeft: 80px;
+	padding: margins(26px, 7px, 18px, 7px);
+	nameLeft: 78px;
+	textLeft: 78px;
 }
 communityInfoForumDialogRow: DialogRow(forumDialogRow) {
-	padding: margins(22px, 8px, 18px, 8px);
-	nameLeft: 80px;
-	textLeft: 80px;
+	padding: margins(26px, 7px, 18px, 7px);
+	nameLeft: 78px;
+	textLeft: 78px;
 }
 communityInfoTaggedForumDialogRow: DialogRow(taggedForumDialogRow) {
-	padding: margins(22px, 8px, 18px, 8px);
-	nameLeft: 80px;
-	textLeft: 80px;
+	padding: margins(26px, 7px, 18px, 7px);
+	nameLeft: 78px;
+	textLeft: 78px;
 }
 communityInfoRequestableListItem: PeerListItem(communityRequestableListItem) {
-	photoPosition: point(22px, 8px);     // == st::communityInfoDialogRow.padding left/top (22,8)
-	namePosition: point(80px, 10px);     // == st::communityInfoDialogRow.nameLeft / nameTop
-	statusPosition: point(80px, 34px);   // == st::communityInfoDialogRow.textLeft / textTop
+	photoPosition: point(26px, 7px);     // == st::communityInfoDialogRow.padding left/top (26,7)
+	namePosition: point(78px, 8px);      // == st::communityInfoDialogRow.nameLeft / nameTop
+	statusPosition: point(78px, 28px);   // == st::communityInfoDialogRow.textLeft / textTop
 }
 communityInfoRequestableList: PeerList(defaultPeerList) {
 	item: communityInfoRequestableListItem;
@@ -164,10 +167,10 @@ dialogRowOpenBot: DialogRightButton {
 		height: 20px;
 		textTop: 1px;
 	}
-	margin: margins(0px, 32px, 10px, 0px);
+	margin: margins(0px, 26px, 14px, 0px);
 }
 dialogRowOpenBotRecent: DialogRightButton(dialogRowOpenBot) {
-	margin: margins(0px, 32px, 16px, 0px);
+	margin: margins(0px, 26px, 16px, 0px);
 }
 dialogsTopBarRightButton: RoundButton(defaultActiveButton) {
 	width: -16px;
@@ -300,11 +303,11 @@ dialogsMenuToggle: IconButton {
 
 dialogsCalendar: IconButton {
 	width: 32px;
-	height: 35px;
+	height: 30px;
 
 	icon: icon {{ "dialogs/dialogs_calendar", dialogsMenuIconFg }};
 	iconOver: icon {{ "dialogs/dialogs_calendar", dialogsMenuIconFgOver }};
-	iconPosition: point(1px, 6px);
+	iconPosition: point(1px, 3px);
 }
 dialogsSearchFrom: IconButton(dialogsCalendar) {
 	width: 29px;
@@ -315,7 +318,7 @@ dialogsSearchFrom: IconButton(dialogsCalendar) {
 dialogsFilter: InputField(defaultInputField) {
 	textBg: filterInputInactiveBg;
 	textBgActive: filterInputActiveBg;
-	textMargins: margins(12px, 8px, 30px, 5px);
+	textMargins: margins(12px, 6px, 30px, 4px);
 
 	placeholderFg: placeholderFg;
 	placeholderFgActive: placeholderFgActive;
@@ -331,12 +334,12 @@ dialogsFilter: InputField(defaultInputField) {
 
 	border: 3px;
 	borderActive: 2px;
-	borderRadius: 18px;
+	borderRadius: 9px;
 	borderDenominator: 2;
 
 	style: defaultTextStyle;
 
-	heightMin: 35px;
+	heightMin: 30px;
 }
 dialogsCancelSearchInPeer: IconButton(dialogsMenuToggle) {
 	icon: icon {{ "dialogs/dialogs_cancel_search", dialogsMenuIconFg }};
@@ -346,12 +349,12 @@ dialogsCancelSearchInPeer: IconButton(dialogsMenuToggle) {
 	rippleAreaSize: 34px;
 }
 dialogsCancelSearch: CrossButton {
-	width: 35px;
-	height: 35px;
+	width: 30px;
+	height: 30px;
 
 	cross: CrossAnimation {
-		size: 35px;
-		skip: 12px;
+		size: 30px;
+		skip: 10px;
 		stroke: 1.5;
 		minScale: 0.3;
 	}
@@ -414,9 +417,9 @@ dialogsReceivedIcon: ThreeStateIcon {
 	active: icon {{ "dialogs/dialogs_received", dialogsSentIconFgActive, point(5px, 4px) }};
 }
 dialogsPinnedIcon: ThreeStateIcon {
-	icon: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMuted }};
-	over: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMutedOver }};
-	active: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMutedActive }};
+	icon: icon {{ "dialogs/dialogs_pinned", dialogsTextFg }};
+	over: icon {{ "dialogs/dialogs_pinned", dialogsTextFgOver }};
+	active: icon {{ "dialogs/dialogs_pinned", dialogsTextFgActive }};
 }
 
 dialogsVerifiedColors: VerifiedBadge {
@@ -595,9 +598,9 @@ dialogsUnreadMention: ThreeStateIcon {
 	active: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsNameFgActive }};
 }
 dialogsUnreadMentionMuted: ThreeStateIcon {
-	icon: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMuted }};
-	over: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMutedOver }};
-	active: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMutedActive }};
+	icon: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsTextFg }};
+	over: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsTextFgOver }};
+	active: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsTextFgActive }};
 }
 dialogsUnreadReaction: ThreeStateIcon {
 	icon: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsReactionIconFg }};
@@ -605,9 +608,9 @@ dialogsUnreadReaction: ThreeStateIcon {
 	active: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsNameFgActive }};
 }
 dialogsUnreadReactionMuted: ThreeStateIcon {
-	icon: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMuted }};
-	over: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMutedOver }};
-	active: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMutedActive }};
+	icon: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsTextFg }};
+	over: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsTextFgOver }};
+	active: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsTextFgActive }};
 }
 
 
@@ -852,7 +855,7 @@ dialogsSponsoredButton: DialogRightButton(dialogRowOpenBot) {
 		height: 20px;
 		textTop: 1px;
 	}
-	margin: margins(0px, 9px, 10px, 0px);
+	margin: margins(0px, 9px, 14px, 0px);
 }
 
 dialogsTopBarLeftPadding: 18px;

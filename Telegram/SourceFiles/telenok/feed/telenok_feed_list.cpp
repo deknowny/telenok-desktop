@@ -275,7 +275,7 @@ void FeedList::showMenu(int index, QPoint global) {
 		show->showToast(tr::lng_telenok_feed_hidden(tr::now));
 	});
 	if (main && main->suggestReport()) {
-		// Telegram's own report, as in the channel itself (OD-340).
+		// Telegram's own report, as in the channel itself.
 		const auto peer = main->history()->peer;
 		auto reported = std::vector<MsgId>();
 		for (const auto &id : ids) {

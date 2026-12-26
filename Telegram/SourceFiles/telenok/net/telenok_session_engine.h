@@ -9,7 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // SKELETON (track 2, not built yet: not in Telegram/CMakeLists.txt).
 //
 // Full replacement of tdesktop's MTProto transport by mthell, as on iOS
-// (OD-280: mthell is the main engine; OD-291: tdesktop's own MTProto stays
+// (mthell is the main engine; tdesktop's own MTProto stays
 // as the spare, with a switch and an automatic fallback).
 //
 // The seam. MTP::details::Session (mtproto/session.cpp) owns one
@@ -21,7 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // proxies), and its public surface is small. So:
 //   1. SessionPrivate implements SessionEngine below (no behaviour change);
 //   2. MthellSessionPrivate implements it over mtproto_engine.h ABI 5
-//      (garvis crates/telegram/mthell-engine-ffi, staticlib, symbols
+//      (mthell's engine, staticlib, symbols
 //      prefixed mthell_mt_*), reading the same SessionData queues:
 //      - toSend -> mt_session_send (body = the serialized TL request,
 //        invoke_after, flags: quick ack, flood wait, without updates);

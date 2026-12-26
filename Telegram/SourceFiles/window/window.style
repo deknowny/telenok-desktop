@@ -256,7 +256,7 @@ windowFiltersButtonIconsOnly: SideBarButton(windowFiltersButton) {
 windowFiltersMainMenu: SideBarButton(windowFiltersButton) {
 	icon: icon {{ "dialogs/dialogs_menu", sideBarIconFg }};
 	iconPosition: point(-1px, -1px);
-	minHeight: 54px;
+	minHeight: 46px;
 }
 windowFiltersMainMenuUnread: icon {
 	{ "dialogs/dialogs_menu_unread", sideBarIconFg },

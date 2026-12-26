@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "platform/platform_specific.h"
+#include "base/platform/base_platform_url_scheme.h"
 
 #include <windows.h>
 
@@ -70,13 +71,20 @@ namespace ThirdParty {
 void start();
 
 } // namespace ThirdParty
+
+// Telenok: is it another app that opens such links now.
+[[nodiscard]] bool OpenedByAnotherApp(
+	const base::Platform::UrlSchemeDescriptor &descriptor);
+// Lets a person choose the app for them in the system's settings.
+void OfferForLinks(
+	const base::Platform::UrlSchemeDescriptor &descriptor);
+
 } // namespace Platform
 
 inline void psCheckLocalSocket(const QString &) {
 }
 
 QString psAppDataPath();
-QString psAppDataPathOld();
 void psSendToMenu(bool send, bool silent = false);
 
 int psCleanup();

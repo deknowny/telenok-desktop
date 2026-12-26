@@ -44,6 +44,9 @@ public:
 	int place(QRect area, bool shown);
 	void raise();
 
+	// How much the list goes out under the bar, from 0 to 1.
+	void setFade(float64 value);
+
 private:
 	enum class Tab {
 		Calls,
@@ -56,7 +59,6 @@ private:
 	};
 	struct Layout {
 		std::vector<Key> keys;
-		style::font font;
 		int width = 0;
 		bool expanded = false;
 	};
@@ -66,13 +68,15 @@ private:
 	[[nodiscard]] int badgeWidth() const;
 	void refreshBadge();
 	void relayout();
+	void prepareShadow(QSize capsule, QColor color, bool light);
 	void paint(QPainter &p);
 	void paintChats(QPainter &p, QRect rect, QColor accent);
 	void paintBadge(QPainter &p, QRect rect);
 
 	const not_null<Window::SessionController*> _controller;
 
-	// Paints the capsule with its shadow and is transparent for the mouse.
+	// Paints the end of the list, the capsule and its shadow and is
+	// transparent for the mouse.
 	const std::unique_ptr<Ui::RpWidget> _plate;
 	// Takes the mouse exactly over the capsule, passes the wheel to the list.
 	const std::unique_ptr<Ui::RpWidget> _mouse;
@@ -84,6 +88,10 @@ private:
 	bool _shown = false;
 	Layout _layout;
 	QString _badge;
+	float64 _fade = 0.;
+	QImage _shadow;
+	QSize _shadowSize;
+	QColor _shadowColor;
 	Ui::PeerUserpicView _userpic;
 
 };

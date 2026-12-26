@@ -8,10 +8,15 @@ name: Telenok Windows.
 #   the time limit, so a re-run continues from the last finished library.
 # - Artifact: Telenok.exe and Telenok-win-x64.zip with sha256 sums; screenshots
 #   of the screens before login (.github/scripts/telenok-screens.ps1).
-# - Manual start only (workflow_dispatch).
+# - Starts by hand (workflow_dispatch) or by a label of a pull request.
 
 on:
   workflow_dispatch:
+  # A branch started by hand doesn't see the libraries of another branch and builds
+  # them for hours. A pull request sees the ones of its base: label it "windows".
+  pull_request:
+    types: [labeled]
+    branches: [claude-desktop-parity-2212]
 
 concurrency:
   group: telenok-win-${{ github.ref }}
@@ -25,6 +30,7 @@ jobs:
 
   windows:
     name: Windows x64 Release
+    if: github.event_name != 'pull_request' || github.event.label.name == 'windows'
     runs-on: windows-latest
     timeout-minutes: 360
 
@@ -240,8 +246,9 @@ jobs:
           -D TDESKTOP_API_HASH=%TELENOK_API_HASH% ^
           -D TELENOK_MTHELL_DIR=%MTHELL% ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
-          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
-          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=OFF
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF ^
+          -D TELENOK_PACKER=ON ^
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
 
           rem Three compilers at a time: four with the PCH did not fit in memory.
@@ -255,9 +262,18 @@ jobs:
           ls -la "$OUT"
           mkdir -p "$GITHUB_WORKSPACE/artifact"
           cd "$GITHUB_WORKSPACE/artifact"
-          cp "$OUT/Telenok.exe" .
-          7z a -tzip -mx=9 Telenok-win-x64.zip Telenok.exe
-          sha256sum Telenok.exe Telenok-win-x64.zip > SHA256SUMS
+          cp "$OUT/Telenok.exe" "$OUT/Updater.exe" .
+          7z a -tzip -mx=9 Telenok-win-x64.zip Telenok.exe Updater.exe
+          # The update for those who have an older version. It is signed later, where the key is.
+          version="$(sed -n 's/.*TelenokVersion = \([0-9]*\);.*/\1/p' "$TBUILD/$REPO_NAME/Telegram/SourceFiles/core/version.h")"
+          mkdir "$RUNNER_TEMP/package"
+          cp Telenok.exe "$RUNNER_TEMP/package/Telegram.exe"
+          cp Updater.exe "$RUNNER_TEMP/package/"
+          "$OUT/Packer.exe" -path "$(cygpath -m "$RUNNER_TEMP/package/Telegram.exe")" \
+            -path "$(cygpath -m "$RUNNER_TEMP/package/Updater.exe")" -target win64 -version "$version" -channel stable \
+            -keys-loc "$(cygpath -m "$TBUILD/$REPO_NAME/Telegram/Resources/update")" -emit-signing-input signing-input
+          rm signing-input
+          sha256sum Telenok.exe Updater.exe Telenok-win-x64.zip td-update-*.unsigned > SHA256SUMS
           git -C "$TBUILD/$REPO_NAME" rev-parse HEAD > COMMIT
           cat SHA256SUMS COMMIT
           ls -la
@@ -277,6 +293,14 @@ jobs:
           name: Telenok-win-x64
           path: artifact\
           retention-days: 14
+
+      - name: An update gets into the app, a changed one does not.
+        shell: bash
+        run: |
+          python -m pip install -q cryptography==46.0.3 psutil
+          OUT="$TBUILD/$REPO_NAME/out/Release"
+          python -X utf8 "$TBUILD/$REPO_NAME/.github/scripts/telenok-update-check.py" "$OUT/Telenok.exe" "$OUT/Updater.exe" \
+            "$OUT/Packer.exe" "$TBUILD/$REPO_NAME/Telegram/Resources/update" "$RUNNER_TEMP/update-check"
 
       # Screens before login with an empty workdir: no account, no keys shown.
       - name: Screenshots.
