@@ -1,6 +1,9 @@
 meta presentation = "modal"
 meta width = 360
 meta returnKey = "primary"
+meta button = "Modal.OK"
+meta buttonState = "button"
+meta ready = "data"
 meta analytics = "telenok.second_layer"
 
 import telenokRoutes
@@ -8,12 +11,21 @@ import ui
 
 state data = ["allowed": false, "connecting": false, "copy": ["title": "", "text": "", "servers": "", "enable": "", "aboutTitle": "", "about": [], "understood": "", "back": ""]] from telenokRoutes.state()
 state about = false
+// The window's own button: it stays in sight when the explanation is taller than the window, as over the sign-in screen.
+state button = ["title": "", "loading": false]
 
-on primary() {
-    if about { about = false } else if !data.connecting { telenokRoutes.agree() }
+func buttonNow(explained) = ["title": explained ? data.copy.understood : data.copy.enable, "loading": data.connecting && !explained]
+
+on change(name) {
+    if name == "data" { button = buttonNow(about) }
 }
-on done() {
-    if about { about = false } else if !data.connecting { telenokRoutes.agree() }
+on primary() {
+    if about {
+        about = false
+        button = buttonNow(false)
+    } else if !data.connecting {
+        telenokRoutes.agree()
+    }
 }
 
 component Paragraph(image, text, color = "text") {
@@ -35,7 +47,14 @@ component Point(image, title, text) {
     }.fillWidth().accessibility(title, role: "staticText", value: text)
 }
 
-on about() { about = true }
+on about() {
+    about = true
+    button = buttonNow(true)
+}
+on back() {
+    about = false
+    button = buttonNow(false)
+}
 
 Screen {
     ZStack(alignment: .topLeading) {
@@ -45,9 +64,9 @@ Screen {
                 for point in data.copy.about {
                     Point(image: point.image, title: point.title, text: point.text)
                 }
-            }.padding(h: 24, top: 19, bottom: 20).fillWidth().id("explanation")
+            }.padding(h: 24, top: 19).fillWidth().id("explanation")
             ModalChromeButton(image: "icon.navigationBack").margin(top: 10, leading: 10)
-                .accessibility(data.copy.back, role: "button").id("back").onTap { about = false }
+                .accessibility(data.copy.back, role: "button").id("back").onTap { emit("back") }
         } else {
             VStack(spacing: 0, alignment: .center) {
                 Media("lottie:keychain:once").frame(width: 120, height: 120).accessibility(role: "none")
@@ -55,10 +74,9 @@ Screen {
                 Paragraph(image: "icon.telenokLock", text: data.copy.text)
                 Spacer().frame(height: 16)
                 Paragraph(image: "icon.telenokLink", text: data.copy.servers, color: "secondary")
-            }.padding(h: 24, top: 20, bottom: 20).fillWidth().id("question")
+            }.padding(h: 24, top: 20).fillWidth().id("question")
             ModalChromeButton(image: "icon.glassClose").margin(top: 10, leading: 10)
                 .accessibility(l10n("VoiceOver.Common.Close"), role: "button").id("dismiss").onTap { ui.done() }
         }
     }.fillWidth()
-    ModalButtons(accept: about ? data.copy.understood : data.copy.enable, loading: data.connecting && !about)
 }
