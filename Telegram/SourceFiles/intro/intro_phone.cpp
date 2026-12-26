@@ -73,11 +73,13 @@ PhoneWidget::PhoneWidget(
 
 	_country->codeChanged(
 	) | rpl::on_next([=](const QString &code) {
+		setCountryChosen(!_countryByApp); // Telenok.
 		_code->codeSelected(code);
 		_phone->chooseCode(code);
 	}, _country->lifetime());
 	_code->codeChanged(
 	) | rpl::on_next([=](const QString &code) {
+		setCountryChosen(!code.isEmpty()); // Telenok.
 		_country->onChooseCode(code);
 		_phone->chooseCode(code);
 	}, _code->lifetime());
@@ -94,6 +96,7 @@ PhoneWidget::PhoneWidget(
 		const auto guard = gsl::finally([&] {
 			_correctingNumber = false;
 		});
+		setCountryChosen(true);
 		_phone->setFocus();
 		_phone->replaceNumber(number);
 		_changed = true;
@@ -114,9 +117,11 @@ PhoneWidget::PhoneWidget(
 	setErrorCentered(true);
 	setupQrLogin();
 
+	_countryByApp = true; // Telenok.
 	if (!_country->chooseCountry(getData()->country)) {
 		_country->chooseCountry(u"US"_q);
 	}
+	_countryByApp = false; // Telenok.
 	_changed = false;
 }
 
@@ -169,6 +174,11 @@ void PhoneWidget::countryChanged() {
 	}
 }
 
+void PhoneWidget::setCountryChosen(bool chosen) { // Telenok.
+	_countryChosen = chosen;
+	_code->setCountryChosen(chosen);
+}
+
 void PhoneWidget::correctNumber() { // Telenok.
 	if (_correctingNumber) {
 		return;
@@ -181,13 +191,18 @@ void PhoneWidget::correctNumber() { // Telenok.
 	namespace Entry = Telenok::PhoneEntry;
 	const auto code = Entry::Digits(_code->getLastText());
 	const auto number = Entry::Digits(_phone->getLastText());
+	const auto pasted = _phone->takePasted();
 	const auto fields = Entry::AfterNumberEdit(
 		code,
 		number,
-		_phone->takePasted(),
+		pasted,
 		[](const QString &full) {
 			return Countries::Instance().validPhoneCode(full);
-		});
+		},
+		_countryChosen);
+	if (pasted && Entry::NamesCountry(pasted->text)) {
+		setCountryChosen(true);
+	}
 	if (!fields) {
 		return;
 	} else if (fields->code != code) {
@@ -337,7 +352,9 @@ QString PhoneWidget::fullNumber() const {
 }
 
 void PhoneWidget::selectCountry(const QString &country) {
+	_countryByApp = true; // Telenok.
 	_country->chooseCountry(country);
+	_countryByApp = false; // Telenok.
 }
 
 void PhoneWidget::setInnerFocus() {

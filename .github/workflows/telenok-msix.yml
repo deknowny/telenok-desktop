@@ -1,0 +1,81 @@
+name: Telenok for Microsoft Store.
+
+# An MSIX package of a stored Windows build, certified with Windows App Certification Kit and installed here.
+# Nothing is sent to Store. The package has the closed engine inside, so it goes into the private repository;
+# the kit's report and screenshots are the public artifact.
+
+on:
+  push:
+    branches: [claude-desktop-ms-store]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: The build's branch in telenok-mthell, builds/windows-store-<run>-<attempt>
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  BUILD: ${{ inputs.build || 'builds/windows-store-51718940703-1' }}
+
+jobs:
+  package:
+    name: Package, certification, links, autostart
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the build.
+        shell: bash
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_READ_KEY }}
+        run: |
+          set -euo pipefail
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-mthell.git "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          if [ ! -f Telenok.exe ]; then cat Telenok.exe.part-* > Telenok.exe; fi
+          grep ' \*\?Telenok.exe$' SHA256SUMS | sha256sum -c -
+          cat COMMIT
+          [ ! -f StartupTask.exe ] || echo "HAS_TASK=1" >> "$GITHUB_ENV"
+
+      # A build for the site has no StartupTask.exe. It is good only to try the package, not for Store.
+      - uses: Eden-CI/msvc-dev-cmd@master
+        if: env.HAS_TASK != '1'
+        with:
+          arch: x64
+      - name: StartupTask.exe for a trial.
+        if: env.HAS_TASK != '1'
+        shell: cmd
+        run: |
+          echo ::warning::A build for the site: its package is a trial, not for Store
+          cl /nologo /std:c++20 /EHsc /O2 /MT /DNOMINMAX /DUNICODE /D_UNICODE Telegram\SourceFiles\_other\startup_task_win.cpp /Fe"%RUNNER_TEMP%\build\StartupTask.exe" /Fo"%RUNNER_TEMP%\\" /link /SUBSYSTEM:WINDOWS shell32.lib
+
+      - name: Package and its check.
+        shell: pwsh
+        run: .github/scripts/telenok-msix.ps1 -Build "$env:RUNNER_TEMP\build" -Out "$env:RUNNER_TEMP\package" -Report "$env:GITHUB_WORKSPACE\report"
+
+      - uses: actions/upload-artifact@v7
+        name: Upload the report.
+        if: always()
+        with:
+          name: msix-report
+          path: report\
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Store the package privately.
+        if: env.HAS_TASK == '1'
+        shell: bash
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          cp "$RUNNER_TEMP/build/COMMIT" "$RUNNER_TEMP/package/"
+          (cd "$RUNNER_TEMP/package" && sha256sum Telenok-x64.msix > SHA256SUMS && cat SHA256SUMS)
+          .github/scripts/telenok-build-store.sh windows-msix "$RUNNER_TEMP/package"

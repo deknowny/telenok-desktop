@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "qr/qr_generate.h"
 #include "settings/settings_common.h"
 #include "storage/localstorage.h"
+#include "telenok/net/telenok_local_router.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/peer_qr_box.h"
 #include "ui/effects/animations.h"
@@ -1426,7 +1427,20 @@ void ProxiesBox::setupContent() {
 			inner,
 			object_ptr<Ui::FlatLabel>(
 				inner,
-				tr::lng_proxy_about(tr::now),
+				// Telenok: without a proxy of the user's its own routes.
+				rpl::combine(
+					tr::lng_proxy_about(),
+					tr::lng_telenok_routes_about(),
+					_controller->proxySettingsValue()
+				) | rpl::map([](
+						const QString &about,
+						const QString &routes,
+						ProxyData::Settings value) {
+					return (Telenok::Net::HasLocalRouter()
+							&& value != ProxyData::Settings::Enabled)
+						? (routes + u"\n\n"_q + about)
+						: about;
+				}),
 				st::boxDividerLabel),
 			st::proxyAboutPadding),
 		style::margins(0, 0, 0, st::proxyRowPadding.top()));

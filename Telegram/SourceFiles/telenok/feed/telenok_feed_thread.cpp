@@ -53,7 +53,7 @@ using Comment = CommentsPage::Comment;
 }
 
 // Every comment in the order it was written, as in Telegram's own discussion:
-// an answer quotes the comment it answers (OD-340, iOS TelenokFlatComments).
+// an answer quotes the comment it answers (iOS TelenokFlatComments).
 struct Row {
 	Comment comment;
 	int64_t quotes = 0; // The comment it answers, when it is here.

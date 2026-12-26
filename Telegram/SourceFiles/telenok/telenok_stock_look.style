@@ -1,0 +1,636 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+// Written by .github/scripts/telenok-stock-look.py, not by hand.
+using "boxes/boxes.style";
+using "boxes/polls.style";
+using "chat_helpers/chat_helpers.style";
+using "dialogs/dialogs.style";
+using "info/info.style";
+using "info/profile/info_profile_actions.style";
+using "info/profile/info_profile_top_bar.style";
+using "profile/profile.style";
+using "settings/settings.style";
+using "telenok/feed/telenok_feed.style";
+using "ui/basic.style";
+using "ui/chat/chat.style";
+using "ui/controls/userpic_button.style";
+using "ui/layers/layers.style";
+using "ui/menu_icons.style";
+using "ui/widgets/widgets.style";
+using "window/window.style";
+
+stockDialogsUnreadFont: font(12px bold);
+stockDialogsUnreadHeight: 19px;
+stockDialogsDateFont: font(13px);
+stockDialogsRowHeight: 62px;
+stockDialogsRowBgMargins: margins(0px, 0px, 0px, 0px);
+stockDialogsRowBgRadius: 0px;
+stockDialogsFilterPadding: point(7px, 7px);
+stockDefaultDialogRow: DialogRow {
+	height: stockDialogsRowHeight;
+	padding: margins(10px, 8px, 10px, 8px);
+	photoSize: 46px;
+	nameLeft: 68px;
+	nameTop: 10px;
+	textLeft: 68px;
+	textTop: 34px;
+}
+stockCommunityRequestableListItem: PeerListItem(defaultPeerListItem) {
+	height: stockDialogsRowHeight;
+	photoSize: 46px;
+	photoPosition: point(10px, 8px);
+	namePosition: point(68px, 10px);
+	statusPosition: point(68px, 34px);
+}
+stockTaggedDialogRow: DialogRow(stockDefaultDialogRow) {
+	height: 72px;
+	textTop: 30px;
+	tagTop: 52px;
+}
+stockForumDialogRow: DialogRow(stockDefaultDialogRow) {
+	height: 80px;
+	textTop: 32px;
+	topicsSkip: 8px;
+	topicsSkipBig: 14px;
+	topicsHeight: 21px;
+}
+stockTaggedForumDialogRow: DialogRow(stockForumDialogRow) {
+	height: 96px;
+	tagTop: 77px;
+}
+stockCommunityInfoDialogRow: DialogRow(stockDefaultDialogRow) {
+	padding: margins(22px, 8px, 18px, 8px);
+	nameLeft: 80px;
+	textLeft: 80px;
+}
+stockCommunityInfoTaggedDialogRow: DialogRow(stockTaggedDialogRow) {
+	padding: margins(22px, 8px, 18px, 8px);
+	nameLeft: 80px;
+	textLeft: 80px;
+}
+stockCommunityInfoForumDialogRow: DialogRow(stockForumDialogRow) {
+	padding: margins(22px, 8px, 18px, 8px);
+	nameLeft: 80px;
+	textLeft: 80px;
+}
+stockCommunityInfoTaggedForumDialogRow: DialogRow(stockTaggedForumDialogRow) {
+	padding: margins(22px, 8px, 18px, 8px);
+	nameLeft: 80px;
+	textLeft: 80px;
+}
+stockCommunityInfoRequestableListItem: PeerListItem(stockCommunityRequestableListItem) {
+	photoPosition: point(22px, 8px);
+	namePosition: point(80px, 10px);
+	statusPosition: point(80px, 34px);
+}
+stockDialogRowOpenBot: DialogRightButton {
+	button: RoundButton(defaultActiveButton) {
+		height: 20px;
+		textTop: 1px;
+	}
+	margin: margins(0px, 32px, 10px, 0px);
+}
+stockDialogRowOpenBotRecent: DialogRightButton(stockDialogRowOpenBot) {
+	margin: margins(0px, 32px, 16px, 0px);
+}
+stockDialogsCalendar: IconButton {
+	width: 32px;
+	height: 35px;
+	icon: icon {{ "dialogs/dialogs_calendar", dialogsMenuIconFg }};
+	iconOver: icon {{ "dialogs/dialogs_calendar", dialogsMenuIconFgOver }};
+	iconPosition: point(1px, 6px);
+}
+stockDialogsFilter: InputField(defaultInputField) {
+	textBg: filterInputInactiveBg;
+	textBgActive: filterInputActiveBg;
+	textMargins: margins(12px, 8px, 30px, 5px);
+	placeholderFg: placeholderFg;
+	placeholderFgActive: placeholderFgActive;
+	placeholderFgError: placeholderFgActive;
+	placeholderMargins: margins(5px, 0px, 2px, 0px);
+	placeholderScale: 0.;
+	placeholderShift: -50px;
+	placeholderFont: normalFont;
+	borderFg: filterInputInactiveBg;
+	borderFgActive: windowBgRipple;
+	borderFgError: activeLineFgError;
+	border: 3px;
+	borderActive: 2px;
+	borderRadius: 18px;
+	borderDenominator: 2;
+	style: defaultTextStyle;
+	heightMin: 35px;
+}
+stockDialogsCancelSearch: CrossButton {
+	width: 35px;
+	height: 35px;
+	cross: CrossAnimation {
+		size: 35px;
+		skip: 12px;
+		stroke: 1.5;
+		minScale: 0.3;
+	}
+	crossFg: dialogsMenuIconFg;
+	crossFgOver: dialogsMenuIconFgOver;
+	crossPosition: point(0px, 0px);
+	duration: 150;
+	loadingPeriod: 1000;
+	ripple: emptyRippleAnimation;
+}
+stockDialogsPinnedIcon: ThreeStateIcon {
+	icon: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMuted }};
+	over: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMutedOver }};
+	active: icon {{ "dialogs/dialogs_pinned", dialogsUnreadBgMutedActive }};
+}
+stockDialogsUnreadMentionMuted: ThreeStateIcon {
+	icon: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMuted }};
+	over: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMutedOver }};
+	active: icon{{ "dialogs/dialogs_chatlist_mention-18x18", dialogsUnreadBgMutedActive }};
+}
+stockDialogsUnreadReactionMuted: ThreeStateIcon {
+	icon: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMuted }};
+	over: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMutedOver }};
+	active: icon{{ "dialogs/dialogs_chatlist_reaction-18x18", dialogsUnreadBgMutedActive }};
+}
+stockDialogsSponsoredButton: DialogRightButton(stockDialogRowOpenBot) {
+	button: RoundButton(defaultLightButton) {
+		textFg: windowActiveTextFg;
+		textFgOver: windowActiveTextFg;
+		textBg: lightButtonBgOver;
+		textBgOver: lightButtonBgOver;
+		height: 20px;
+		textTop: 1px;
+	}
+	margin: margins(0px, 9px, 10px, 0px);
+}
+stockInfoLayerMediaSearch: SearchFieldRow(infoMediaSearch) {
+	height: 46px;
+	fieldIcon: icon {{
+		"box_search-flip_horizontal",
+		menuIconFg,
+		point(9px, 9px)
+	}};
+	fieldIconSkip: 34px;
+	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
+		width: 50px;
+		cross: CrossAnimation {
+			size: 38px;
+			skip: 12px;
+			stroke: 1.5;
+			minScale: 0.3;
+		}
+		crossPosition: point(3px, 4px);
+	}
+	fieldCancelSkip: 46px;
+}
+stockInfoTopBarSearchRow: SearchFieldRow(stockInfoLayerMediaSearch) {
+	height: 52px;
+	padding: margins(0px, 12px, 8px, 10px);
+	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
+		width: 51px;
+		height: 52px;
+		cross: CrossAnimation {
+			size: 42px;
+			skip: 14px;
+			stroke: 1.5;
+			minScale: 0.3;
+		}
+		crossPosition: point(1px, 6px);
+	}
+}
+stockInfoTopBarHeight: 54px;
+stockInfoTopBarBack: IconButton(defaultIconButton) {
+	width: 60px;
+	height: stockInfoTopBarHeight;
+	icon: infoTopBarBackIcon;
+	iconOver: infoTopBarBackIconOver;
+	iconPosition: point(11px, -1px);
+	rippleAreaPosition: point(6px, 6px);
+	rippleAreaSize: 42px;
+	ripple: defaultRippleAnimationBgOver;
+}
+stockInfoTopBarMediaCancel: IconButton(stockInfoTopBarBack) {
+	width: stockInfoTopBarHeight;
+	icon: icon {{ "info/info_close", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_close", boxTitleCloseFgOver }};
+}
+stockInfoTopBarClose: IconButton(stockInfoTopBarMediaCancel) {
+	width: 48px;
+	iconPosition: point(5px, -1px);
+	rippleAreaPosition: point(0px, 6px);
+}
+stockInfoTopBarMenu: IconButton(stockInfoTopBarBack) {
+	width: 48px;
+	icon: icon {{ "title_menu_dots", boxTitleCloseFg }};
+	iconOver: icon {{ "title_menu_dots", boxTitleCloseFgOver }};
+	iconPosition: point(18px, -1px);
+	rippleAreaPosition: point(1px, 6px);
+}
+stockInfoTopBarCall: IconButton(stockInfoTopBarMenu) {
+	width: 42px;
+	icon: icon {{ "top_bar_call", boxTitleCloseFg }};
+	iconOver: icon {{ "top_bar_call", boxTitleCloseFgOver }};
+	iconPosition: point(5px, -1px);
+	rippleAreaPosition: point(0px, 6px);
+}
+stockInfoTopBarQr: IconButton(stockInfoTopBarMenu) {
+	width: 48px;
+	icon: icon {{ "menu/qr_code", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/qr_code", boxTitleCloseFgOver }};
+	iconPosition: point(8px, -1px);
+	rippleAreaPosition: point(0px, 6px);
+}
+stockInfoTopBarForward: IconButton(stockInfoTopBarBack) {
+	width: 46px;
+	icon: icon {{ "info/info_media_forward", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_media_forward", boxTitleCloseFgOver }};
+	iconPosition: point(10px, -1px);
+	rippleAreaPosition: point(1px, 6px);
+}
+stockInfoTopBarArchiveStories: IconButton(stockInfoTopBarForward) {
+	icon: icon {{ "menu/archive", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/archive", boxTitleCloseFgOver }};
+}
+stockInfoTopBarDelete: IconButton(stockInfoTopBarForward) {
+	icon: icon {{ "info/info_media_delete", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_media_delete", boxTitleCloseFgOver }};
+}
+stockInfoTopBarPinStories: IconButton(stockInfoTopBarForward) {
+	icon: icon {{ "menu/pin", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/pin", boxTitleCloseFgOver }};
+}
+stockInfoTopBarSaveStories: IconButton(stockInfoTopBarForward) {
+	icon: icon {{ "info/info_stories_to_profile", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_stories_to_profile", boxTitleCloseFgOver }};
+}
+stockInfoTopBarSearch: IconButton(stockInfoTopBarBack) {
+	width: 56px;
+	icon: icon {{ "top_bar_search", boxTitleCloseFg }};
+	iconOver: icon {{ "top_bar_search", boxTitleCloseFgOver }};
+}
+stockInfoTopBarUnpinStories: IconButton(stockInfoTopBarForward) {
+	icon: icon {{ "menu/unpin", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/unpin", boxTitleCloseFgOver }};
+}
+stockInfoTopBar: InfoTopBar {
+	height: stockInfoTopBarHeight;
+	back: stockInfoTopBarBack;
+	title: infoTopBarTitle;
+	titlePosition: point(24px, 17px);
+	titleWithSubtitle: FlatLabel(infoTopBarTitle) {
+		style: semiboldTextStyle;
+	}
+	titleWithSubtitlePosition: point(16px, 8px);
+	subtitle: FlatLabel(defaultFlatLabel) {
+		textFg: windowSubTextFg;
+		maxHeight: 20px;
+	}
+	subtitlePosition: point(16px, 28px);
+	badge: FlatLabel(defaultFlatLabel) {
+		textFg: windowSubTextFg;
+	}
+	badgeSkip: 8px;
+	bg: windowBg;
+	mediaCancel: stockInfoTopBarMediaCancel;
+	mediaActionsSkip: 4px;
+	mediaForward: stockInfoTopBarForward;
+	mediaDelete: stockInfoTopBarDelete;
+	storiesSave: stockInfoTopBarSaveStories;
+	storiesArchive: stockInfoTopBarArchiveStories;
+	storiesPin: stockInfoTopBarPinStories;
+	storiesUnpin: stockInfoTopBarUnpinStories;
+	search: stockInfoTopBarSearch;
+	searchRow: stockInfoTopBarSearchRow;
+	radius: 0px;
+}
+stockInfoLayerTopBarBack: IconButton(stockInfoTopBarBack) {
+	width: 60px;
+	height: infoLayerTopBarHeight;
+	iconPosition: point(10px, -1px);
+	icon: infoLayerTopBarBackIcon;
+	iconOver: infoLayerTopBarBackIconOver;
+	rippleAreaSize: 40px;
+	rippleAreaPosition: point(6px, 8px);
+}
+stockInfoLayerTopBarForward: IconButton(stockInfoLayerTopBarBack) {
+	width: 45px;
+	icon: icon {{ "info/info_media_forward", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_media_forward", boxTitleCloseFgOver }};
+	iconPosition: point(11px, -1px);
+	rippleAreaPosition: point(3px, 8px);
+}
+stockInfoLayerTopBarArchiveStories: IconButton(stockInfoLayerTopBarForward) {
+	icon: icon {{ "menu/archive", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/archive", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarDelete: IconButton(stockInfoLayerTopBarForward) {
+	icon: icon {{ "info/info_media_delete", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_media_delete", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarMediaCancel: IconButton(stockInfoLayerTopBarBack) {
+	width: 48px;
+	icon: icon {{ "info/info_close", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_close", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarPinStories: IconButton(stockInfoLayerTopBarForward) {
+	icon: icon {{ "menu/pin", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/pin", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarSaveStories: IconButton(stockInfoLayerTopBarForward) {
+	icon: icon {{ "info/info_stories_to_profile", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_stories_to_profile", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarUnpinStories: IconButton(stockInfoLayerTopBarForward) {
+	icon: icon {{ "menu/unpin", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/unpin", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBar: InfoTopBar(stockInfoTopBar) {
+	height: infoLayerTopBarHeight;
+	back: stockInfoLayerTopBarBack;
+	title: boxTitle;
+	titlePosition: point(24px, 17px);
+	titleWithSubtitlePosition: point(16px, 9px);
+	subtitlePosition: point(16px, 30px);
+	bg: boxBg;
+	mediaCancel: stockInfoLayerTopBarMediaCancel;
+	mediaActionsSkip: 6px;
+	mediaForward: stockInfoLayerTopBarForward;
+	mediaDelete: stockInfoLayerTopBarDelete;
+	storiesSave: stockInfoLayerTopBarSaveStories;
+	storiesArchive: stockInfoLayerTopBarArchiveStories;
+	storiesPin: stockInfoLayerTopBarPinStories;
+	storiesUnpin: stockInfoLayerTopBarUnpinStories;
+	search: stockInfoTopBarSearch;
+	searchRow: stockInfoTopBarSearchRow;
+	radius: boxRadius;
+}
+stockInfoProfileTopBarHeightMax: 180px + infoLayerTopBarHeight;
+stockInfoProfileTopBarStep2: stockInfoProfileTopBarHeightMax - infoLayerTopBarHeight;
+stockTopBarHeight: 54px;
+stockTopBarMenuPosition: point(-6px, 45px);
+stockTopBarArrowPadding: margins(39px, 8px, 17px, 8px);
+stockTopBarSearch: IconButton {
+	width: 40px;
+	height: stockTopBarHeight;
+	icon: icon {{ "top_bar_search", menuIconFg }};
+	iconOver: icon {{ "top_bar_search", menuIconFgOver }};
+	iconPosition: point(4px, 11px);
+	rippleAreaPosition: point(0px, 7px);
+	rippleAreaSize: 40px;
+	ripple: defaultRippleAnimationBgOver;
+}
+stockTopBarCloseChoose: IconButton(stockTopBarSearch) {
+	width: 56px;
+	icon: icon {{ "info/info_close", boxTitleCloseFg }};
+	iconOver: icon {{ "info/info_close", boxTitleCloseFgOver }};
+	iconPosition: point(10px, -1px);
+	rippleAreaPosition: point(7px, 7px);
+}
+stockTopBarMenuToggle: IconButton(stockTopBarSearch) {
+	width: 44px;
+	icon: menuToggleIcon;
+	iconOver: menuToggleIconOver;
+	iconPosition: point(16px, 17px);
+	rippleAreaPosition: point(0px, 7px);
+}
+stockTopBarGroupCall: IconButton(stockTopBarSearch) {
+	icon: icon {{ "top_bar_group_call", menuIconFg }};
+	iconOver: icon {{ "top_bar_group_call", menuIconFgOver }};
+	iconPosition: point(4px, 12px);
+}
+stockTopBarInfoButtonInnerSize: 42px;
+stockTopBarInfoButtonSize: size(52px, stockTopBarHeight);
+stockTopBarInfoButton: UserpicButton(defaultUserpicButton) {
+	size: stockTopBarInfoButtonSize;
+	photoSize: stockTopBarInfoButtonInnerSize;
+	photoPosition: topBarInfoButtonInnerPosition;
+}
+stockTopBarCommunityInfoButton: UserpicButton(stockTopBarInfoButton) {
+	size: size(44px, stockTopBarHeight);
+	photoSize: 34px;
+}
+stockHistoryAdminLogCancelSearch: CrossButton {
+	width: 40px;
+	height: 54px;
+	cross: CrossAnimation {
+		size: 32px;
+		skip: 10px;
+		stroke: 1.5;
+		minScale: 0.3;
+	}
+	crossFg: menuIconFg;
+	crossFgOver: menuIconFgOver;
+	crossPosition: point(6px, 11px);
+	duration: 150;
+	loadingPeriod: 1000;
+	ripple: defaultRippleAnimationBgOver;
+}
+stockHistoryAdminLogSearchTop: 11px;
+stockWindowFiltersMainMenu: SideBarButton(windowFiltersButton) {
+	icon: icon {{ "dialogs/dialogs_menu", sideBarIconFg }};
+	iconPosition: point(-1px, -1px);
+	minHeight: 54px;
+}
+stockCreatePollLinkUrlField: InputField(stockDialogsFilter) {
+	textBgActive: filterInputInactiveBg;
+	textMargins: margins(14px, 8px, 14px, 5px);
+	placeholderMargins: margins(0px, 0px, 2px, 0px);
+	heightMin: 36px;
+}
+stockCommunityRequestableList: PeerList(defaultPeerList) {
+	item: stockCommunityRequestableListItem;
+}
+stockCommunityInfoRequestableList: PeerList(defaultPeerList) {
+	item: stockCommunityInfoRequestableListItem;
+}
+stockDialogsSearchFrom: IconButton(stockDialogsCalendar) {
+	width: 29px;
+	icon: icon {{ "dialogs/dialogs_search_from", dialogsMenuIconFg }};
+	iconOver: icon {{ "dialogs/dialogs_search_from", dialogsMenuIconFgOver }};
+}
+stockDialogsCalendarTopBar: IconButton(stockDialogsCalendar) {
+	width: 26px;
+}
+stockForumTopicRow: DialogRow(stockDefaultDialogRow) {
+	height: 54px;
+	padding: margins(8px, 7px, 10px, 7px);
+	photoSize: 20px;
+	nameLeft: 39px;
+	nameTop: 7px;
+	textLeft: 39px;
+	textTop: 29px;
+	unreadMarkDiameter: 8px;
+}
+stockInfoTopBarKeysLegend: IconButton(stockInfoTopBarQr) {
+	icon: icon {{ "menu/faq", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/faq", boxTitleCloseFgOver }};
+}
+stockInfoLayerTopBarSearchRow: SearchFieldRow(stockInfoTopBarSearchRow) {
+	height: infoLayerTopBarHeight;
+	padding: margins(0px, 14px, 8px, 12px);
+	fieldCancel: CrossButton(defaultMultiSelectSearchCancel) {
+		width: 51px;
+		height: infoLayerTopBarHeight;
+		cross: CrossAnimation {
+			size: 42px;
+			skip: 14px;
+			stroke: 1.5;
+			minScale: 0.3;
+		}
+		crossPosition: point(1px, 7px);
+	}
+}
+stockInfoProfileTopBarStep1: stockInfoProfileTopBarStep2 - infoProfileTopBarActionButtonsHeight;
+stockInfoProfileTopBarNoActionsHeightMax: stockInfoProfileTopBarHeightMax - infoProfileTopBarActionButtonSize;
+stockHistoryTopBarBack: IconButton(stockInfoTopBarBack) {
+	width: 52px;
+}
+stockTopBarCall: IconButton(stockTopBarSearch) {
+	icon: icon {{ "top_bar_call", menuIconFg }};
+	iconOver: icon {{ "top_bar_call", menuIconFgOver }};
+}
+stockTopBarInfo: IconButton(stockTopBarSearch) {
+	icon: icon {{ "top_bar_profile", menuIconFg }};
+	iconOver: icon {{ "top_bar_profile", menuIconFgOver }};
+}
+stockCollectionEditMenuToggle: IconButton(stockInfoTopBarMenu) {
+	width: boxTitleHeight;
+	height: boxTitleHeight;
+	icon: icon {{ "title_menu_dots", boxTitleCloseFg }};
+	iconOver: icon {{ "title_menu_dots", boxTitleCloseFgOver }};
+	iconPosition: point(-1px, -1px);
+	rippleAreaPosition: point(4px, 4px);
+	rippleAreaSize: 40px;
+	ripple: defaultRippleAnimationBgOver;
+}
+stockInfoPersonalChannelDateLabel: FlatLabel(infoProfileStatus) {
+	textFg: dialogsDateFg;
+	style: TextStyle(semiboldTextStyle) {
+		font: stockDialogsDateFont;
+	}
+	maxHeight: 20px;
+}
+stockInfoTopBarBlackBack: IconButton(stockInfoTopBarBack) {
+	icon: icon {{ "info/info_back", windowBoldFg }};
+	iconOver: icon {{ "info/info_back", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockInfoTopBarBlackClose: IconButton(stockInfoTopBarClose) {
+	icon: icon {{ "info/info_close", windowBoldFg }};
+	iconOver: icon {{ "info/info_close", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockInfoTopBarBlackMenu: IconButton(stockInfoTopBarMenu) {
+	icon: icon {{ "title_menu_dots", windowBoldFg }};
+	iconOver: icon {{ "title_menu_dots", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockProfileTopBarHeight: stockTopBarHeight;
+stockSettingsPremiumTopBarBack: IconButton(stockInfoTopBarBack) {
+	icon: settingsPremiumTopBarBackIcon;
+	iconOver: settingsPremiumTopBarBackIconOver;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: callMuteRipple;
+	}
+}
+stockSettingsPremiumTopBarClose: IconButton(stockInfoTopBarClose) {
+	icon: icon {{ "info/info_close", premiumButtonFg }};
+	iconOver: icon {{ "info/info_close", premiumButtonFg }};
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: callMuteRipple;
+	}
+}
+stockTelenokHeaderHeight: stockTopBarHeight;
+stockTelenokFeedRefresh: IconButton(defaultIconButton) {
+	width: 52px;
+	height: stockTopBarHeight;
+	icon: icon {{ "menu/restore", menuIconFg }};
+	iconOver: icon {{ "menu/restore", menuIconFgOver }};
+	iconPosition: point(14px, 15px);
+	rippleAreaPosition: point(5px, 6px);
+	rippleAreaSize: 42px;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: windowBgOver;
+	}
+}
+stockSearchInChatPeerListItem: PeerListItem(defaultPeerListItem) {
+	height: stockDialogsRowHeight;
+}
+stockDialogsSearchFromTopBar: IconButton(stockDialogsSearchFrom) {
+	width: 26px;
+}
+stockInfoLayerTopBarBlackBack: IconButton(stockInfoLayerTopBarBack) {
+	icon: icon {{ "info/info_back", windowBoldFg }};
+	iconOver: icon {{ "info/info_back", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockInfoTopBarBlackSearch: IconButton(stockInfoTopBarSearch) {
+	icon: icon {{ "top_bar_search", windowBoldFg }};
+	iconOver: icon {{ "top_bar_search", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockInfoTopBarBlackGroup: IconButton(stockInfoTopBarSearch) {
+	icon: icon {{ "menu/admin", windowBoldFg }};
+	iconOver: icon {{ "menu/admin", windowBoldFg }};
+	iconPosition: point(15px, -1px);
+	ripple: universalRippleAnimation;
+}
+stockSettingsPremiumLayerTopBarBack: IconButton(stockInfoLayerTopBarBack) {
+	icon: settingsPremiumTopBarBackIcon;
+	iconOver: settingsPremiumTopBarBackIconOver;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: callMuteRipple;
+	}
+}
+stockSearchInChatPeerList: PeerList(defaultPeerList) {
+	item: stockSearchInChatPeerListItem;
+}
+stockInfoLayerTopBarClose: IconButton(stockInfoLayerTopBarMediaCancel) {
+	iconPosition: point(4px, -1px);
+	rippleAreaPosition: point(0px, 8px);
+}
+stockSettingsPremiumMoveLeft: IconButton(stockSettingsPremiumLayerTopBarBack) {
+	width: 52px;
+	height: 56px;
+	iconPosition: point(-1px, -1px);
+}
+stockInfoLayerTopBarMenu: IconButton(stockInfoLayerTopBarClose) {
+	width: 40px;
+	icon: icon {{ "title_menu_dots", boxTitleCloseFg }};
+	iconOver: icon {{ "title_menu_dots", boxTitleCloseFgOver }};
+	iconPosition: point(16px, -1px);
+}
+stockInfoLayerTopBarQr: IconButton(stockInfoLayerTopBarClose) {
+	width: 40px;
+	icon: icon {{ "menu/qr_code", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/qr_code", boxTitleCloseFgOver }};
+	iconPosition: point(8px, -1px);
+}
+stockInfoLayerTopBarSearch: IconButton(stockInfoLayerTopBarClose) {
+	width: 48px;
+	icon: icon {{ "top_bar_search", boxTitleCloseFg }};
+	iconOver: icon {{ "top_bar_search", boxTitleCloseFgOver }};
+	iconPosition: point(7px, -1px);
+}
+stockInfoLayerTopBarBlackClose: IconButton(stockInfoLayerTopBarClose) {
+	icon: icon {{ "info/info_close", windowBoldFg }};
+	iconOver: icon {{ "info/info_close", windowBoldFg }};
+	ripple: universalRippleAnimation;
+}
+stockSettingsPremiumMoveRight: IconButton(stockSettingsPremiumMoveLeft) {
+	icon: settingsPremiumMoveRightIcon;
+	iconOver: settingsPremiumMoveRightIconOver;
+}
+stockInfoLayerTopBarCall: IconButton(stockInfoLayerTopBarMenu) {
+	icon: icon {{ "top_bar_call", boxTitleCloseFg }};
+	iconOver: icon {{ "top_bar_call", boxTitleCloseFgOver }};
+	iconPosition: point(3px, -1px);
+}
+stockInfoLayerTopBarKeysLegend: IconButton(stockInfoLayerTopBarQr) {
+	icon: icon {{ "menu/faq", boxTitleCloseFg }};
+	iconOver: icon {{ "menu/faq", boxTitleCloseFgOver }};
+}

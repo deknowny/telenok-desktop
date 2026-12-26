@@ -45,15 +45,16 @@ rpl::producer<TextWithEntities> Text1() {
 }
 
 rpl::producer<TextWithEntities> Text2() {
-	// Telenok: the fork's own sources, not the upstream repository. The
-	// repository is private for now, so it is shown as text, not a link.
+	// Telenok: the fork's own sources, not the upstream repository.
 	return tr::lng_about_text2(
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
 			"https://www.gnu.org/licenses/gpl-3.0.html")),
 		lt_github_link,
-		rpl::single(TextWithEntities{ Telenok::SourceCodeText() }),
+		rpl::single(tr::link(
+			Telenok::SourceCodeText(),
+			u"https://"_q + Telenok::SourceCodeText())),
 		tr::marked);
 }
 

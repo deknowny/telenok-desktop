@@ -539,7 +539,7 @@ const QString &AutoupdatePrefix(const QString &replaceWith = {}) {
 QString autoupdatePrefixFile() {
 	Expects(!Core::UpdaterDisabled());
 
-	return cWorkingDir() + "tdata/prefix";
+	return cWorkingDir() + "tdata/telenok-prefix";
 }
 
 const QString &readAutoupdatePrefixRaw() {
@@ -556,7 +556,7 @@ const QString &readAutoupdatePrefixRaw() {
 			return AutoupdatePrefix(value);
 		}
 	}
-	return AutoupdatePrefix("https://td.telegram.org");
+	return AutoupdatePrefix("https://telenok.me/desktop-update");
 }
 
 void writeAutoupdatePrefix(const QString &prefix) {

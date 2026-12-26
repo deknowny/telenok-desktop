@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "platform/platform_specific.h"
+#include "base/platform/base_platform_url_scheme.h"
 #include "platform/mac/specific_mac_p.h"
 
 namespace Platform {
@@ -56,6 +57,16 @@ inline void start() {
 }
 
 } // namespace ThirdParty
+
+// Telenok: not checked here yet, the app becomes the one for the links.
+[[nodiscard]] inline bool OpenedByAnotherApp(
+		const base::Platform::UrlSchemeDescriptor &descriptor) {
+	return false;
+}
+inline void OfferForLinks(
+		const base::Platform::UrlSchemeDescriptor &descriptor) {
+}
+
 } // namespace Platform
 
 inline void psCheckLocalSocket(const QString &serverName) {

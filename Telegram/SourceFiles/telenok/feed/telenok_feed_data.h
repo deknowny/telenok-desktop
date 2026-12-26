@@ -58,7 +58,7 @@ private:
 
 };
 
-// The feed (OD-340: subscriptions only) without the posts the reader hid.
+// The feed (subscriptions only) without the posts the reader hid.
 class FeedData final : public base::has_weak_ptr {
 public:
 	explicit FeedData(not_null<Main::Session*> session);

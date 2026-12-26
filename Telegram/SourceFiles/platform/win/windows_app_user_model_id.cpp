@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "platform/win/windows_app_user_model_id.h"
 
+#include "base/const_string.h"
 #include "platform/win/windows_dlls.h"
 #include "platform/win/windows_toast_activator.h"
 #include "base/platform/win/base_windows_winrt.h"
@@ -26,10 +27,15 @@ const PROPERTYKEY pkey_AppUserModel_StartPinOption = { { 0x9F4C2855, 0x9F79, 0x4
 const PROPERTYKEY pkey_AppUserModel_ToastActivator = { { 0x9F4C2855, 0x9F79, 0x4B39, { 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3 } }, 26 };
 
 #ifdef OS_WIN_STORE
-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop.Store";
+const WCHAR AppUserModelIdBase[] = L"Telenok.TelenokDesktop.Store";
 #else // OS_WIN_STORE
 const WCHAR AppUserModelIdBase[] = L"Telenok.TelenokDesktop";
 #endif // OS_WIN_STORE
+
+// Telenok: never Telegram.lnk, that is Telegram's. The first one is put by
+// build/telenok-setup.iss, the second one by the app without an installer.
+constexpr auto kInstalledShortcut = "\xD0\xA2\xD0\xB5\xD0\xBB\xD1\x91\xD0\xBD\xD0\xBE\xD0\xBA.lnk"_cs;
+constexpr auto kOwnShortcut = "Telenok.lnk"_cs;
 
 [[nodiscard]] QString PinnedIconsPath() {
 	WCHAR wstrPath[kMaxFileLen] = {};
@@ -213,7 +219,7 @@ void CleanupShortcut() {
 		return;
 	}
 
-	QString path = systemShortcutPath() + u"Telegram.lnk"_q;
+	QString path = systemShortcutPath() + kOwnShortcut.utf16();
 	std::wstring p = QDir::toNativeSeparators(path).toStdWString();
 
 	DWORD attributes = GetFileAttributes(p.c_str());
@@ -345,10 +351,7 @@ bool checkInstalled(QString path = {}) {
 		}
 	}
 
-	const auto installed = u"Telegram Desktop/Telegram.lnk"_q;
-	const auto old = u"Telegram Win (Unofficial)/Telegram.lnk"_q;
-	return validateShortcutAt(path + installed)
-		|| validateShortcutAt(path + old);
+	return validateShortcutAt(path + kInstalledShortcut.utf16());
 }
 
 bool ValidateShortcut() {
@@ -358,7 +361,7 @@ bool ValidateShortcut() {
 	}
 
 	if (cAlphaVersion()) {
-		path += u"TelegramAlpha.lnk"_q;
+		path += u"TelenokAlpha.lnk"_q;
 		if (validateShortcutAt(path)) {
 			return true;
 		}
@@ -367,7 +370,7 @@ bool ValidateShortcut() {
 			return true;
 		}
 
-		path += u"Telegram.lnk"_q;
+		path += kOwnShortcut.utf16();
 		if (validateShortcutAt(path)) {
 			return true;
 		}

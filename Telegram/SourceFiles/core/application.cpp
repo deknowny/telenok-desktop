@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/core_settings.h"
 #include "telenok/net/telenok_local_router.h"
 #include "telenok/telenok_links.h"
+#include "telenok/telenok_look.h"
 #include "core/update_checker.h"
 #include "core/shortcuts.h"
 #include "core/sandbox.h"
@@ -356,6 +357,9 @@ void Application::run() {
 	QCoreApplication::instance()->installTranslator(_translator.get());
 
 	style::StartManager(cScale());
+	if (Telenok::TelegramLook()) {
+		Telenok::PutStockMeasures();
+	}
 	Ui::Accessible::Init();
 	Ui::InitTextOptions();
 	Ui::StartCachedCorners();
@@ -501,10 +505,42 @@ void Application::run() {
 	Test::Start();
 }
 
+std::vector<base::Platform::UrlSchemeDescriptor> Application::UrlSchemes() {
+	const auto arguments = Launcher::Instance().customWorkingDir()
+		? u"-workdir \"%1\""_q.arg(cWorkingDir())
+		: QString();
+	const auto descriptor = [&](const QString &protocol, const QString &name) {
+		return base::Platform::UrlSchemeDescriptor{
+			.executable = Platform::ExecutablePathForShortcuts(),
+			.arguments = arguments,
+			.protocol = protocol,
+			.protocolName = name,
+			.shortAppName = u"telenok"_q, // Telenok: "tdesktop" is Telegram's.
+			.longAppName = QCoreApplication::applicationName(),
+			.displayAppName = AppName.utf16(),
+			.displayAppDescription = AppName.utf16(),
+		};
+	};
+	return {
+		descriptor(u"tg"_q, u"Telegram Link"_q),
+		descriptor(u"tonsite"_q, u"TonSite Link"_q),
+		descriptor(u"ton"_q, u"Ton Link"_q),
+	};
+}
+
 void Application::autoRegisterUrlScheme() {
 	if (!OptionSkipUrlSchemeRegister.value()
 		&& Test::AllowAutomaticUrlRegistration()) {
-		InvokeQueued(this, [] { RegisterUrlScheme(); });
+		InvokeQueued(this, [] {
+			// Telenok: links another app opens stay with it.
+			for (const auto &descriptor : UrlSchemes()) {
+				if (Platform::OpenedByAnotherApp(descriptor)) {
+					Platform::OfferForLinks(descriptor);
+				} else {
+					base::Platform::RegisterUrlScheme(descriptor);
+				}
+			}
+		});
 	}
 }
 
@@ -2250,42 +2286,9 @@ void Application::startShortcuts() {
 }
 
 void Application::RegisterUrlScheme() {
-	const auto arguments = Launcher::Instance().customWorkingDir()
-		? u"-workdir \"%1\""_q.arg(cWorkingDir())
-		: QString();
-
-	base::Platform::RegisterUrlScheme(base::Platform::UrlSchemeDescriptor{
-		.executable = Platform::ExecutablePathForShortcuts(),
-		.arguments = arguments,
-		.protocol = u"tg"_q,
-		.protocolName = u"Telegram Link"_q,
-		.shortAppName = u"tdesktop"_q,
-		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
-	});
-
-	base::Platform::RegisterUrlScheme(base::Platform::UrlSchemeDescriptor{
-		.executable = Platform::ExecutablePathForShortcuts(),
-		.arguments = arguments,
-		.protocol = u"tonsite"_q,
-		.protocolName = u"TonSite Link"_q,
-		.shortAppName = u"tdesktop"_q,
-		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
-	});
-
-	base::Platform::RegisterUrlScheme(base::Platform::UrlSchemeDescriptor{
-		.executable = Platform::ExecutablePathForShortcuts(),
-		.arguments = arguments,
-		.protocol = u"ton"_q,
-		.protocolName = u"Ton Link"_q,
-		.shortAppName = u"tdesktop"_q,
-		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
-	});
+	for (const auto &descriptor : UrlSchemes()) {
+		base::Platform::RegisterUrlScheme(descriptor);
+	}
 }
 
 bool IsAppLaunched() {
