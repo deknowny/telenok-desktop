@@ -13,7 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Telenok::Net {
 
 // When to start mthell's router anew: it runs, the computer has a network,
-// and Telegram does not answer (garvis OD-342: there is no other way out
+// and Telegram does not answer (there is no other way out
 // of the app than mthell, so what helps is mthell from the beginning).
 class RouterWatch final {
 public:

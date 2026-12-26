@@ -444,6 +444,10 @@ void FinishLocalRouter() {
 	Instance = nullptr;
 }
 
+bool HasLocalRouter() {
+	return true;
+}
+
 MTP::ProxyData LocalRouterProxy() {
 	return Instance ? Instance->proxy() : MTP::ProxyData();
 }
@@ -473,6 +477,10 @@ void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed) {
 }
 
 void FinishLocalRouter() {
+}
+
+bool HasLocalRouter() {
+	return false;
 }
 
 MTP::ProxyData LocalRouterProxy() {

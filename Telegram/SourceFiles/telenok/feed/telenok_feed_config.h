@@ -18,7 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // mthell's signed connectivity config (GET /v1/connectivity, or `t1 cfg`
 // over the inline fallback): {"format":1,"key":"k1","payload":"{…}",
 // "signature":"<128 hex>"}, Ed25519 over the payload's bytes by a pinned
-// key, checked as garvis crates/telegram/mthell connectivity.rs `verify`.
+// key, checked as mthell's connectivity.rs `verify`.
 namespace Telenok::Feed {
 
 struct MTProxyRoute {

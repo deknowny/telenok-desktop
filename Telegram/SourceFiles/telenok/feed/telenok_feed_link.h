@@ -16,7 +16,7 @@ class Session;
 } // namespace Main
 
 // With an account the feed is the person's own channels read from Telegram
-// (OD-340): nothing about the reader goes to our server — no sign-in, no
+// itself: nothing about the reader goes to our server — no sign-in, no
 // profile, no signals, no impressions. Only the guest's screen asks the
 // server for posts, without a token.
 namespace Telenok::Feed {

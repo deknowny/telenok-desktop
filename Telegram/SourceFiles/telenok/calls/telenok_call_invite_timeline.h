@@ -22,7 +22,7 @@ class Call;
 // Without an assignment, or with one the app does not fully understand, the
 // sheet after a refused call stays as it was. The person of the control group
 // must not see that sheet, so a refusal waits up to two seconds for an answer
-// that is on its way. A press sends at most one invitation in a call (OD-399).
+// that is on its way. A press sends at most one invitation in a call.
 // The server is told its own variant and what was shown and pressed, never
 // whom the call was to.
 namespace Telenok::Calls {

@@ -249,7 +249,7 @@ private:
 
 };
 
-// The feed's header: its name, nothing to switch and nothing to write (OD-340).
+// The feed's header: its name, nothing to switch and nothing to write.
 class FeedHeader final : public Ui::RpWidget {
 public:
 	explicit FeedHeader(QWidget *parent);
