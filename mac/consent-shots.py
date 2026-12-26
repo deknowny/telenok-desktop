@@ -109,6 +109,25 @@ def main(app, out):
             % ("true" if on else "false"))
         time.sleep(4)
 
+    def link(when):
+        """Opens the explanation by the link in the text; tells what helped."""
+        whole = find("официальная технология Telegram.")
+        if not whole:
+            print("link not seen", when, flush=True)
+            return False
+        x, y = map(int, whole)
+        run("cliclick", "m:%d,%d" % (x - 60, y), "w:900")
+        run("screencapture", "-x", "-C", out / ("consent-link-%s.png" % when.replace(" ", "-")))
+        for dx, dy in ((-60, 0), (-100, 0), (0, 0), (-60, -5), (-60, 5)):
+            run("cliclick", "m:%d,%d" % (x + dx, y + dy), "w:200", "c:.")
+            if wait("Как это работает", 4):
+                print("link opened", when, dx, dy, flush=True)
+                return True
+        told = run("osascript", "-e", 'tell application "System Events" to tell (first process whose unix id is %d) to get '
+                   '{role, description, name, position, size} of entire contents of window 1' % process.pid)
+        print("link did not open", when, told[:3000], flush=True)
+        return False
+
     start("3")
     expect("no sheet while Telegram answers", not wait(TITLE, 12))
     expect("a first start keeps a no", answer() == 0)
@@ -118,21 +137,19 @@ def main(app, out):
     start()
     expect("the sheet comes by itself", wait(TITLE, 25))
     shot("1-question")
+    opened = link("before the dark look")
+    if opened:
+        shot("3-explanation")
+        expect("the explanation closes", click("Понятно") and wait(TITLE, 6))
     dark(True)
     shot("2-question-dark")
     dark(False)
-    opened = False
-    for way in ("c:{x},{y}", "m:{x},{y} w:400 dd:{x},{y} w:80 du:{x},{y}"):
-        # The link is the first two words of the line, or a piece of its own.
-        whole, alone = find("официальная технология Telegram."), find("официальная технология")
-        place = alone or (whole and [int(whole[0]) - 40, whole[1]])
-        print("link", whole, alone, way, flush=True)
-        if place and not opened:
-            run("cliclick", *way.format(x=place[0], y=place[1]).split())
-            opened = wait("Как это работает", 5)
+    again = link("after the dark look")
+    expect("the explanation opens after a change of the look", again)
+    opened = opened or again
     expect("the explanation opens", opened)
-    shot("3-explanation")
-    expect("the explanation closes", click("Понятно") and wait(TITLE, 6))
+    if again:
+        expect("the explanation closes again", click("Понятно") and wait(TITLE, 6))
     expect("no answer is kept yet", answer() == 0)
     run("cliclick", "kp:esc")
     time.sleep(3)
@@ -145,7 +162,8 @@ def main(app, out):
     expect("the button is there", click("Усилить шифрование"))
     shot("5-agreed")
     expect("a yes is kept", answer() == 1)
-    expect("the sheet looks for a connection", wait(TITLE, 6))
+    expect("the sheet looks for a connection", wait(TITLE, 5))
+    shot("5-looking")
     late = wait("Пока не получается, пробуем дальше", 20)
     shot("5-still-trying")
     expect("it says that it goes on trying", late)
