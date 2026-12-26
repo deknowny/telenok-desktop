@@ -3,16 +3,22 @@ test "Return agrees once" {
     expectCall("telenokRoutes.agree", count: 1)
 }
 
-test "the button agrees" {
-    handle("done")
-    expectCall("telenokRoutes.agree", count: 1)
+test "the window's button says what it does" {
+    expect(state("button").title == state("data").copy.enable)
+    handle("about")
+    expect(state("button").title == state("data").copy.understood)
+    tap("back")
+    expect(state("about") == false)
+    expect(state("button").title == state("data").copy.enable)
+    expect(state("button").loading == false)
 }
 
 test "nothing is asked twice while the connection is looked for" {
     scenario("connecting")
     handle("primary")
-    handle("done")
+    handle("primary")
     expectCall("telenokRoutes.agree", count: 0)
+    expect(state("button").loading == true)
 }
 
 test "the explanation opens and closes without an answer" {

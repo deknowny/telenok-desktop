@@ -1,0 +1,48 @@
+name: telenok-mac-consent-shots
+# The sheet in the last stored build, without building it again.
+on:
+  push:
+    branches: [claude-mac-consent]
+    paths: [mac/consent-shots.py, .github/workflows/consent-shots.yml]
+permissions:
+  contents: read
+jobs:
+  shots:
+    # Only 26: macOS 15 does not have the new look.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the last build from the private repository
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          repo=git@github.com:deknowny/telenok-mthell.git
+          branch="$(git ls-remote --heads $repo 'builds/consent-*' | sed 's|.*refs/heads/||' | sort -V | tail -1)"
+          echo "build $branch"
+          git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+      - name: The sheet in the app
+        run: |
+          command -v cliclick >/dev/null || brew install cliclick >/dev/null 2>&1
+          swiftc -O -o "$RUNNER_TEMP/find-text" mac/stand/find-text.swift
+          swiftc -O -o "$RUNNER_TEMP/mouse-click" mac/mouse-click.swift
+          bash mac/stand/sign.sh "$RUNNER_TEMP/app/Telenok.app" 2>&1 | tail -2
+          python3 mac/consent-shots.py "$RUNNER_TEMP/app/Telenok.app" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.os }}
+          path: shots
