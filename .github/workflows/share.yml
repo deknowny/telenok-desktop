@@ -2,7 +2,7 @@ name: telenok-mac-share
 # "Share" through our engine. Builds only when mac/share.build changes.
 on:
   push:
-    branches: [claude-mac-share-engine]
+    branches: [claude-mac-share-engine, claude-mac-engine-closed]
     paths: [mac/share.build]
 permissions:
   contents: read
@@ -147,7 +147,7 @@ jobs:
           (cd out && shasum -a 256 Telenok-mac-arm64.zip > SHA256SUMS && ls -la)
           # The checkout's https rewrite would send the deploy key's push to https.
           git config --global --unset-all url."https://github.com/".insteadOf
-          bash telenok/mac/build-store.sh share-mac out
+          bash telenok/mac/build-store.sh "$([ "$GITHUB_REF_NAME" = claude-mac-engine-closed ] && echo consent || echo share-mac)" out
       # The rewrite to https is off since the step above.
       - name: Chats on the stand
         run: bash telenok/mac/stand/all.sh "$PWD/dd/Build/Products/Release/Telenok.app" shots
