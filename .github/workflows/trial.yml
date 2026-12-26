@@ -1,0 +1,74 @@
+name: telenok-mac-trial
+# The app as people will have it, before it is signed for them: it waits for the build named in mac/trial/expected.
+# Three checks that do not need each other, each on a Mac of its own: chats and new starts with the account kept, the way
+# out by the button beside Telegram's own app, and connecting with the straight way to Telegram closed.
+on:
+  push:
+    branches: [claude-mac-upstream-build]
+    paths: ["mac/trial/**", .github/workflows/trial.yml]
+permissions:
+  contents: read
+jobs:
+  trial:
+    # Its key reads only, lives a few hours and is given to this branch alone.
+    environment: mac-signed
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [chats, out, closed]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the build from the private repository
+        env:
+          KEY: ${{ secrets.MAC_SIGNED_KEY }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          repo=git@github.com:deknowny/telenok-mthell.git
+          branch="builds/trial-$(cat mac/trial/expected)"
+          [ "$branch" != builds/trial-none ] || { echo "no build is named"; exit 1; }
+          echo "build $branch"
+          git clone -q --depth 1 --branch "$branch" $repo "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          for one in Telenok Telenok-stand; do cat $one.zip.part-* > $one.zip; done
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k Telenok-stand.zip "$RUNNER_TEMP/app"; ditto -x -k Telenok.zip "$RUNNER_TEMP/real"
+      - name: Tools
+        run: |
+          T="$RUNNER_TEMP"; D=https://raw.githubusercontent.com/telegramdesktop/tdesktop
+          command -v cliclick >/dev/null || brew install cliclick >/dev/null 2>&1
+          for tool in stand/find-text stand/circles stand/scroll-down trial/find-qr; do swiftc -O -o "$T/${tool#*/}" "mac/$tool.swift"; done
+          curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$T/api.tl" "$D/38dc2f5bb8/Telegram/SourceFiles/mtproto/scheme/api.tl"
+          curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$T/prime.cpp" "$D/dev/Telegram/SourceFiles/mtproto/mtproto_dh_utils.cpp"
+          curl -fsSL --retry 5 --retry-all-errors -m 60 -o "$T/ru.strings" https://translations.telegram.org/ru/macos/export
+          python3 -m venv "$T/py"; "$T/py/bin/pip" install -q cryptography==46.0.3
+          mkdir -p shots
+          curl -fsSL -m 180 -o "$T/native.dmg" https://telegram.org/dl/macos
+          mount="$(hdiutil attach -nobrowse -readonly "$T/native.dmg" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)"
+          ditto "$mount/Telegram.app" "$T/native/Telegram.app"; hdiutil detach "$mount" >/dev/null
+          echo "127.0.0.1 osx.telegram.org" | sudo tee -a /etc/hosts >/dev/null
+      - name: Chats, with new starts in the account kept
+        if: matrix.what == 'chats'
+        run: |
+          set +e; source mac/desktop.sh shots; set -e
+          export TELENOK_STAND_KEY="$RUNNER_TEMP/build/stand-key.pem"; T="$RUNNER_TEMP"
+          "$T/py/bin/python" mac/stand/run.py "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" shots telenok
+      - name: Out of the account, beside Telegram's own app
+        if: matrix.what == 'out'
+        run: |
+          export TELENOK_STAND_KEY="$RUNNER_TEMP/build/stand-key.pem" TELENOK_ROUTES=telegram; T="$RUNNER_TEMP"
+          "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" shots
+      - name: The straight way to Telegram is closed
+        if: matrix.what == 'closed'
+        run: |
+          "$RUNNER_TEMP/py/bin/python" mac/trial/closed.py "$RUNNER_TEMP/real/Telenok.app" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-${{ matrix.what }}
+          path: shots

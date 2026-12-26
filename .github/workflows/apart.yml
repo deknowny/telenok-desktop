@@ -72,7 +72,7 @@ jobs:
           curl -fsSL -m 60 -o "$T/ru.strings" https://translations.telegram.org/ru/macos/export
           brew install cliclick >/dev/null 2>&1; swiftc -O -o "$T/find-text" mac/stand/find-text.swift
           python3 -m venv "$T/py"; "$T/py/bin/pip" install -q cryptography==46.0.3
-          export TELENOK_STAND_KEY="$T/build/stand-key.pem"
+          export TELENOK_STAND_KEY="$T/build/stand-key.pem" TELENOK_ROUTES=telegram
           code=0
           "$T/py/bin/python" mac/apart/apart.py "$T/native/Telegram.app" "$T/app/Telenok.app" "$T/api.tl" "$T/prime.cpp" "$T/ru.strings" apart || code=$?
           # Who asked the system for Telegram's folder.
