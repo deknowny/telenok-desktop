@@ -1,0 +1,35 @@
+name: telenok-mac-engine
+# The connection engine gives out one name only: tried in seconds, without building the app.
+on:
+  push:
+    branches: [claude-mac-engine-closed]
+    paths: ["mac/engine/**", .github/workflows/engine.yml]
+permissions:
+  contents: read
+jobs:
+  entry:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      REF: 46a3378ec0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: telenok
+      - name: Upstream's header
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git clone -q --filter=blob:none --no-checkout https://github.com/TelegramMessenger/Telegram-macOS src
+          cd src
+          git checkout -q "$REF" -- .gitmodules
+          git reset -q "$REF"
+          at="$(git rev-parse "$REF:submodules/telegram-ios")"
+          address="$(git config -f .gitmodules submodule.submodules/telegram-ios.url)"
+          git clone -q --filter=blob:none --no-checkout "$address" ../core
+          cd ../core
+          git fetch -q origin "$at"
+          path="$(git ls-tree -r --name-only "$at" | grep 'mtproto_engine\.h$' | head -1)"
+          git show "$at:$path" > ../mtproto_engine.h
+          echo "$path"
+      - name: One entry
+        run: python3 telenok/mac/engine/check.py mtproto_engine.h
