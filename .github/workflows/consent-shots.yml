@@ -39,9 +39,16 @@ jobs:
           command -v cliclick >/dev/null || brew install cliclick >/dev/null 2>&1
           swiftc -O -o "$RUNNER_TEMP/find-text" mac/stand/find-text.swift
           swiftc -O -o "$RUNNER_TEMP/mouse-click" mac/mouse-click.swift
-          # This commit's sheet in place of the stored one, where the build keeps it as text.
-          find "$RUNNER_TEMP/app/Telenok.app" -name 'telenok.secondlayer*' -exec ls -la {} +
-          find "$RUNNER_TEMP/app/Telenok.app" -name 'telenok.secondlayer.loom' -exec cp mac/routes/telenok.secondlayer.loom {} \;
+          # This commit's sheet in place of the stored one: without the compiled file the app reads the text.
+          python3 - <<'PY'
+          import os, pathlib, shutil
+          kept = list(pathlib.Path(os.environ["RUNNER_TEMP"], "app/Telenok.app").rglob("telenok.secondlayer.loomb"))
+          for one in kept:
+              shutil.copy("mac/routes/telenok.secondlayer.loom", one.with_suffix(".loom"))
+              one.unlink()
+          print("this commit's sheet in", len(kept), "places")
+          assert kept
+          PY
           bash mac/stand/sign.sh "$RUNNER_TEMP/app/Telenok.app" 2>&1 | tail -2
           python3 mac/consent-shots.py "$RUNNER_TEMP/app/Telenok.app" shots
       - uses: actions/upload-artifact@v4
