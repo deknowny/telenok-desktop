@@ -38,6 +38,7 @@ jobs:
         run: |
           command -v cliclick >/dev/null || brew install cliclick >/dev/null 2>&1
           swiftc -O -o "$RUNNER_TEMP/find-text" mac/stand/find-text.swift
+          swiftc -O -o "$RUNNER_TEMP/mouse-click" mac/mouse-click.swift
           bash mac/stand/sign.sh "$RUNNER_TEMP/app/Telenok.app" 2>&1 | tail -2
           python3 mac/consent-shots.py "$RUNNER_TEMP/app/Telenok.app" shots
       - uses: actions/upload-artifact@v4

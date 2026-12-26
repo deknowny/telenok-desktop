@@ -115,18 +115,11 @@ def main(app, out):
         if not whole:
             print("link not seen", when, flush=True)
             return False
-        x, y = map(int, whole)
-        run("cliclick", "m:%d,%d" % (x - 60, y), "w:900")
-        run("screencapture", "-x", "-C", out / ("consent-link-%s.png" % when.replace(" ", "-")))
-        for dx, dy in ((-60, 0), (-100, 0), (0, 0), (-60, -5), (-60, 5)):
-            run("cliclick", "m:%d,%d" % (x + dx, y + dy), "w:200", "c:.")
-            if wait("Как это работает", 4):
-                print("link opened", when, dx, dy, flush=True)
-                return True
-        told = run("osascript", "-e", 'tell application "System Events" to tell (first process whose unix id is %d) to get '
-                   '{role, description, name, position, size} of entire contents of window 1' % process.pid)
-        print("link did not open", when, told[:3000], flush=True)
-        return False
+        x, y = int(whole[0]) - 60, int(whole[1])
+        run(TEMP / "mouse-click", x, y)
+        opened = wait("Как это работает", 6)
+        print("link", when, x, y, opened, flush=True)
+        return opened
 
     start("3")
     expect("no sheet while Telegram answers", not wait(TITLE, 12))
@@ -162,7 +155,7 @@ def main(app, out):
     expect("the button is there", click("Усилить шифрование"))
     shot("5-agreed")
     expect("a yes is kept", answer() == 1)
-    expect("the sheet looks for a connection", wait(TITLE, 5))
+    expect("the sheet looks for a connection", wait("официальная технология Telegram.", 5))
     shot("5-looking")
     late = wait("Пока не получается, пробуем дальше", 20)
     shot("5-still-trying")
