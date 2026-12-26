@@ -19,7 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <vector>
 
 // What a one-to-one call does with Telenok's relay and the relay's wire
-// format (garvis telenok/docs/calls-relay.md), as Android's CallRelayDecision
+// format, as Android's CallRelayDecision
 // and CallRelayEndpoint. Pure rules, no network.
 namespace Telenok::Calls {
 

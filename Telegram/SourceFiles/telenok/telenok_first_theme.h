@@ -8,8 +8,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Telenok {
 
-// The first sign-in on this computer puts on the owner's «Rum Highlight»,
-// day and night (OD-426). A theme somebody chose here stays: the app keeps
+// The first sign-in on this computer puts on «Rum Highlight»,
+// day and night. A theme somebody chose here stays: the app keeps
 // it when the last account logs out, so nothing else is to be remembered.
 // Call before the session is created.
 void PutOnFirstTheme();

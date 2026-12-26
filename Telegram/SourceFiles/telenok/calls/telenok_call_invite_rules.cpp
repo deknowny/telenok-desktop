@@ -187,7 +187,7 @@ private:
 	} else if (reader.has("call_type")) {
 		reader.fail();
 	}
-	if (reader.flag("auto_send") // Only on a press, OD-399.
+	if (reader.flag("auto_send") // Only on a press.
 		|| (reader.has("image") && !ImageAllowed(result.image))
 		|| (result.firstCall && result.afterCalls > 0)
 		|| (result.point == InvitePoint::Contact && result.video)) {

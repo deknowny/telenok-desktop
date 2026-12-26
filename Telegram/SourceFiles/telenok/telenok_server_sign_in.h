@@ -19,7 +19,7 @@ class Session;
 namespace Telenok {
 
 // The account's token of Telenok's server, for its calls only (the relay and
-// the invitation's rules): the feed never signs in (OD-340).
+// the invitation's rules): the feed never signs in.
 class ServerSignIn final : public base::has_weak_ptr {
 public:
 	explicit ServerSignIn(not_null<Main::Session*> session);

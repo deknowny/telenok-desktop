@@ -16,7 +16,7 @@ namespace tgcalls {
 struct RtcServer;
 } // namespace tgcalls
 
-// «Calls through relay» (garvis telenok/docs/calls-relay.md, as on iOS and
+// «Calls through relay» (as on iOS and
 // Android): the call's media goes to Telegram's call servers through
 // Telenok's relay, where the direct way is cut.
 namespace Telenok::Calls {
@@ -24,7 +24,7 @@ namespace Telenok::Calls {
 [[nodiscard]] RelayMode CurrentRelayMode();
 void SetRelayMode(RelayMode mode);
 
-// The user's own proxy for calls is used alone (OD-282).
+// The user's own proxy for calls is used alone.
 [[nodiscard]] bool RelayAllowed();
 
 // The relay's token. Our server gives it to a signed-in account, so asking

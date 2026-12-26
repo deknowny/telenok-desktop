@@ -12,14 +12,14 @@ namespace MTP {
 class DcOptions;
 } // namespace MTP
 
-// mthell as a local MTProxy inside the app (garvis docs/telenok/
-// local-mtproxy.md, as Android's TelenokRouter). tdesktop's own MTProto core
+// mthell as a local MTProxy inside the app
+// (as Android's TelenokRouter). tdesktop's own MTProto core
 // is not touched: without a proxy of the user's every session connects to
 // 127.0.0.1:<port> as to an ordinary MTProxy, and mthell picks the route to
 // the DC: direct, the public MTProxies of the signed connectivity config,
 // Telenok's TLS gateway.
 //
-// - The user's proxy, their own or the system's, is used alone (OD-282).
+// - The user's proxy, their own or the system's, is used alone.
 // - The router is never written to the proxy settings, the proxy list and
 //   the server do not see it.
 // - When the library is not in the build or the router does not start, the
