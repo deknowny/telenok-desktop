@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """consent-shots.py <Telenok.app> <directory>: the sheet about servers other than Telegram's in the built app.
 
-Only for a runner of CI. Nobody signs in. TELENOK_DIRECT_ROUTE=1 tells the app that Telegram refused, the network
-itself is whole: so this shows the sheet and that the answer is kept, not which addresses the engine goes to.
+Only for a runner of CI. Nobody signs in. Telegram's addresses are closed to the whole runner by its firewall: with them
+open the QR code comes at once and the sheet has nothing to ask. TELENOK_DIRECT_ROUTE=1 says so to the app in place of
+Telegram's own engine, which does not tell. Which addresses our engine goes to is not seen here.
 """
 import os
 from pathlib import Path
@@ -14,6 +15,8 @@ import time
 TEMP = Path(os.environ["RUNNER_TEMP"])
 GROUP, KEY = "TQ9W23PU82.me.telenok.app", "telenok.otherRoutes"
 TITLE = "Telegram не отвечает напрямую"
+TELEGRAM = ("149.154.160.0/20", "91.108.0.0/16", "91.105.192.0/23", "185.76.151.0/24", "95.161.64.0/20",
+            "2001:b28:f23c::/47", "2001:b28:f23f::/48", "2001:67c:4e8::/48", "2a0a:f280::/32")
 bad = []
 
 
@@ -48,13 +51,27 @@ def click(text):
     return bool(place)
 
 
+def telegram(opened):
+    """Telegram's addresses answer with a refusal, or as before."""
+    rules = "" if opened else "block return out quick to { %s }\n" % ", ".join(TELEGRAM)
+    subprocess.run(["sudo", "pfctl", "-q", "-f", "-"], input=rules, text=True, check=True)
+    subprocess.run(["sudo", "pfctl", "-q", "-E"], check=False, capture_output=True)
+    if not opened:
+        subprocess.run(["sudo", "pfctl", "-q", "-k", "0.0.0.0/0", "-k", "149.154.160.0/20"], check=False, capture_output=True)
+    answered = subprocess.run(["nc", "-z", "-G", "4", "149.154.167.51", "443"], check=False, capture_output=True).returncode == 0
+    expect("Telegram is %s to the runner" % ("open" if opened else "closed"), answered == opened)
+
+
+def where_kept():
+    """The file of the group's settings: the group's folder, or the usual place for an app without the right to it."""
+    folder = Path.home() / "Library/Group Containers" / GROUP / "Library/Preferences" / GROUP
+    return folder if run("defaults", "read", folder, KEY) else GROUP
+
+
 def answer():
-    """The kept answer: 1, 0 or None, wherever the system keeps the group's settings."""
-    for where in (Path.home() / "Library/Group Containers" / GROUP / "Library/Preferences" / GROUP, GROUP):
-        told = run("defaults", "read", where, KEY)
-        if told in ("0", "1"):
-            return int(told)
-    return None
+    """The kept answer: 1, 0 or None."""
+    told = run("defaults", "read", where_kept(), KEY)
+    return int(told) if told in ("0", "1") else None
 
 
 def main(app, out):
@@ -97,6 +114,7 @@ def main(app, out):
     expect("a first start keeps a no", answer() == 0)
     shot("0-answers")
 
+    telegram(False)
     start()
     expect("the sheet comes by itself", wait(TITLE, 25))
     shot("1-question")
@@ -121,13 +139,28 @@ def main(app, out):
     expect("the button is there", click("Усилить шифрование"))
     shot("5-agreed")
     expect("a yes is kept", answer() == 1)
-    time.sleep(16)
+    expect("the sheet looks for a connection", bool(find(TITLE)))
+    late = wait("Пока не получается, пробуем дальше", 20)
+    shot("5-still-trying")
+    expect("it says that it goes on trying", late)
+    time.sleep(3)
     expect("the sheet is gone", not find(TITLE))
     shot("6-after")
 
     start()
     expect("a yes outlives a restart", answer() == 1 and not wait(TITLE, 15))
     shot("7-restarted")
+
+    # Telegram answers again while the sheet asks: the QR code comes and the sheet goes by itself.
+    run("defaults", "write", where_kept(), KEY, "-bool", "false")
+    start()
+    expect("a no in the settings asks again", wait(TITLE, 25))
+    telegram(True)
+    end = time.monotonic() + 60
+    while find(TITLE) and time.monotonic() < end:
+        time.sleep(1)
+    expect("the sheet goes when the code comes", not find(TITLE))
+    shot("8-telegram-is-back")
     expect("alive at the end", process.poll() is None)
     stop()
     for one in (Path.home() / "Library/Logs/DiagnosticReports").glob("Telenok*.ips"):
