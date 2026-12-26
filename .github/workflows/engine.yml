@@ -12,24 +12,21 @@ jobs:
     timeout-minutes: 15
     env:
       REF: 46a3378ec0
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: telenok
       - name: Upstream's header
         run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git clone -q --filter=blob:none --no-checkout https://github.com/TelegramMessenger/Telegram-macOS src
-          cd src
-          git checkout -q "$REF" -- .gitmodules
-          git reset -q "$REF"
-          at="$(git rev-parse "$REF:submodules/telegram-ios")"
-          address="$(git config -f .gitmodules submodule.submodules/telegram-ios.url)"
-          git clone -q --filter=blob:none --no-checkout "$address" ../core
-          cd ../core
-          git fetch -q origin "$at"
-          path="$(git ls-tree -r --name-only "$at" | grep 'mtproto_engine\.h$' | head -1)"
-          git show "$at:$path" > ../mtproto_engine.h
-          echo "$path"
+          set -euo pipefail
+          # The commit each submodule stands at, down to the engine's own repository.
+          at() { gh api "repos/TelegramMessenger/$1/contents/$2?ref=$3" --jq .sha; }
+          core="$(at Telegram-macOS submodules/telegram-ios "$REF")"
+          engine="$(at Telegram-iOS third-party/mtproto-engine "$core")"
+          path="$(gh api "repos/TelegramMessenger/mtproto-engine/git/trees/$engine?recursive=1" --jq '.tree[].path | select(endswith("mtproto_engine.h"))')"
+          echo "$engine $path"
+          gh api "repos/TelegramMessenger/mtproto-engine/contents/$path?ref=$engine" -H "Accept: application/vnd.github.raw" > mtproto_engine.h
+          grep -c 'mt_stream_received' mtproto_engine.h
       - name: One entry
         run: python3 telenok/mac/engine/check.py mtproto_engine.h
