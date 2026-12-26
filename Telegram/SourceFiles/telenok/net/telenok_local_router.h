@@ -44,6 +44,9 @@ void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed);
 
 void FinishLocalRouter();
 
+// Whether this build has the router at all.
+[[nodiscard]] bool HasLocalRouter();
+
 // What a session uses when the user has no proxy: the router's address, or
 // no proxy at all while it does not run.
 [[nodiscard]] MTP::ProxyData LocalRouterProxy();

@@ -9488,6 +9488,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_telenok_connecting_title" = "Telenok is butting through";
 "lng_telenok_connecting_about" = "Trying ways to connect";
 "lng_telenok_bubble_tails" = "Message tails";
+"lng_telenok_routes_about" = "If Telegram doesn't respond directly, the app connects through MTProxy, including servers run by independent providers. The contents of the stream are encrypted.";
 "lng_telenok_look" = "Look";
 "lng_telenok_look_telenok" = "Telenok";
 "lng_telenok_look_telegram" = "As in Telegram";

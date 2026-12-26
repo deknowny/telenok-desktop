@@ -92,6 +92,7 @@ constexpr Entry kEntries[] = {
 	{ "lng_telenok_about_links", "Вопросы и поддержка: {support_link}.\nПолитика конфиденциальности: {privacy_link}." },
 	{ "lng_telenok_stars_unavailable", "Звёзды в Телёнке не продаются." },
 	{ "lng_telenok_bubble_tails", "Хвостики у сообщений" },
+	{ "lng_telenok_routes_about", "Если Telegram не отвечает напрямую, приложение подключится через MTProxy, в том числе через серверы независимых провайдеров. Содержимое потока зашифровано." },
 	{ "lng_telenok_look", "Вид" },
 	{ "lng_telenok_look_telenok", "Телёнок" },
 	{ "lng_telenok_look_telegram", "Как в Telegram" },
