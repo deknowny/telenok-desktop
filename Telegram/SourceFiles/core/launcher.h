@@ -11,6 +11,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Core {
 
+// Telenok: the app was put into the folder of Telegram's app.
+[[nodiscard]] bool NextToTelegram();
+
 extern const char kOptionFractionalScalingEnabled[];
 extern const char kOptionHighDpiDownscale[];
 extern const char kOptionFreeType[];

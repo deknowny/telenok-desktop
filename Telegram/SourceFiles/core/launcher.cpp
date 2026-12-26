@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/options.h"
 #include "telenok/telenok_open_files.h"
 
+#include <QtCore/QFileInfo>
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QLibraryInfo>
@@ -30,6 +31,17 @@ extern "C" {
 } // extern "C"
 
 namespace Core {
+
+bool NextToTelegram() {
+#ifdef Q_OS_WIN
+	return QFile::exists(cExeDir() + u"Telegram.exe"_q);
+#elif defined Q_OS_MAC // Q_OS_WIN
+	return false; // Applications live side by side there.
+#else // Q_OS_WIN || Q_OS_MAC
+	return QFileInfo(cExeDir() + u"Telegram"_q).isFile();
+#endif // Q_OS_WIN || Q_OS_MAC
+}
+
 namespace {
 
 uint64 InstallationTag = 0;
@@ -217,39 +229,12 @@ void ComputeInstallationTag() {
 	}
 }
 
-bool MoveLegacyAlphaFolder(const QString &folder, const QString &file) {
-	const auto was = cExeDir() + folder;
-	const auto now = cExeDir() + u"TelegramForcePortable"_q;
-	if (QDir(was).exists() && !QDir(now).exists()) {
-		const auto oldFile = was + "/tdata/" + file;
-		const auto newFile = was + "/tdata/alpha";
-		if (QFile::exists(oldFile) && !QFile::exists(newFile)) {
-			if (!QFile(oldFile).copy(newFile)) {
-				LOG(("FATAL: Could not copy '%1' to '%2'").arg(
-					oldFile,
-					newFile));
-				return false;
-			}
-		}
-		if (!QDir().rename(was, now)) {
-			LOG(("FATAL: Could not rename '%1' to '%2'").arg(was, now));
-			return false;
-		}
-	}
-	return true;
-}
-
-bool MoveLegacyAlphaFolder() {
-	if (!MoveLegacyAlphaFolder(u"TelegramAlpha_data"_q, u"alpha"_q)
-		|| !MoveLegacyAlphaFolder(u"TelegramBeta_data"_q, u"beta"_q)) {
-		return false;
-	}
-	return true;
-}
-
 bool CheckPortableVersionFolder() {
-	if (!MoveLegacyAlphaFolder()) {
-		return false;
+	// Telenok: that folder is Telegram's then, and so are its updater and its
+	// TelegramAlpha_data, which was renamed here.
+	if (NextToTelegram()) {
+		SetUpdaterDisabledAtStartup();
+		return true;
 	}
 
 	const auto portable = cExeDir() + u"TelegramForcePortable"_q;

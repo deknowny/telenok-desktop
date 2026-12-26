@@ -16,9 +16,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <optional>
 #include <vector>
 
-// Telenok's feed server (garvis telenok/server, contract openapi.yaml /v1):
+// Telenok's feed server (contract openapi.yaml /v1):
 // it gives the guest's posts. There is no request here that tells it what a
-// person reads or likes (OD-340).
+// person reads or likes.
 // The protocol is the iOS client's TelenokFeedProtocol, by meaning.
 namespace Telenok::Feed {
 
@@ -26,7 +26,7 @@ inline constexpr auto kPageLimit = 12;
 inline constexpr auto kMaxPageLimit = 50;
 inline constexpr auto kRequestTimeoutMs = 12000;
 
-[[nodiscard]] QUrl DefaultServer(); // https://api.telenok.me/ (OD-323)
+[[nodiscard]] QUrl DefaultServer(); // https://api.telenok.me/
 [[nodiscard]] QStringList LegacyServers();
 [[nodiscard]] QString DefaultBotUsername(); // telenokapp
 

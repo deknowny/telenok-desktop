@@ -3,7 +3,7 @@
 
 usage: python3 -I telenok/make-api-env.py <telegram.prod.json> [telenok/secrets/api.env]
 
-The json is {"api_id": <int>, "api_hash": "<hex>"} (garvis telenok/secrets/telegram.prod.json).
+The json is {"api_id": <int>, "api_hash": "<hex>"}.
 The output is gitignored; copy it to the build host with scp and keep it 600 there.
 """
 import json

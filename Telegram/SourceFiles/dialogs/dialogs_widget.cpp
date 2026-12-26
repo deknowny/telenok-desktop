@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/feed/telenok_feed_button.h" // Telenok: «Лента».
 #include "telenok/feed/telenok_feed_shown.h"
 #include "telenok/telenok_compose_button.h"
+#include "telenok/telenok_look.h"
 #include "telenok/telenok_tab_bar.h"
 
 #include "api/api_authorizations.h"
@@ -110,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_dialogs_widget.h"
 #include "styles/style_info.h"
 #include "styles/style_menu_icons.h"
+#include "styles/style_telenok_tab_bar.h"
 #include "styles/style_window.h"
 
 #include <QtCore/QMimeData>
@@ -1376,8 +1378,12 @@ void Widget::updateCommunityAddChatButton() {
 }
 
 void Widget::setupTabBar() {
-	_compose = Telenok::CreateComposeButton(_searchControls, controller());
-	_compose->show();
+	if (!Telenok::TelegramLook()) {
+		_compose = Telenok::CreateComposeButton(
+			_searchControls,
+			controller());
+		_compose->show();
+	}
 
 	if (!controller()->windowId().primary()) {
 		return;
@@ -1399,6 +1405,24 @@ void Widget::setupTabBar() {
 	) | rpl::on_next([=] {
 		updateTabBar();
 	}, lifetime());
+
+	// The scroll knows its new range only after the list has its height.
+	rpl::merge(
+		_innerList->heightValue() | rpl::to_empty,
+		_scroll->heightValue() | rpl::to_empty
+	) | rpl::on_next([=] {
+		Ui::PostponeCall(this, [=] { updateTabBarFade(); });
+	}, lifetime());
+}
+
+void Widget::updateTabBarFade() {
+	if (!_tabBar) {
+		return;
+	}
+	// At the end of the list its last chat is over the bar, all of it is seen.
+	const auto left = _scroll->scrollTopMax() - _scroll->scrollTop();
+	const auto full = std::max(_tabBarHeight.current(), 1);
+	_tabBar->setFade(std::clamp(left / float64(full), 0., 1.));
 }
 
 void Widget::updateTabBar() {
@@ -1589,7 +1613,7 @@ void Widget::updateScrollUpPosition() {
 		0,
 		(_scrollToTop->height()
 			+ st::connectingMargin.top()
-			+ _tabBarHeight.current()),
+			+ (_tabBarHeight.current() ? st::telenokTabBarFade : 0)),
 		_scrollToTopShown.value(_scrollToTopIsShown ? 1. : 0.));
 	_scrollToTop->moveToRight(
 		st::historyToDownPosition.x(),
@@ -4051,6 +4075,7 @@ void Widget::dropEvent(QDropEvent *e) {
 }
 
 void Widget::listScrollUpdated() {
+	updateTabBarFade();
 	const auto scrollTop = _scroll->scrollTop();
 	_inner->setVisibleTopBottom(scrollTop, scrollTop + _scroll->height());
 	updateScrollUpVisibility();

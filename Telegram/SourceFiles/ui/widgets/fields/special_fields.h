@@ -35,6 +35,11 @@ public:
 
 	void codeSelected(const QString &code);
 
+	// Telenok: the country is the person's choice, not the app's guess.
+	void setCountryChosen(bool chosen) {
+		_countryChosen = chosen;
+	}
+
 protected:
 	void keyPressEvent(QKeyEvent *e) override;
 	void correctValue(
@@ -49,6 +54,7 @@ private:
 	rpl::event_stream<QString> _codeChanged;
 	rpl::event_stream<> _spacePressed;
 	rpl::event_stream<QString> _numberPasted; // Telenok.
+	bool _countryChosen = false; // Telenok.
 	int _selected = 0; // Telenok: the length before an edit.
 
 };

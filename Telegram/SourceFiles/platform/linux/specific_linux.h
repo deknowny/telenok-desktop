@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "platform/platform_specific.h"
+#include "base/platform/base_platform_url_scheme.h"
 
 namespace Platform {
 
@@ -60,6 +61,14 @@ inline bool AmbientScreenshotProtectionSupported() {
 inline void SetWindowScreenshotProtection(
 		not_null<QWidget*> window,
 		bool enabled) {
+}
+
+// Telenok: is it another app that opens such links now.
+[[nodiscard]] bool OpenedByAnotherApp(
+	const base::Platform::UrlSchemeDescriptor &descriptor);
+// Lets a person choose the app for them in the system's settings.
+inline void OfferForLinks(
+	const base::Platform::UrlSchemeDescriptor &descriptor) {
 }
 
 } // namespace Platform

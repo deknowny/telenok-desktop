@@ -17,11 +17,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <set>
 #include <vector>
 
-// The server's rules of the call invitation (garvis
-// docs/telenok/call-invite-copy.md), as iOS's TelenokInviteRules and
+// The server's rules of the call invitation,
+// as iOS's TelenokInviteRules and
 // Android's CallInviteRules: at which point of an outgoing call a card is
 // shown, with which texts and buttons. A rule that would send by itself
-// (OD-399) or has anything unknown makes the whole assignment invalid, and
+// or has anything unknown makes the whole assignment invalid, and
 // the app's own behaviour stays. Pure rules, no network and no interface.
 namespace Telenok::Calls {
 

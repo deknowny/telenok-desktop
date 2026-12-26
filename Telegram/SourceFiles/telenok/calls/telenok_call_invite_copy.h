@@ -16,7 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <vector>
 
 // The texts of the sheet after a call the other side's app could not take
-// (garvis docs/telenok/call-invite-copy.md, `drawer`), as iOS's
+// (the `drawer` of the invitation), as iOS's
 // TelenokCallInviteCopy and Android's CallInviteCopy. Pure rules, no network.
 namespace Telenok::Calls {
 

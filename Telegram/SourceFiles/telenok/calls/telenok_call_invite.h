@@ -10,7 +10,7 @@ class UserData;
 
 // «Invite to Telenok» after an outgoing call the other side's app could not
 // take, as on iOS and Android. The link goes to the chat only when the person
-// presses the button, nothing is sent by itself (OD-399).
+// presses the button, nothing is sent by itself.
 namespace Telenok::Calls {
 
 // The server's texts of the sheet, asked for without the account's token at

@@ -109,6 +109,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "window/window_session_controller.h"
 
+#include "telenok/telenok_look.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
@@ -370,6 +371,13 @@ Ui::RpWidget *SetupTabBarBackground(
 	return inner;
 }
 
+// Telenok: Telegram's collapsed header is of a layer's height everywhere.
+[[nodiscard]] int CollapsedHeight() {
+	return Telenok::TelegramLook()
+		? st::infoLayerTopBarHeight
+		: st::infoTopBarHeight;
+}
+
 } // namespace
 
 TopBar::TopBar(
@@ -421,9 +429,9 @@ TopBar::TopBar(
 	&& descriptor.source != Source::Preview
 	&& (_wrap.current() != Wrap::Side || !_peer->isNotificationsUser()))
 , _minForProgress([&] {
-	QWidget::setMinimumHeight(st::infoLayerTopBarHeight);
+	QWidget::setMinimumHeight(CollapsedHeight());
 	QWidget::setMaximumHeight(_savedMessages
-		? st::infoLayerTopBarHeight
+		? CollapsedHeight()
 		: _hasActions
 		? st::infoProfileTopBarHeightMax
 		: st::infoProfileTopBarNoActionsHeightMax);
@@ -937,7 +945,7 @@ void TopBar::finalizeActions(
 	) | rpl::on_next([=](const QSize &size, int reserve) {
 		const auto ratio = float64(size.height())
 			/ (st::infoProfileTopBarActionButtonsHeight
-				+ st::infoLayerTopBarHeight);
+				+ CollapsedHeight());
 		const auto h = st::infoProfileTopBarActionButtonSize;
 		const auto resultHeight = (ratio >= 1.)
 			? h
@@ -3160,7 +3168,7 @@ void TopBar::setupButtons(
 			this,
 			object_ptr<BackdropIconButton>(
 				this,
-				(isLayer
+				((isLayer && Telenok::TelegramLook())
 					? st::infoLayerTopBarBlackBack
 					: st::infoTopBarBlackBack)),
 			st::infoTopBarScale);
@@ -3179,7 +3187,7 @@ void TopBar::setupButtons(
 		} else {
 			_close = base::make_unique_q<BackdropIconButton>(
 				this,
-				(isLayer
+				((isLayer && Telenok::TelegramLook())
 					? st::infoLayerTopBarBlackClose
 					: st::infoTopBarBlackClose));
 			_close->setAccessibleName(tr::lng_sr_close_panel(tr::now));

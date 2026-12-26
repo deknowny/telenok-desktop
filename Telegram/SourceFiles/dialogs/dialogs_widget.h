@@ -223,6 +223,7 @@ private:
 	void setupMainMenuToggle();
 	void setupTabBar();
 	void updateTabBar();
+	void updateTabBarFade();
 	void setupMoreChatsBar();
 	void switchToChatsFilter(FilterId id);
 	[[nodiscard]] QPixmap grabForChatsFilterSlide();

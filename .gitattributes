@@ -16,3 +16,6 @@ Telegram/Resources/zxcvbn/*.txt text eol=lf
 
 # Raw float tables, such as the 3D diamond model data
 *.bin binary
+
+# The keys of updates go into the app byte by byte
+Telegram/Resources/update/* -text

@@ -22,7 +22,7 @@ class FeedList;
 class FeedHeader;
 
 // «Лента» in the main column, opened from the main menu or the round button:
-// the posts of the person's channels (OD-340).
+// the posts of the person's channels.
 class Section final : public Window::SectionWidget {
 public:
 	Section(
