@@ -13,6 +13,10 @@ namespace Telenok {
 void StartSecondLayer();
 void FinishSecondLayer();
 
+// The same over the chats, not in the first seconds after the start.
+[[nodiscard]] bool SecondLayerNoticeNeeded();
+[[nodiscard]] rpl::producer<bool> SecondLayerNoticeNeededValue();
+
 // A box closed without an answer comes back: a code was asked for or typed,
 // or the notice over the chats was pressed.
 void AskSecondLayerAgain();

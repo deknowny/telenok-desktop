@@ -210,6 +210,7 @@ int main(int argc, char *argv[]) {
 	};
 	option("relay", "wss url, without it the servers are used directly");
 	option("token", "the relay's token");
+	option("late", "ms until the token comes, the servers are used meanwhile");
 	option("ca", "PEM file with the relay's certificate authority");
 	option("reflector", "ip:port");
 	option("peer-tag", "32 hex digits");
@@ -286,12 +287,14 @@ int main(int argc, char *argv[]) {
 			for (const auto &server : servers) {
 				list.push_back(*RelayServer::From(server.host, server.port));
 			}
+			const auto grant = RelayGrant{
+				.url = QUrl(parser.value("relay")),
+				.token = parser.value("token"),
+			};
+			const auto late = parser.isSet("late");
 			peer.tunnel = std::make_unique<RelayTunnel>(
 				list,
-				RelayGrant{
-					.url = QUrl(parser.value("relay")),
-					.token = parser.value("token"),
-				},
+				late ? std::nullopt : std::make_optional(grant),
 				[](RelayTunnel::GrantCallback done) { done(std::nullopt); });
 			// As RelayedServers() of telenok_call_relay.cpp, which needs a
 			// session.
@@ -307,6 +310,14 @@ int main(int argc, char *argv[]) {
 				}
 				server.host = i->second.host;
 				server.port = i->second.port;
+			}
+			if (late) {
+				// As the call does while its token is on the way.
+				own.insert(end(own), begin(servers), end(servers));
+				const auto tunnel = peer.tunnel.get();
+				QTimer::singleShot(parser.value("late").toInt(), &app, [=] {
+					tunnel->connect(grant);
+				});
 			}
 		}
 		peer.ear = std::make_shared<Ear>(frequencies[1 - index], start);

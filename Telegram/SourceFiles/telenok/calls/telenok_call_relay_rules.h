@@ -34,11 +34,16 @@ enum class RelayMode {
 enum class RelayOutcome {
 	Direct,
 	Relay, // Local stand-ins of the servers only, P2P off.
+	RelayLater, // The token is late: stand-ins next to the direct way.
 	Blocked,
 };
 [[nodiscard]] RelayOutcome ChooseRelayOutcome(
 	RelayMode mode,
 	bool relayReady);
+
+// How long an answered call waits for the relay's token before it starts
+// without one, as on iOS since 1.5. nullopt: it does not start without it.
+[[nodiscard]] std::optional<int64_t> StartWithoutGrantAfter(RelayMode mode);
 
 // `POST /v1/calls/relay`: the address of the call's WebSocket, its token.
 struct RelayGrant {

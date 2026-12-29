@@ -167,7 +167,7 @@ int TabBar::place(QRect area, bool shown) {
 	relayout();
 	return _mouse->isHidden()
 		? 0
-		: (_mouse->height() + 2 * st::telenokTabBarMargin);
+		: (_mouse->height() + st::telenokTabBarMargin.y());
 }
 
 void TabBar::setFade(float64 value) {
@@ -186,10 +186,6 @@ void TabBar::refreshBadge() {
 		: QString());
 }
 
-QString TabBar::chatsTitle() const {
-	return tr::lng_telenok_tab_chats(tr::now);
-}
-
 int TabBar::badgeWidth() const {
 	return std::max(
 		int(st::telenokTabBarBadgeHeight),
@@ -197,54 +193,46 @@ int TabBar::badgeWidth() const {
 			+ 2 * st::telenokTabBarBadgePadding));
 }
 
-// When it is narrow the gaps close first, then the selected tab shows its
-// icon alone.
+// The selected tab has room for its name, the others share the rest. Neither
+// the name nor the counter changes a width. In a narrow bar all are equal.
 TabBar::Layout TabBar::computeLayout(int available) const {
 	const auto inset = int(st::telenokTabBarInset);
-	const auto key = int(st::telenokTabBarKey);
-	const auto maxWidth = available - 2 * st::telenokTabBarMargin;
+	const auto width = std::min(
+		available - 2 * st::telenokTabBarMargin.x(),
+		int(st::telenokTabBarMaxWidth));
 
-	auto result = Layout{ .expanded = true };
+	auto result = Layout();
 	if (TabBarCalls()) {
 		result.keys.push_back({ .tab = Tab::Calls });
 	}
 	result.keys.push_back({ .tab = Tab::Chats });
 	result.keys.push_back({ .tab = Tab::Profile });
 
-	const auto others = int(result.keys.size()) - 1;
-	auto gap = int(st::telenokTabBarGap);
-	auto selected = 0;
-	const auto count = [&] {
-		selected = !result.expanded
-			? key
-			: (st::telenokTabBarTextLeft
-				+ st::telenokTabBarChats.width()
-				+ st::telenokTabBarTextSkip
-				+ st::semiboldFont->width(chatsTitle())
-				+ (_badge.isEmpty()
-					? 0
-					: (st::telenokTabBarTextSkip + badgeWidth()))
-				+ st::telenokTabBarTextRight);
-		result.width = 2 * inset + selected + others * (key + gap);
-	};
-	count();
-	if (result.width > maxWidth) {
-		gap = 0;
-		count();
-	}
-	if (result.width > maxWidth) {
-		result.expanded = false;
-		count();
-	}
-	if (result.width > maxWidth) {
+	const auto count = int(result.keys.size());
+	const auto inner = width - 2 * inset;
+	if (inner < count * st::telenokTabBarKey) {
 		return {};
 	}
+	result.width = width;
+	result.expanded = (width >= st::telenokTabBarNarrow);
 	const auto height = st::telenokTabBarHeight - 2 * inset;
+	const auto selected = result.expanded
+		? std::min(
+			int(st::telenokTabBarSelected),
+			inner - (count - 1) * st::telenokTabBarOther)
+		: (inner / count);
 	auto left = inset;
+	auto rest = inner - selected;
+	auto others = count - 1;
 	for (auto &one : result.keys) {
-		const auto width = (one.tab == Tab::Chats) ? selected : key;
-		one.rect = QRect(left, inset, width, height);
-		left += width + gap;
+		const auto chats = (one.tab == Tab::Chats);
+		const auto size = chats ? selected : (rest / others);
+		one.rect = QRect(left, inset, size, height);
+		left += size;
+		if (!chats) {
+			rest -= size;
+			--others;
+		}
 	}
 	return result;
 }
@@ -257,10 +245,11 @@ void TabBar::relayout() {
 		return;
 	}
 	const auto height = int(st::telenokTabBarHeight);
+	const auto full = height + st::telenokTabBarMargin.y();
 	const auto fade = int(st::telenokTabBarFade);
 	_mouse->setGeometry(
 		_area.x() + (_area.width() - _layout.width) / 2,
-		_area.y() + _area.height() - st::telenokTabBarMargin - height,
+		_area.y() + _area.height() - full,
 		_layout.width,
 		height);
 	_plate->setGeometry(
@@ -369,19 +358,19 @@ void TabBar::paint(QPainter &p) {
 	const auto extend = int(st::telenokTabBarShadow);
 	p.drawImage(-extend, -extend, _shadow);
 
-	// The search field has this color in the dark themes: it is lighter than
-	// the list. In the light ones the lightest is the window itself.
+	// The color of the search field: lighter than the list in the dark, darker
+	// in the day.
 	const auto line = 1. / style::DevicePixelRatio();
 	const auto rim = QRectF(capsule).marginsRemoved(
 		{ line / 2., line / 2., line / 2., line / 2. });
 	const auto radius = rim.height() / 2.;
 	p.setPen(Qt::NoPen);
-	p.setBrush(light ? st::windowBg->c : st::filterInputInactiveBg->c);
+	p.setBrush(st::filterInputInactiveBg);
 	p.drawRoundedRect(capsule, capsule.height() / 2., capsule.height() / 2.);
 	p.setPen(QPen(
 		(light
 			? WithAlpha(ShadowColor(bg, accent, light), 0.16)
-			: WithAlpha(Qt::white, 0.055)),
+			: WithAlpha(Qt::white, 0.11)),
 		line));
 	p.setBrush(Qt::NoBrush);
 	p.drawRoundedRect(rim, radius, radius);
@@ -392,9 +381,7 @@ void TabBar::paint(QPainter &p) {
 			st::telenokTabBarCalls.paintInCenter(
 				p,
 				key.rect,
-				(_calls->isOver()
-					? st::dialogsMenuIconFgOver
-					: st::dialogsMenuIconFg)->c);
+				st::windowFg->c);
 			break;
 		case Tab::Chats: {
 			p.setPen(Qt::NoPen);
@@ -418,45 +405,58 @@ void TabBar::paint(QPainter &p) {
 }
 
 void TabBar::paintChats(QPainter &p, QRect rect, QColor accent) {
-	const auto &icon = st::telenokTabBarChats;
+	const auto place = int(st::telenokTabBarIcon);
+	const auto top = rect.y() + (rect.height() - place) / 2;
+	const auto badge = _badge.isEmpty() ? 0 : badgeWidth();
+	const auto height = int(st::telenokTabBarBadgeHeight);
 	if (!_layout.expanded) {
-		icon.paintInCenter(p, rect, accent);
-		if (!_badge.isEmpty()) {
-			const auto width = badgeWidth();
+		const auto left = rect.x() + (rect.width() - place) / 2;
+		st::telenokTabBarChats.paintInCenter(
+			p,
+			QRect(left, top, place, place),
+			accent);
+		if (badge) {
 			const auto shift = st::telenokTabBarBadgeShift;
-			paintBadge(p, QRect(
-				rect.x() + rect.width() - width + shift.x(),
-				rect.y() + shift.y(),
-				width,
-				st::telenokTabBarBadgeHeight));
+			paintBadge(
+				p,
+				QRect(left + shift.x(), top + shift.y(), badge, height));
 		}
 		return;
 	}
-	const auto &font = st::semiboldFont;
-	auto left = rect.x() + st::telenokTabBarTextLeft;
-	icon.paint(
+	const auto skip = int(st::telenokTabBarTextSkip);
+	const auto &font = st::telenokTabBarFont;
+	const auto counter = badge ? (skip + badge) : 0;
+	const auto available = rect.width()
+		- 2 * st::telenokTabBarTextPadding
+		- place
+		- skip
+		- counter;
+	// A piece of the name is worse than no name, when the counter is long.
+	const auto name = tr::lng_telenok_tab_chats(tr::now);
+	const auto full = font->width(name);
+	const auto title = (full <= available) ? name : QString();
+	const auto width = title.isEmpty() ? 0 : (skip + full);
+	auto left = rect.x()
+		+ (rect.width() - place - width - counter) / 2;
+	st::telenokTabBarChats.paintInCenter(
 		p,
-		left,
-		rect.y() + (rect.height() - icon.height()) / 2,
-		_plate->width(),
+		QRect(left, top, place, place),
 		accent);
-	left += icon.width() + st::telenokTabBarTextSkip;
-
-	const auto title = chatsTitle();
-	p.setFont(font);
-	p.setPen(accent);
-	p.drawText(
-		left,
-		rect.y() + (rect.height() - font->height) / 2 + font->ascent,
-		title);
-	left += font->width(title) + st::telenokTabBarTextSkip;
-
-	if (!_badge.isEmpty()) {
-		const auto height = int(st::telenokTabBarBadgeHeight);
+	left += place + skip;
+	if (!title.isEmpty()) {
+		p.setFont(font);
+		p.setPen(accent);
+		p.drawText(
+			left,
+			rect.y() + (rect.height() - font->height) / 2 + font->ascent,
+			title);
+		left += full + skip;
+	}
+	if (badge) {
 		paintBadge(p, QRect(
 			left,
 			rect.y() + (rect.height() - height) / 2,
-			badgeWidth(),
+			badge,
 			height));
 	}
 }

@@ -56,6 +56,12 @@ RelayOutcome ChooseRelayOutcome(RelayMode mode, bool relayReady) {
 		: RelayOutcome::Direct;
 }
 
+std::optional<int64_t> StartWithoutGrantAfter(RelayMode mode) {
+	return (mode == RelayMode::Auto)
+		? std::make_optional(int64_t(2'000))
+		: std::nullopt;
+}
+
 bool RelayGrant::opens(int64_t nowMs) const {
 	return !expiresAt || (expiresAt - nowMs > kOpensBeforeExpireMs);
 }

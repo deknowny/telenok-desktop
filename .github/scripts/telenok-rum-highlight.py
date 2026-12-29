@@ -23,14 +23,14 @@ RESOURCES = pathlib.Path(__file__).resolve().parents[2] / "Telegram/Resources"
 ACCENT = "67648c"
 LINK = "b4b0dc"  # The accent as a text: ACCENT itself is too dark to read.
 OUT = "353347"  # The outgoing bubble.
-IN = "2a2a30"
-CHAT = "18181b"  # A soft dark, not black: the list and the bars are almost the same.
-BAR = "1c1c20"
-FIELD = "26262b"
-BLOCK = "212126"
+IN = "2a2a2a"
+CHAT = "181818"  # A soft dark, not black: the list and the bars are almost the same.
+BAR = "1c1c1c"
+FIELD = "2b2b2b"
+BLOCK = "212121"
 TEXT = "e4e4e9"
 GREY = "9d9da7"
-CHOSEN = "2b2b32"  # The open chat.
+CHOSEN = "2b2b2b"  # The open chat.
 BADGE = "5f5b8c"
 
 # Colours of people, files and warnings stay as they are.
@@ -39,16 +39,16 @@ KEPT = re.compile(r"historyPeer\d|msgFile\d|mediaviewFile\w+CornerFg|youtubePlay
 COLORS = {
     # The window and its lists. Rows of a box are painted by windowBg, so boxBg is the same.
     "windowBg": BAR, "windowFg": TEXT, "windowFgOver": TEXT,
-    "windowBgOver": FIELD, "windowBgRipple": "313135",
+    "windowBgOver": FIELD, "windowBgRipple": "313131",
     "windowSubTextFg": GREY, "windowSubTextFgOver": GREY,
     "windowBoldFg": TEXT, "windowBoldFgOver": TEXT,
     "windowBgActive": ACCENT, "windowActiveTextFg": LINK, "windowShadowFgFallback": "000000",
     "boxBg": BAR, "boxSearchBg": BAR, "boxTitleFg": TEXT, "boxDividerBg": CHAT,
     "boxTextFgGood": "30cf30", "boxTextFgError": "eb5545",
-    "contactsBg": BAR, "contactsBgOver": "313135", "contactsStatusFgOnline": LINK,
-    "lightButtonBg": BAR, "lightButtonBgOver": "2a2a2c", "lightButtonBgRipple": "313135",
+    "contactsBg": BAR, "contactsBgOver": "313131", "contactsStatusFgOnline": LINK,
+    "lightButtonBg": BAR, "lightButtonBgOver": "2a2a2a", "lightButtonBgRipple": "313131",
     "attentionButtonFg": "eb5545", "attentionButtonFgOver": "eb5545",
-    "menuBg": "252525", "menuBgOver": "39393b", "menuBgRipple": "434346", "menuSeparatorFg": "3a3a3c",
+    "menuBg": "252525", "menuBgOver": "393939", "menuBgRipple": "434343", "menuSeparatorFg": "3a3a3a",
     "menuIconFg": GREY, "menuIconFgOver": TEXT, "menuFgDisabled": "666666",
     "placeholderFg": GREY, "placeholderFgActive": GREY,
     "filterInputInactiveBg": FIELD, "filterInputActiveBg": FIELD, "filterInputBorderFg": FIELD,
@@ -56,26 +56,27 @@ COLORS = {
     "titleBg": BAR, "titleBgActive": BAR, "titleButtonBgActive": BAR,
     "titleButtonCloseBgActive": BAR,
     "introTitleFg": TEXT, "introDescriptionFg": GREY, "introErrorFg": "eb5545",
-    "introCoverTopBg": BLOCK, "introCoverBottomBg": BLOCK, "introCoverIconsFg": "313135",
-    "introCoverPlaneTrace": "313135",
-    "sideBarBg": BAR, "sideBarBgActive": "2a2a2c", "sideBarBgRipple": "313135",
-    "sideBarTextFg": GREY, "sideBarIconFg": GREY, "sideBarBadgeBgMuted": "3b3b44",
+    "introCoverTopBg": BLOCK, "introCoverBottomBg": BLOCK, "introCoverIconsFg": "313131",
+    "introCoverPlaneTrace": "313131",
+    "sideBarBg": BAR, "sideBarBgActive": "2a2a2a", "sideBarBgRipple": "313131",
+    "sideBarTextFg": GREY, "sideBarIconFg": GREY, "sideBarBadgeBgMuted": "3b3b3b",
     # The list of chats.
     "dialogsNameFg": TEXT, "dialogsDateFg": GREY, "dialogsDateFgOver": GREY,
     "dialogsTextFg": GREY, "dialogsTextFgOver": GREY,
     "dialogsTextFgService": TEXT, "dialogsTextFgServiceOver": TEXT, "dialogsDraftFg": "dd4b39",
     "dialogsVerifiedIconFg": TEXT, "dialogsSendingIconFg": TEXT,
-    "dialogsUnreadBgMuted": "3b3b44", "dialogsUnreadBgMutedOver": "3b3b44",
-    "dialogsOnlineBadgeFg": "6fbf73", "dialogsMentionIconFg": LINK,
-    "dialogsBgOver": "232328", "dialogsRippleBg": "2b2b31",
-    "dialogsBgActive": CHOSEN, "dialogsRippleBgActive": "34343c", "dialogsDraftFgActive": "dd6b5d",
-    "dialogsUnreadFgActive": "f1f0f7", "dialogsUnreadBgMutedActive": "3b3b44",
+    "dialogsUnreadBgMuted": "3b3b3b", "dialogsUnreadBgMutedOver": "3b3b3b",
+    "dialogsOnlineBadgeFg": "6fbf73", "dialogsOnlineBadgeFgActive": "6fbf73",
+    "dialogsMentionIconFg": LINK,
+    "dialogsBgOver": "232323", "dialogsRippleBg": "2b2b2b",
+    "dialogsBgActive": CHOSEN, "dialogsRippleBgActive": "343434", "dialogsDraftFgActive": "dd6b5d",
+    "dialogsUnreadFgActive": "f1f0f7", "dialogsUnreadBgMutedActive": "3b3b3b",
     "searchedBarBg": BLOCK, "searchedBarFg": TEXT,
     # A chat.
     "topBarBg": BAR, "historyComposeAreaBg": BAR, "historyPinnedBg": BAR, "reportSpamBg": BAR,
-    "historyComposeButtonBgOver": "232325", "historyComposeButtonBgRipple": "313135",
+    "historyComposeButtonBgOver": "232323", "historyComposeButtonBgRipple": "313131",
     "historyUnreadBarBg": BLOCK, "historyUnreadBarFg": GREY, "historyUnreadBarBorder": BLOCK + "00",
-    "historyToDownBg": BLOCK, "historyToDownBgOver": "2a2a2c", "historyToDownBgRipple": "313135",
+    "historyToDownBg": BLOCK, "historyToDownBgOver": "2a2a2a", "historyToDownBgRipple": "313131",
     "historyToDownFg": TEXT,
     "msgInBg": IN, "msgOutBg": OUT, "msgInBgSelected": "4a4866", "msgOutBgSelected": "5a5779",
     "msgInShadow": "00000000", "msgInShadowSelected": "00000000", "msgOutShadowSelected": "00000000",
@@ -91,19 +92,19 @@ COLORS = {
     "msgWaveformInInactive": ACCENT + "66", "msgWaveformInInactiveSelected": "ffffff66",
     "msgWaveformOutInactive": "ffffff7f", "msgWaveformOutInactiveSelected": "ffffff7f",
     "msgBotKbOverBgAdd": "ffffff0f", "msgBotKbRippleBg": "ffffff14", "mediaInFg": "ffffff7f",
-    "botKbBg": "313135", "botKbDownBg": "3a3a3d",
+    "botKbBg": "313131", "botKbDownBg": "3a3a3a",
     "botKbPrimaryBg": ACCENT + "cc", "botKbInlinePrimaryBg": ACCENT + "b3",
     "emojiPanBg": BLOCK, "emojiPanCategories": BLOCK, "emojiPanHeaderBg": BLOCK + "f2", "emojiIconFg": GREY,
     "notificationBg": BLOCK, "mediaPlayerBg": BAR, "currencyFg": ACCENT,
-    "mainMenuCoverBg": BLOCK, "mainMenuCloudBg": "313135",
+    "mainMenuCoverBg": BLOCK, "mainMenuCloudBg": "313131",
     # Calls.
     "callBg": BLOCK + "f5", "callBgOpaque": BLOCK, "callBgButton": BLOCK + "7f",
     "callAnswerBg": "08a723", "callAnswerRipple": "0bb82a", "callAnswerBgOuter": "08a72326",
-    "groupCallBg": BLOCK, "groupCallMembersBg": "272728", "groupCallMembersBgOver": "313135",
-    "groupCallMembersBgRipple": "39393d", "groupCallMenuBg": "252525", "groupCallMenuBgOver": "313135",
-    "groupCallMenuBgRipple": "39393d",
+    "groupCallBg": BLOCK, "groupCallMembersBg": "272727", "groupCallMembersBgOver": "313131",
+    "groupCallMembersBgRipple": "393939", "groupCallMenuBg": "252525", "groupCallMenuBgOver": "313131",
+    "groupCallMenuBgRipple": "393939",
     # What the base has brighter than the rest of this theme.
-    "shadowFg": "27272dff", "titleFg": GREY, "titleFgActive": TEXT,
+    "shadowFg": "272727ff", "titleFg": GREY, "titleFgActive": TEXT,
     "lightButtonFg": LINK, "historyLinkInFg": LINK, "historyLinkOutFg": LINK,
     "msgInServiceFg": LINK, "msgInReplyBarColor": LINK,
     "historyTextInFg": TEXT, "historyTextOutFg": "ecebf3", "msgServiceFg": "a9a9b3",
@@ -117,15 +118,15 @@ COLORS = {
 
 
 # The day. Its accent is darker, to be read as a text over white.
-DAY_ACCENT = "5b5788"
+DAY_ACCENT = "4f4b7a"
 DAY_CHAT = "ffffff"
 DAY_LIST = "f7f7f9"
-DAY_FIELD = "ececf0"
+DAY_FIELD = "dfdfe3"
 DAY_TEXT = "1f1f24"
-DAY_GREY = "666670"
-DAY_CHOSEN = "e7e7ed"
+DAY_GREY = "5a5a64"
+DAY_CHOSEN = "dfdfe3"
 DAY_LINE = "e6e6eb"
-DAY_IN = "f0f0f4"
+DAY_IN = "e9e9ed"
 DAY_OUT = "e4e2f2"
 DAY_BADGE = "6a66a0"
 
@@ -133,7 +134,7 @@ DAY_COLORS = {
     # The window and its lists. Rows of a box are painted by windowBg, so boxBg is the same.
     "windowFg": DAY_TEXT, "windowFgOver": DAY_TEXT, "windowBoldFg": DAY_TEXT, "windowBoldFgOver": DAY_TEXT,
     "windowSubTextFg": DAY_GREY, "windowSubTextFgOver": DAY_GREY, "windowActiveTextFg": DAY_ACCENT,
-    "windowBgActive": DAY_BADGE, "windowBgOver": "f2f2f5", "windowBgRipple": DAY_LINE, "shadowFg": DAY_LINE,
+    "windowBgActive": DAY_BADGE, "windowBgOver": "ececef", "windowBgRipple": DAY_LINE, "shadowFg": DAY_LINE,
     "titleBg": DAY_LIST, "titleBgActive": DAY_LIST, "titleButtonBgActive": DAY_LIST,
     "titleButtonCloseBgActive": DAY_LIST, "titleFg": DAY_GREY, "titleFgActive": DAY_TEXT,
     "boxTitleFg": DAY_TEXT, "boxTitleAdditionalFg": DAY_GREY, "boxDividerBg": DAY_LIST,
@@ -146,11 +147,11 @@ DAY_COLORS = {
     "sideBarTextFgActive": DAY_ACCENT, "sideBarIconFgActive": DAY_ACCENT,
     "sideBarBadgeBg": DAY_BADGE, "sideBarBadgeBgMuted": "70707a",
     # The list of chats.
-    "dialogsBg": DAY_LIST, "dialogsBgOver": "efeff3", "dialogsRippleBg": DAY_LINE,
-    "dialogsBgActive": DAY_CHOSEN, "dialogsRippleBgActive": "dcdce4",
+    "dialogsBg": DAY_LIST, "dialogsBgOver": "ececef", "dialogsRippleBg": DAY_LINE,
+    "dialogsBgActive": DAY_CHOSEN, "dialogsRippleBgActive": "d3d3d9",
     "dialogsNameFg": DAY_TEXT, "dialogsNameFgOver": DAY_TEXT, "dialogsNameFgActive": DAY_TEXT,
-    "dialogsTextFg": DAY_GREY, "dialogsTextFgOver": DAY_GREY, "dialogsTextFgActive": "5f5f69",
-    "dialogsDateFg": DAY_GREY, "dialogsDateFgOver": DAY_GREY, "dialogsDateFgActive": "5f5f69",
+    "dialogsTextFg": DAY_GREY, "dialogsTextFgOver": DAY_GREY, "dialogsTextFgActive": "55555f",
+    "dialogsDateFg": DAY_GREY, "dialogsDateFgOver": DAY_GREY, "dialogsDateFgActive": "55555f",
     "dialogsTextFgService": DAY_ACCENT, "dialogsTextFgServiceOver": DAY_ACCENT,
     "dialogsTextFgServiceActive": DAY_ACCENT, "dialogsArchiveFg": DAY_GREY, "dialogsArchiveFgOver": DAY_GREY,
     "dialogsDraftFg": "c23b2b", "dialogsDraftFgActive": "b93628",

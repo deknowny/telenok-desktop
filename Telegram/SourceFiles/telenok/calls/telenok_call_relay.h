@@ -50,7 +50,7 @@ void PrepareRelay(
 	const std::vector<tgcalls::RtcServer> &servers,
 	Fn<void(RelayPlan)> done);
 
-// The servers' local stand-ins, nothing that goes past the relay.
+// The servers' local stand-ins only.
 [[nodiscard]] std::vector<tgcalls::RtcServer> RelayedServers(
 	const std::vector<tgcalls::RtcServer> &servers,
 	const RelayTunnel &tunnel);

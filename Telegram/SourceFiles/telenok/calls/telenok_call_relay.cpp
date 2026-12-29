@@ -259,15 +259,21 @@ void PrepareRelay(
 		Fn<void(RelayPlan)> done) {
 	const auto finish = [=](
 			std::unique_ptr<RelayTunnel> tunnel,
-			const QString &reason) {
+			const QString &reason,
+			bool later) {
 		const auto mode = RelayAllowed()
 			? CurrentRelayMode()
 			: RelayMode::Never;
-		const auto outcome = ChooseRelayOutcome(mode, tunnel != nullptr);
+		const auto chosen = ChooseRelayOutcome(mode, tunnel != nullptr);
+		const auto outcome = (later && chosen == RelayOutcome::Relay)
+			? RelayOutcome::RelayLater
+			: chosen;
 		LOG(("Telenok Call: mode %1, path %2, %3.").arg(
 			QString::fromLatin1(RelayModeKey(mode)),
 			((outcome == RelayOutcome::Relay)
 				? u"relay"_q
+				: (outcome == RelayOutcome::RelayLater)
+				? u"direct, relay later"_q
 				: (outcome == RelayOutcome::Blocked)
 				? u"blocked"_q
 				: u"direct"_q),
@@ -275,7 +281,7 @@ void PrepareRelay(
 		done({ outcome, std::move(tunnel) });
 	};
 	if (!RelayAllowed()) {
-		finish(nullptr, u"relay is not used"_q);
+		finish(nullptr, u"relay is not used"_q, false);
 		return;
 	}
 	if (!kReflectorsRelayed<tgcalls::RtcServer>
@@ -293,18 +299,14 @@ void PrepareRelay(
 		}
 	}
 	if (list.empty()) {
-		finish(nullptr, u"no servers to relay"_q);
+		finish(nullptr, u"no servers to relay"_q, false);
 		return;
 	}
-	RequestRelayGrant(session, [=](std::optional<RelayGrant> grant) {
-		if (!grant) {
-			finish(nullptr, u"no token"_q);
-			return;
-		}
-		const auto weak = base::make_weak(session);
+	const auto weak = base::make_weak(session);
+	const auto create = [=](std::optional<RelayGrant> grant) {
 		auto tunnel = std::make_unique<RelayTunnel>(
 			list,
-			std::move(*grant),
+			std::move(grant),
 			[=](RelayTunnel::GrantCallback callback) {
 				if (const auto strong = weak.get()) {
 					RequestRelayGrant(strong, std::move(callback));
@@ -312,13 +314,53 @@ void PrepareRelay(
 					callback(std::nullopt);
 				}
 			});
-		if (tunnel->locals().empty()) {
-			finish(nullptr, u"local ports did not open"_q);
-		} else {
-			finish(
-				std::move(tunnel),
-				u"%1 servers"_q.arg(list.size()));
+		return tunnel->locals().empty() ? nullptr : std::move(tunnel);
+	};
+	const auto start = [=](
+			std::unique_ptr<RelayTunnel> tunnel,
+			bool later) {
+		const auto reason = tunnel
+			? u"%1 servers"_q.arg(list.size())
+			: u"local ports did not open"_q;
+		finish(std::move(tunnel), reason, later);
+	};
+
+	struct Late {
+		bool started = false;
+		base::weak_ptr<RelayTunnel> tunnel;
+	};
+	const auto late = std::make_shared<Late>();
+	RequestRelayGrant(session, [=](std::optional<RelayGrant> grant) {
+		if (!late->started) {
+			late->started = true;
+			if (grant) {
+				start(create(std::move(grant)), false);
+			} else {
+				finish(nullptr, u"no token"_q, false);
+			}
+		} else if (const auto tunnel = late->tunnel.get()) {
+			LOG(("Telenok Call: %1 after the start.").arg(
+				grant ? u"the token came"_q : u"no token"_q));
+			tunnel->connect(std::move(grant));
+		} else if (const auto strong = weak.get(); strong && grant) {
+			// The call is over already, the next one takes it.
+			Grants::For(strong).keep(std::move(*grant));
 		}
+	});
+	const auto wait = StartWithoutGrantAfter(CurrentRelayMode());
+	if (late->started || !wait) {
+		return;
+	}
+	base::call_delayed(crl::time(*wait), session, [=] {
+		if (late->started) {
+			return;
+		}
+		late->started = true;
+		auto tunnel = create(std::nullopt);
+		if (tunnel) {
+			late->tunnel = base::make_weak(tunnel.get());
+		}
+		start(std::move(tunnel), true);
 	});
 }
 

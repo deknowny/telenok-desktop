@@ -9,12 +9,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "boxes/abstract_box.h"
 #include "core/file_utilities.h"
+#include "core/application.h"
 #include "core/update_checker.h"
 #include "intro/intro_code_input.h"
 #include "intro/intro_password_check.h"
 #include "intro/intro_signup.h"
 #include "lang/lang_keys.h"
 #include "main/main_account.h"
+#include "mainwindow.h"
 #include "mtproto/mtp_instance.h"
 #include "telenok/telenok_second_layer.h"
 #include "ui/boxes/confirm_box.h"
@@ -23,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/fields/masked_input_field.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
+#include "window/window_controller.h"
 
 #include "styles/style_intro.h"
 
@@ -219,6 +222,12 @@ void CodeWidget::checkRequest() {
 			if (_sentRequest) {
 				api().request(base::take(_sentRequest)).cancel();
 				_sentCode.clear();
+
+				// Telenok: the taken back code can be typed again.
+				_code->setEnabled(true);
+				if (const auto window = Core::App().findWindow(this)) {
+					window->widget()->setInnerFocus();
+				}
 			}
 		}
 	}

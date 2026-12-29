@@ -26,11 +26,16 @@ public:
 	};
 	using GrantCallback = Fn<void(std::optional<RelayGrant>)>;
 
+	// Without a grant the local ports open at once and keep what the engine
+	// sends until connect().
 	RelayTunnel(
 		const std::vector<RelayServer> &servers,
-		RelayGrant grant,
+		std::optional<RelayGrant> grant,
 		Fn<void(GrantCallback)> requestGrant);
 	~RelayTunnel();
+
+	// The token that was not there at the start; nullopt: it will not come.
+	void connect(std::optional<RelayGrant> grant);
 
 	// Empty when the local ports did not open.
 	[[nodiscard]] const std::map<RelayServer, Local> &locals() const {

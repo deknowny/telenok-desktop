@@ -55,7 +55,7 @@ constexpr auto kUnauthorized = 401;
 
 class RelayTunnel::Worker final : public QObject {
 public:
-	Worker(RelayGrant grant, Fn<void()> requestGrant);
+	explicit Worker(Fn<void()> requestGrant);
 	~Worker();
 
 	[[nodiscard]] std::map<RelayServer, Local> bind(
@@ -96,9 +96,8 @@ private:
 
 };
 
-RelayTunnel::Worker::Worker(RelayGrant grant, Fn<void()> requestGrant)
-: _grant(std::move(grant))
-, _requestGrant(std::move(requestGrant))
+RelayTunnel::Worker::Worker(Fn<void()> requestGrant)
+: _requestGrant(std::move(requestGrant))
 , _connectTimeout(this) {
 	_connectTimeout.setSingleShot(true);
 	QObject::connect(&_connectTimeout, &QTimer::timeout, this, [=] {
@@ -291,13 +290,13 @@ void RelayTunnel::Worker::applyGrant(std::optional<RelayGrant> grant) {
 		_grant = std::move(*grant);
 		connectToRelay();
 	} else {
-		LOG(("Telenok Call: no new token for the relay."));
+		LOG(("Telenok Call: no token for the relay."));
 	}
 }
 
 RelayTunnel::RelayTunnel(
 	const std::vector<RelayServer> &servers,
-	RelayGrant grant,
+	std::optional<RelayGrant> grant,
 	Fn<void(GrantCallback)> requestGrant)
 : _requestGrant(std::move(requestGrant)) {
 	_thread.setObjectName(u"Telenok relay"_q);
@@ -312,7 +311,7 @@ RelayTunnel::RelayTunnel(
 			}));
 		});
 	};
-	_worker = new Worker(std::move(grant), renew);
+	_worker = new Worker(renew);
 	_worker->moveToThread(&_thread);
 	QObject::connect(
 		&_thread,
@@ -322,10 +321,16 @@ RelayTunnel::RelayTunnel(
 	_thread.start();
 	QMetaObject::invokeMethod(_worker, [&] {
 		_locals = _worker->bind(servers);
-		if (!_locals.empty()) {
-			_worker->connectToRelay();
+		if (grant && !_locals.empty()) {
+			_worker->applyGrant(std::move(grant));
 		}
 	}, Qt::BlockingQueuedConnection);
+}
+
+void RelayTunnel::connect(std::optional<RelayGrant> grant) {
+	InvokeQueued(_worker, [=, worker = _worker] {
+		worker->applyGrant(grant);
+	});
 }
 
 RelayTunnel::~RelayTunnel() {

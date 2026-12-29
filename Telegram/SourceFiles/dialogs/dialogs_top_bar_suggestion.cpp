@@ -19,8 +19,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
-#include "telenok/net/telenok_local_router.h"
 #include "telenok/telenok_connecting_notice.h"
+#include "telenok/telenok_second_layer.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/ui_utility.h"
 #include "window/window_columns.h"
@@ -264,7 +264,7 @@ rpl::producer<Ui::SlideWrap<Ui::RpWidget>*> TopBarSuggestionValue(
 
 		rpl::merge(
 			state->telenokConnecting.changes() | rpl::to_empty,
-			Telenok::Net::OtherRoutesNeededValue() | rpl::to_empty,
+			Telenok::SecondLayerNoticeNeededValue() | rpl::to_empty,
 			session->data().chatsListLoadedEvents() | rpl::to_empty,
 			session->promoSuggestions().value(),
 			session->api().authorizations().unreviewedChanges(),

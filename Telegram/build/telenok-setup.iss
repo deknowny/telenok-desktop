@@ -81,13 +81,12 @@ begin
   end;
 end;
 
-// A running app is asked to quit, as the uninstaller does.
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+// A running app is asked to quit. False: it is still there.
+function QuitTelenok(): Boolean;
 var
   ResultCode: Integer;
   Tries: Integer;
 begin
-  Result := '';
   if IsRunning(ExpandConstant('{app}\Telenok.exe')) then
   begin
     // Nobody waits for this process: with an app that hangs it would never end.
@@ -109,26 +108,25 @@ begin
         Tries := Tries + 1;
       end;
     end;
-    if IsRunning(ExpandConstant('{app}\Telenok.exe')) then
-      Result := CustomMessage('CloseApp');
   end;
+  Result := not IsRunning(ExpandConstant('{app}\Telenok.exe'));
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not QuitTelenok() then
+    Result := CustomMessage('CloseApp');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
-  Tries: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
-    // A running app would keep its file (and a downloaded update would start it again). It is asked to quit, then it cleans up the autostart and the links.
-    Exec(ExpandConstant('{app}\Telenok.exe'), '-noupdate -quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Tries := 0;
-    while (Tries < 50) and IsRunning(ExpandConstant('{app}\Telenok.exe')) do
-    begin
-      Sleep(200);
-      Tries := Tries + 1;
-    end;
+    // A running app would keep its file (and a downloaded update would start it again). Then it cleans up the autostart and the links.
+    QuitTelenok();
     Exec(ExpandConstant('{app}\Telenok.exe'), '-cleanup', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then

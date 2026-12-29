@@ -56,6 +56,8 @@ struct SecondLayer {
 	rpl::variable<Stage> stage = Stage::Asks;
 	base::weak_qptr<Ui::BoxContent> box;
 	base::Timer timer;
+	base::Timer calmTimer;
+	rpl::variable<bool> calm = true;
 	bool shown = false;
 	bool closesByItself = false;
 	int generation = 0;
@@ -359,6 +361,7 @@ void Check() {
 		.connected = connected,
 		.asking = asking,
 		.window = !locked,
+		.calm = raw->calm.current(),
 		.login = window && !window->sessionController(),
 		.shown = raw->shown,
 	})) {
@@ -388,6 +391,8 @@ void StartSecondLayer() {
 	}
 	Instance = std::make_unique<SecondLayer>();
 	Instance->timer.setCallback(Check);
+	Instance->calmTimer.setCallback([] { Instance->calm = false; });
+	Instance->calmTimer.callOnce(SecondLayerRules::kCalm);
 	Net::OtherRoutesNeededValue(
 	) | rpl::filter(
 		rpl::mappers::_1
@@ -398,6 +403,22 @@ void StartSecondLayer() {
 
 void FinishSecondLayer() {
 	Instance = nullptr;
+}
+
+bool SecondLayerNoticeNeeded() {
+	return Instance
+		&& !Instance->calm.current()
+		&& Net::OtherRoutesNeeded();
+}
+
+rpl::producer<bool> SecondLayerNoticeNeededValue() {
+	return Instance
+		? rpl::combine(
+			Instance->calm.value(),
+			Net::OtherRoutesNeededValue(),
+			!rpl::mappers::_1 && rpl::mappers::_2
+		) | rpl::distinct_until_changed() | rpl::type_erased
+		: (rpl::single(false) | rpl::type_erased);
 }
 
 void AskSecondLayerAgain() {

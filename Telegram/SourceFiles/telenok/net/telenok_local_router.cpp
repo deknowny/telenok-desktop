@@ -30,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <atomic>
 #include <optional>
 #include <set>
+#include <utility>
 
 namespace Telenok::Net {
 namespace {
@@ -37,6 +38,7 @@ namespace {
 constexpr auto kWorkerThreads = 2;
 constexpr auto kNetworkCheckInterval = crl::time(10'000);
 constexpr auto kDirectCheckInterval = crl::time(500);
+constexpr auto kAnswersInterval = crl::time(1000);
 constexpr auto kNetworkKeySize = 16;
 constexpr auto kSaltSize = 16;
 constexpr auto kMaxStateFile = qint64(4 * 1024 * 1024);
@@ -430,6 +432,8 @@ const void *SignInOwner = nullptr;
 
 struct Watching {
 	RouterWatch watch;
+	crl::time checkedAt = 0;
+	bool answered = false; // Since then.
 	QByteArray network;
 	base::Timer timer;
 };
@@ -517,11 +521,20 @@ void CheckAnswers(
 		Watcher->watch.networkChanged();
 	}
 	const auto now = signs();
-	if (!Watcher->watch.check(crl::now(), {
+	const auto time = crl::now();
+	// An answer may be over by the check: the sign in goes to another data
+	// center right after the first one answered.
+	Watcher->answered |= now.answered;
+	if (time - Watcher->checkedAt < RouterWatch::kCheckInterval) {
+		return;
+	}
+	Watcher->checkedAt = time;
+	const auto answered = std::exchange(Watcher->answered, false);
+	if (!Watcher->watch.check(time, {
 		// mthell waits for the person: starting anew would not help.
 		.running = running && !TheConsent().needed.current(),
 		.online = !network.isEmpty(),
-		.answered = now.answered,
+		.answered = answered,
 		.busy = now.busy,
 	})) {
 		return;
@@ -543,7 +556,7 @@ void WatchLocalRouter(Fn<ConnectionSigns()> signs, Fn<void()> changed) {
 	}
 	Watcher = std::make_unique<Watching>();
 	Watcher->timer.setCallback([=] { CheckAnswers(signs, changed); });
-	Watcher->timer.callEach(RouterWatch::kCheckInterval);
+	Watcher->timer.callEach(kAnswersInterval);
 }
 
 void RefreshLocalRouter(Fn<void()> changed) {

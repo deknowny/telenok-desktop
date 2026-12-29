@@ -322,8 +322,6 @@ QStringList LegacyServers() {
 	return {
 		u"https://feed.telenok.me/"_q,
 		u"https://feed.telenok.me"_q,
-		u"https://feed.garvis.sh/"_q,
-		u"https://feed.garvis.sh"_q,
 	};
 }
 

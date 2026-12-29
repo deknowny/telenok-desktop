@@ -64,7 +64,6 @@ private:
 	};
 
 	[[nodiscard]] Layout computeLayout(int available) const;
-	[[nodiscard]] QString chatsTitle() const;
 	[[nodiscard]] int badgeWidth() const;
 	void refreshBadge();
 	void relayout();

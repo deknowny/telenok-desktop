@@ -92,7 +92,6 @@ void CheckRequests() {
 	ExpectEq(Object(auth.body).value(u"init_data"_q).toString(), u"a=1&hash=2"_q, "auth body");
 	Expect(auth.token.isEmpty(), "auth has no token");
 
-	Expect(LegacyServers().contains(u"https://feed.garvis.sh/"_q), "legacy server");
 	Expect(LegacyServers().contains(u"https://feed.telenok.me/"_q), "earlier default follows the default");
 	Expect(!LegacyServers().contains(DefaultServer().toString()), "default is not legacy");
 }
@@ -530,6 +529,8 @@ void CheckCallRelay() {
 	Expect(ChooseRelayOutcome(RelayMode::Auto, false) == RelayOutcome::Direct, "auto, no relay");
 	Expect(ChooseRelayOutcome(RelayMode::Always, false) == RelayOutcome::Blocked, "always, no relay");
 	Expect(ChooseRelayOutcome(RelayMode::Never, true) == RelayOutcome::Direct, "never");
+	Expect(StartWithoutGrantAfter(RelayMode::Auto) == int64_t(2000), "auto, a late token");
+	Expect(!StartWithoutGrantAfter(RelayMode::Always), "always waits for the token");
 
 	const auto grant = RelayGrant::Parse(R"({"url":"wss://edge.telenok.me/v1/calls/ws","token":"t1.a.b","exp":1000})");
 	Expect(grant && grant->expiresAt == 1'000'000, "grant");
@@ -931,8 +932,8 @@ void CheckInviteExposures() {
 [[nodiscard]] QString PhoneCodeOf(QString full) {
 	static const auto Codes = QStringList{
 		u"1"_q, u"1242"_q, u"7"_q, u"33"_q, u"375"_q, u"380"_q, u"47"_q,
-		u"49"_q, u"55"_q, u"62"_q, u"65"_q, u"81"_q, u"84"_q, u"852"_q,
-		u"960"_q, u"961"_q,
+		u"44"_q, u"45"_q, u"49"_q, u"55"_q, u"62"_q, u"65"_q, u"81"_q,
+		u"84"_q, u"852"_q, u"960"_q, u"961"_q,
 	};
 	while (!full.isEmpty() && !Codes.contains(full)) {
 		full.chop(1);
@@ -985,7 +986,35 @@ void CheckPhoneTyping() {
 	ExpectEq(TypePhone(u"87012345678"_q, u"7"_q), u"77012345678"_q, "8 701");
 	ExpectEq(TypePhone(u"77012345678"_q, u"7"_q), u"77012345678"_q, "7 701");
 
+	// Abroad the code is the one of the computer's address.
+	for (const auto &code : { u"31"_q, u"33"_q, u"375"_q, u"995"_q }) {
+		ExpectEq(TypePhone(u"9123456789"_q, code), russian, "9 after +" + code);
+	}
+	for (const auto &code : { u"31"_q, u"49"_q, u"90"_q, u"380"_q, u"55"_q }) {
+		ExpectEq(TypePhone(u"89123456789"_q, code), russian, "8 after +" + code);
+		ExpectEq(TypePhone(russian, code), russian, "7 after +" + code);
+	}
+	ExpectEq(TypePhone(u"89123456789"_q, u"44"_q), russian, "8 after +44");
+	ExpectEq(
+		TypePhone(russian, u"31"_q, true),
+		u"31"_q + russian,
+		"the person chose the country");
+
 	const std::pair<QString, QString> kept[] = {
+		// Real numbers that begin alike, whole or with a digit too many.
+		{ u"612345678"_q, u"31"_q },
+		{ u"791234567"_q, u"31"_q },
+		{ u"912345678"_q, u"34"_q },
+		{ u"9123456789"_q, u"351"_q },
+		{ u"9123456789"_q, u"380"_q },
+		{ u"9123456789"_q, u"91"_q },
+		{ u"79123456789"_q, u"91"_q },
+		{ u"89123456789"_q, u"91"_q },
+		{ u"7912345678"_q, u"44"_q },
+		{ u"79123456789"_q, u"44"_q },
+		{ u"89912345678"_q, u"52"_q },
+		{ u"89512345678"_q, u"62"_q },
+		{ u"79912345678"_q, u"55"_q },
 		{ u"7012345678"_q, u"7"_q },
 		{ u"8412345678"_q, u"7"_q },
 		{ u"8722123456"_q, u"7"_q },
@@ -1092,6 +1121,48 @@ void CheckPhonePastingInField() {
 		PasteOver(QString(), 0, 0, u"+888 1234 5678"_q, seven),
 		u" 88812345678"_q,
 		"a hidden country");
+
+	// Whatever stands before the plus, and wherever the cursor is.
+	const std::pair<QString, QString> foreign[] = {
+		{ u"+44 7911 123456"_q, u"44 7911123456"_q },
+		{ u"0044 7911 123456"_q, u"44 7911123456"_q },
+		{ u"+45 12 34 56 78"_q, u"45 12345678"_q },
+		{ u"\uFF0B45 12 34 56 78"_q, u"45 12345678"_q },
+	};
+	for (const auto &before : {
+		QString(),
+		u"\u202A"_q,
+		u"\u202D"_q,
+		u"\u200E"_q,
+		u"\u2066"_q,
+		u"\u2068"_q,
+		u"\uFEFF"_q,
+		u"tel:"_q,
+		u"\u200Etel: ("_q,
+	}) {
+		for (const auto &[number, result] : foreign) {
+			const auto text = before + number;
+			ExpectEq(PasteOver(old, 0, all, text, seven), result, "all: " + text);
+			ExpectEq(PasteOver(old, all, all, text, seven), result, "after: " + text);
+			ExpectEq(PasteOver(old, 0, 0, text, seven), result, "before: " + text);
+			ExpectEq(PasteOver(QString(), 0, 0, text, seven), result, "empty: " + text);
+			ExpectEq(PasteOver(old, 0, all, text, u"1"_q, true), result, "chosen: " + text);
+			for (const auto from : { 0, 1, 2 }) {
+				const auto fields = Telenok::PhoneEntry::AfterCodeEdit(
+					u"+7"_q,
+					u"+7"_q.left(from) + text,
+					from + int(text.size()),
+					2 - from,
+					PhoneCodeOf);
+				ExpectEq(
+					fields ? Shown(*fields) : u"a code"_q,
+					result,
+					"the code: " + text);
+			}
+		}
+	}
+	// The plus after a digit is not of the country.
+	ExpectEq(PasteOver(old, 0, all, u"912 345 67 89+"_q, seven), russian, "a late plus");
 }
 
 // Selects `from` ... `till` of the code's field and pastes.
@@ -1354,6 +1425,9 @@ void CheckSecondLayer() {
 		auto hidden = closed;
 		hidden.window = false;
 		Expect(rules.check(1, hidden) == Action::None, "locked");
+		auto early = closed;
+		early.calm = true;
+		Expect(rules.check(1, early) == Action::None, "just started");
 		Expect(rules.check(2, closed) == Action::Show, "after the lock");
 		Expect(rules.check(3, shown) == Action::None, "once");
 		rules.closedByPerson();

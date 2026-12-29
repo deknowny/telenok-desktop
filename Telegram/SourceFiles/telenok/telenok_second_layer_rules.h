@@ -22,6 +22,7 @@ public:
 		bool connected = false; // Telegram answers the account in the window.
 		bool asking = false; // Connected just now, the answer is on its way.
 		bool window = false; // There is one, not locked.
+		bool calm = false; // Started a moment ago.
 		bool login = false; // It signs in.
 		bool shown = false; // The box is there.
 	};
@@ -42,6 +43,11 @@ public:
 	[[nodiscard]] bool waits() const {
 		return _agreedAt != 0;
 	}
+
+	// Nothing comes sooner after the start: a slow network that works looks
+	// closed for some seconds, a closed one still does by then. The same on
+	// the phones.
+	static constexpr auto kCalm = 7 * crl::time(1000);
 
 	static constexpr auto kConnectingTimeout = 15 * crl::time(1000);
 	// The connection there was is given up first.

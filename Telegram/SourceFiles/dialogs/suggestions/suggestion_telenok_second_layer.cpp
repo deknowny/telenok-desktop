@@ -8,7 +8,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "lang/lang_keys.h"
-#include "telenok/net/telenok_local_router.h"
 #include "telenok/telenok_second_layer.h"
 #include "ui/text/text_utilities.h"
 #include "ui/ui_utility.h"
@@ -17,7 +16,7 @@ namespace Dialogs::TopBarSuggestions {
 namespace {
 
 bool Available(const Context &context) {
-	return context.telenokConnecting() && Telenok::Net::OtherRoutesNeeded();
+	return context.telenokConnecting() && Telenok::SecondLayerNoticeNeeded();
 }
 
 void Activate(ActivateArgs args) {

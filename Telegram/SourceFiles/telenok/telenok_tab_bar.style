@@ -7,22 +7,30 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 using "ui/basic.style";
 using "ui/widgets/widgets.style";
 
-telenokTabBarHeight: 44px;
+// The size and the place of the bar in Telegram for macOS.
+telenokTabBarHeight: 48px;
+telenokTabBarMaxWidth: 500px;
 telenokTabBarInset: 4px;
 telenokTabBarKey: 44px;
-telenokTabBarGap: 4px;
-telenokTabBarMargin: 10px;
-telenokTabBarTextLeft: 12px;
-telenokTabBarTextRight: 13px;
-telenokTabBarTextSkip: 7px;
-telenokTabBarBadgeFont: font(12px bold);
+telenokTabBarMargin: point(20px, 16px);
+// The selected tab with its name, when the bar is not narrower than this.
+telenokTabBarSelected: 136px;
+telenokTabBarNarrow: 230px;
+telenokTabBarOther: 40px;
+telenokTabBarIcon: 30px;
+telenokTabBarTextSkip: 6px;
+telenokTabBarTextPadding: 4px;
+telenokTabBarFont: font(14px semibold);
+telenokTabBarBadgeFont: font(11px bold);
 telenokTabBarBadgeHeight: 18px;
-telenokTabBarBadgePadding: 6px;
-telenokTabBarBadgeShift: point(2px, -2px);
-telenokTabBarUserpic: 28px;
+telenokTabBarBadgePadding: 5px;
+// From the top left corner of the icon's place, when there is no name.
+telenokTabBarBadgeShift: point(17px, -4px);
+telenokTabBarUserpic: 30px;
 telenokTabBarShadow: 36px;
 // Where the list starts to go out, from the bottom.
 telenokTabBarFade: 104px;
+// The icons of Telegram for macOS, 48px with wide fields inside.
 telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
 telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};
 

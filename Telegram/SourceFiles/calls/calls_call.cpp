@@ -1195,6 +1195,8 @@ void Call::prepareRelay(const MTPPhoneCall &call) {
 				relayUnavailable();
 				return;
 			}
+			_relayLater = (plan.outcome
+				== Telenok::Calls::RelayOutcome::RelayLater);
 			_relay = std::move(plan.tunnel);
 			createAndStartController(call.c_phoneCall());
 			_relayPreparing = false;
@@ -1272,7 +1274,8 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 				= serverConfig.callConnectTimeoutMs / 1000.,
 			.receiveTimeout = serverConfig.callPacketTimeoutMs / 1000.,
 			.dataSaving = tgcalls::DataSaving::Never,
-			.enableP2P = call.is_p2p_allowed() && !_relay,
+			.enableP2P = call.is_p2p_allowed()
+				&& (!_relay || _relayLater),
 			.enableAEC = false,
 			.enableNS = true,
 			.enableAGC = true,
@@ -1344,10 +1347,17 @@ void Call::createAndStartController(const MTPDphoneCall &call) {
 
 	descriptor.rtcServers = CollectServers(call);
 	if (_relay) { // Telenok.
-		descriptor.rtcServers = Telenok::Calls::RelayedServers(
+		auto relayed = Telenok::Calls::RelayedServers(
 			descriptor.rtcServers,
 			*_relay);
-	} else {
+		if (_relayLater) {
+			ranges::move(
+				descriptor.rtcServers,
+				ranges::back_inserter(relayed));
+		}
+		descriptor.rtcServers = std::move(relayed);
+	}
+	if (!_relay || _relayLater) {
 		for (const auto &connection : call.vconnections().v) {
 			AppendEndpoint(descriptor.endpoints, connection);
 		}

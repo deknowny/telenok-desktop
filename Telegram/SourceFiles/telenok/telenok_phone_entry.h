@@ -22,8 +22,9 @@ namespace Telenok::PhoneEntry {
 
 // Whether the country stays whatever number without a code comes: the person
 // chose it, not the app. `known`: the code is a country's. Where the app
-// guessed it, 11 digits that begin with 79 or 89 are a Russian abroad, except
-// for the real mobiles of Brazil and Indonesia.
+// guessed it, 11 digits that begin with 79 or 89 are a Russian abroad, and so
+// are 10 from 9 where numbers are shorter, except for what may be a number of
+// that country.
 [[nodiscard]] bool KeepsCountry(
 	bool chosen,
 	bool known,

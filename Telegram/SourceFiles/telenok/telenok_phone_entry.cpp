@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "telenok/telenok_phone_entry.h"
 
 #include <algorithm>
+#include <iterator>
 
 namespace Telenok::PhoneEntry {
 namespace {
@@ -68,26 +69,48 @@ constexpr auto kLongerThanLocal = 12;
 		&& (digits[2] >= QChar('5'));
 }
 
+// The countries where no number has ten digits after the code, and where the
+// mobiles do not begin with 9: ten digits from 9 there are a Russian mobile
+// typed over the country of the computer, not a key pressed twice.
+[[nodiscard]] bool ShorterThanRussian(const QString &code) {
+	constexpr const char *kCodes[] = {
+		"31", "32", "33", "34", "41", "48", "375", "381", "382", "420",
+		"971", "972", "995",
+	};
+	return std::any_of(std::begin(kCodes), std::end(kCodes), [&](auto one) {
+		return code == QLatin1String(one);
+	});
+}
+
+// The countries where a mobile has ten digits and may begin so: the eleventh
+// digit is a key pressed twice, not the end of a Russian number.
+[[nodiscard]] bool MayBeOneTooMany(
+		const QString &code,
+		const QString &digits) {
+	if (code == QLatin1String("91")) { // India: 79..., 89...
+		return true;
+	} else if (code == QLatin1String("44")) { // Britain: 79...
+		return Starts(digits, "79");
+	}
+	return (code == QLatin1String("52") || code == QLatin1String("63"))
+		&& Starts(digits, "89"); // Mexico, the Philippines.
+}
+
 [[nodiscard]] bool HasTrunkPrefix(const QString &number) {
 	return (number.size() == 11)
 		&& (Starts(number, "7") || Starts(number, "8"))
 		&& (number[1] != QChar('0'));
 }
 
+// Whatever stands before the plus: contacts and web pages put invisible marks
+// of the direction there, links have «tel:».
 [[nodiscard]] bool StartsWithPlus(const QString &text) {
 	for (const auto ch : text) {
-		switch (ch.unicode()) {
-		case ' ':
-		case 0x00A0:
-		case '\n':
-		case '\t':
-		case '(':
-		case 0x202A:
-		case 0x202C:
-		case 0x2060:
-		case 0xFEFF: continue;
+		if (ch == QChar('+') || ch == QChar(0xFF0B)) {
+			return true;
+		} else if (ch.isDigit()) {
+			return false;
 		}
-		return (ch == QChar('+'));
 	}
 	return false;
 }
@@ -200,6 +223,17 @@ std::optional<QString> AfterTyping(
 	} else if (code == QLatin1String("1")) {
 		if (number.size() == 11 && mobile) {
 			return Seven(number);
+		}
+	} else if (!code.isEmpty()) {
+		// The country of the computer's address, not of the number.
+		if (IsRussianMobile(number)
+			&& !IsLocal(code, number)
+			&& !MayBeOneTooMany(code, number)) {
+			return Seven(number);
+		} else if (number.size() == 10
+			&& Starts(number, "9")
+			&& ShorterThanRussian(code)) {
+			return QChar('7') + number;
 		}
 	}
 	return std::nullopt;

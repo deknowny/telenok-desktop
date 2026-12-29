@@ -171,6 +171,7 @@ jobs:
             -D TDESKTOP_API_HASH="$TELENOK_API_HASH" \
             -D TELENOK_MTHELL_DIR="$TELENOK_MTHELL_DIR" \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
             -D TELENOK_PACKER=ON \
             -D TDESKTOP_BUILD_UPDATE_TESTS=ON'
           echo "APP_BUILD_SECONDS=$(( $(date +%s) - start ))" >> $GITHUB_ENV

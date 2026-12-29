@@ -20,7 +20,7 @@ SecondLayerRules::Action SecondLayerRules::check(
 	if (!signs.shown) {
 		_agreedAt = 0;
 		_saidLonger = false;
-		if (!signs.needed || !signs.window) {
+		if (!signs.needed || !signs.window || signs.calm) {
 			return Action::None;
 		} else if (signs.login) {
 			const auto answered = _answeredAt

@@ -395,6 +395,7 @@ private:
 	std::unique_ptr<Telenok::Calls::RelayTunnel> _relay; // Telenok.
 	std::vector<std::vector<uint8_t>> _relaySignaling; // Before _instance.
 	bool _relayPreparing = false;
+	bool _relayLater = false; // Next to the direct way.
 	bool _relayGrantReady = false;
 
 	std::unique_ptr<tgcalls::Instance> _instance;

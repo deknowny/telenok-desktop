@@ -846,6 +846,13 @@ void Widget::showFinished() {
 
 	showControls();
 	getStep()->activate();
+
+	// Telenok: a box that came over the sign in meanwhile keeps the keys.
+	if (const auto window = Core::App().findWindow(this)) {
+		if (window->isLayerShown()) {
+			window->widget()->setInnerFocus();
+		}
+	}
 }
 
 void Widget::paintEvent(QPaintEvent *e) {
