@@ -1,0 +1,136 @@
+name: Telenok, a slow network that works.
+
+# .github/scripts/telenok-slow-live.py: a server of the stand in the place of Telegram, no account, nobody signs in.
+
+on:
+  push:
+    branches: [run/v5-new250]
+
+permissions:
+  contents: read
+
+jobs:
+  slow:
+    name: Slow, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD: ${{ 'builds/linux-52719528660-1' }}
+      DELAY: ${{ '250' || '750' }}
+      # Fifty in all, one at a time on a machine: the way is slow for one app.
+      TURNS: ${{ format('{1}-{0}1 {1}-{0}2 {1}-{0}3 {1}-{0}4 {1}-{0}5', matrix.part, 'new' || 'new') }}
+      WAY: delay ${{ '250' || '750' }}ms loss ${{ inputs.loss || '8' }}% rate 50kbit limit 1000
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the released app.
+        if: ${{ 'builds/linux-52719528660-1' == '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP"
+          curl -fsS --retry 3 -o app.tar.gz https://telenok.me/download/telenok-linux.tar.gz
+          echo "d9eb54daad59195e541b0b0b00f87ad3f08983af5fc55a863865915d58d662b5 *app.tar.gz" | sha256sum -c -
+          tar -xzf app.tar.gz -C app
+
+      - name: Take the build.
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        if: ${{ 'builds/linux-52719528660-1' != '' }}
+        run: |
+          set -euo pipefail
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git -c core.autocrlf=false clone -q --depth 1 --branch "$BUILD" git@github.com:deknowny/telenok-desktop-builds.git "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          for one in Telenok.exe Telenok-linux-x64.tar.gz; do
+            if [ -f "$one.part-aa" ]; then cat "$one".part-* > "$one"; fi
+          done
+          if [ -f Telenok-linux-x64.tar.gz ]; then tar -xzf Telenok-linux-x64.tar.gz; fi
+          cat COMMIT
+
+      - name: Tools.
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth fonts-dejavu-core openbox xdotool imagemagick tesseract-ocr pulseaudio pulseaudio-utils dbus dbus-x11 at-spi2-core gir1.2-atspi-2.0 python3-gi python3-cryptography
+          for p in libgtk-3-0t64 libglib2.0-0t64 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+                   libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+                   libxcb-shm0 libegl1 libgl1 libopengl0 libfontconfig1 libdbus-1-3 libpulse0; do
+            sudo apt-get install -y -qq --no-install-recommends "$p" >/dev/null 2>&1 || echo "no package $p"
+          done
+
+      - name: Machine of the stand.
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/app"
+          if [ -n "$BUILD" ]; then folder="$RUNNER_TEMP/build"; fi
+          mkdir app
+          cp "$(find "$folder" -name Telenok -type f | head -1)" app/Telenok
+          sudo useradd --create-home stand
+          sudo --preserve-env=GITHUB_ACTIONS /usr/bin/python3 .github/scripts/telenok-call-window.py prepare /opt/stand stand
+          sudo mkdir /opt/out /opt/src
+          sudo chown stand /opt/out
+          sudo cp -r .github app /opt/src/
+          sudo mkdir -p /opt/src/Telegram/SourceFiles
+          sudo cp -r Telegram/SourceFiles/mtproto /opt/src/Telegram/SourceFiles/
+
+      # On the loopback, where the app's way to Telegram ends here, and only there: the app's way to its own router is not
+      # slow. Small packets, as in a real network: a lost one must not be a whole answer.
+      - name: The way to Telegram is slow and lossy, both ways.
+        run: |
+          set -euo pipefail
+          port="$(sed -n 's/^MTPROTO, API, RELAY = \([0-9]*\),.*/\1/p' .github/scripts/telenok-call-window.py)"
+          test -n "$port"
+          sudo modprobe sch_netem || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"; sudo modprobe sch_netem; }
+          sudo ip link set lo mtu 1500
+          sudo ethtool -K lo tso off gso off gro off
+          sudo iptables -t mangle -A POSTROUTING -o lo -p tcp --dport "$port" -j MARK --set-mark 4
+          sudo iptables -t mangle -A POSTROUTING -o lo -p tcp --sport "$port" -j MARK --set-mark 5
+          sudo tc qdisc add dev lo root handle 1: prio bands 5
+          sudo tc qdisc add dev lo parent 1:4 handle 40: netem delay 0ms limit 1000
+          sudo tc qdisc add dev lo parent 1:5 handle 50: netem delay 0ms limit 1000
+          sudo tc filter add dev lo parent 1: protocol ip handle 4 fw flowid 1:4
+          sudo tc filter add dev lo parent 1: protocol ip handle 5 fw flowid 1:5
+          # The script makes it slow itself, when the turn wants it.
+          echo "stand ALL=(root) NOPASSWD: $(command -v tc)" | sudo tee /etc/sudoers.d/stand > /dev/null
+
+      - name: The turns.
+        run: |
+          cat > /tmp/session.sh <<'END'
+          export DISPLAY=:91 XDG_RUNTIME_DIR=/opt/stand/runtime
+          mkdir -m 700 -p $XDG_RUNTIME_DIR
+          Xvfb :91 -screen 0 1920x1080x24 -ac > /opt/stand/xvfb.log 2>&1 &
+          sleep 2
+          openbox > /opt/stand/openbox.log 2>&1 &
+          result=0
+          for turn in $TURNS; do
+            /usr/bin/python3 /opt/src/.github/scripts/telenok-slow-live.py "$turn" /opt/src/app/Telenok /opt/src /opt/stand /opt/out || result=1
+          done
+          exit $result
+          END
+          result=0
+          sudo -u stand -H env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME -u XDG_RUNTIME_DIR \
+            "TURNS=$TURNS" "DELAY=$DELAY" "WAY=$WAY" GITHUB_ACTIONS=true dbus-run-session -- bash /tmp/session.sh || result=1
+          mkdir out
+          cd /opt/out
+          find . -name '*.png' -exec cp --parents {} "$GITHUB_WORKSPACE/out/" \;
+          sudo tc -s qdisc show dev lo
+          exit $result
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: slow-live-${{ matrix.part }}
+          path: out/
+          retention-days: 14
