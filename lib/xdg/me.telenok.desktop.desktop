@@ -1,0 +1,25 @@
+[Desktop Entry]
+Name=Telenok
+Name[ru]=Телёнок
+Comment=An app for your Telegram chats
+Comment[ru]=Приложение для ваших чатов Telegram
+TryExec=Telenok
+Exec=Telenok -- %U
+Icon=me.telenok.desktop
+Terminal=false
+StartupWMClass=TelenokDesktop
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
+Keywords=tg;telegram;telenok;chat;im;messaging;messenger;
+Actions=quit;
+DBusActivatable=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+X-GNOME-SingleWindow=true
+
+[Desktop Action quit]
+Exec=Telenok -quit
+Name=Quit Telenok
+Name[ru]=Закрыть Телёнок
+Icon=application-exit
