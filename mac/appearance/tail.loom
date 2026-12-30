@@ -1,0 +1,14 @@
+
+if tip {
+    ScrollView {
+        VStack(spacing: 0, alignment: .center) {
+            Fitted()
+        }.fillWidth()
+    }.fillWidth().fillHeight()
+} else {
+    SettingsScreen {
+        SectionGap()
+        Fitted()
+        Rest()
+    }
+}

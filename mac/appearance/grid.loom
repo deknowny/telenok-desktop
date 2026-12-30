@@ -1,0 +1,55 @@
+component Skeleton(columns, width, height) {
+    Grid(columns: columns, spacing: 10) {
+        for i in range(columns * 2) key i {
+            VStack(spacing: 6, alignment: .center) {
+                ShimmerBlock(radius: 12).frame(width: width, height: height)
+                ShimmerBlock(radius: 4).frame(width: 56, height: 11)
+            }
+        }
+    }.frame(width: columns * width + (columns - 1) * 10)
+}
+component Looks(columns, width, height) {
+    Grid(columns: columns, spacing: 10) {
+        for t in tiles() key t.id { Look(t: t, width: width, height: height) }
+        OwnColor(width: width, height: height)
+    }.frame(width: columns * width + (columns - 1) * 10)
+}
+component View(id, title, on, width) {
+    VStack(spacing: 6, alignment: .center) {
+        ZStack(alignment: .bottomTrailing) {
+            if id == "lines" { Lines(t: data.look, width: width, height: 84) } else { Bubbles(t: data.look, width: width, height: 84) }
+            Mark(on: on).margin(trailing: 7, bottom: 7)
+        }.frame(width: width, height: 84).cornerRadius(14, curve: "continuous").clip()
+        Text(title).font(size: 12, weight: on ? "medium" : "regular").color(on ? "text" : "secondary").lineLimit(1)
+    }.frame(width: width).pressScale(0.98).onTap { emit("view", id == "bubbles") }.accessibility(title, role: "radioButton", value: on).id("view." + id)
+}
+component Page(columns, width) {
+    let one = floor((width - (columns - 1) * 10) / columns)
+    let row = columns * one + (columns - 1) * 10
+    let half = floor((row - 10) / 2)
+    VStack(spacing: 0, alignment: .center) {
+        Modes(width: row)
+        Spacer().frame(height: 18)
+        if data.ready { Looks(columns: columns, width: one, height: 74).id("theme_list") } else { Skeleton(columns: columns, width: one, height: 74).id("theme_list") }
+        Spacer().frame(height: 18)
+        HStack(spacing: 10) {
+            if data.ready {
+                View(id: "bubbles", title: l10n("Telenok.Look.Bubbles"), on: data.bubbled, width: half)
+                View(id: "lines", title: l10n("Telenok.Look.Lines"), on: !data.bubbled, width: half)
+            } else {
+                ShimmerBlock(radius: 14).frame(width: half, height: 84)
+                ShimmerBlock(radius: 14).frame(width: half, height: 84)
+            }
+        }.accessibility(l10n("EmptyChat.Appearance.ChatMode"), role: "radioGroup").id("theme_chat_mode")
+    }.frame(width: row)
+}
+component Fitted() {
+    let wide = data.ready && count(tiles()) >= 10 && count(tiles()) < 12 ? 6 : 5
+    VStack(spacing: 0, alignment: .center) {
+        ViewThatFits {
+            Page(columns: wide, width: 570)
+            Page(columns: 4, width: 454)
+            Page(columns: 3, width: 338)
+        }
+    }.padding(v: 14).fillWidth().background(plate()).cornerRadius(20, curve: "continuous").margin(h: tip ? 0 : pageInset).id("theme_preview")
+}
