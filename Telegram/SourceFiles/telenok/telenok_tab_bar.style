@@ -1,0 +1,54 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+
+telenokTabBarHeight: 44px;
+telenokTabBarInset: 4px;
+telenokTabBarKey: 44px;
+telenokTabBarGap: 4px;
+telenokTabBarMargin: 10px;
+telenokTabBarTextLeft: 12px;
+telenokTabBarTextRight: 13px;
+telenokTabBarTextSkip: 7px;
+telenokTabBarBadgeFont: font(12px bold);
+telenokTabBarBadgeHeight: 18px;
+telenokTabBarBadgePadding: 6px;
+telenokTabBarBadgeShift: point(2px, -2px);
+telenokTabBarUserpic: 28px;
+telenokTabBarShadow: 36px;
+// Where the list starts to go out, from the bottom.
+telenokTabBarFade: 104px;
+telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
+telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};
+
+// The box about the second layer of encryption.
+telenokLayerLottieSize: 96px;
+telenokLayerLottiePadding: margins(0px, 24px, 0px, 0px);
+telenokLayerTitle: FlatLabel(defaultFlatLabel) {
+	textFg: windowBoldFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(17px semibold);
+	}
+	align: align(top);
+	minWidth: 240px;
+}
+telenokLayerTitleMargin: margins(0px, 10px, 0px, 14px);
+telenokLayerText: FlatLabel(defaultFlatLabel) {
+	minWidth: 20px;
+}
+telenokLayerServers: FlatLabel(telenokLayerText) {
+	textFg: windowSubTextFg;
+}
+telenokLayerTrying: FlatLabel(telenokLayerServers) {
+	align: align(top);
+	minWidth: 240px;
+}
+telenokLayerParagraphMargin: margins(0px, 0px, 0px, 14px);
+telenokLayerIconPosition: point(3px, -1px);
+telenokLayerIconLock: icon {{ "menu/lock", windowActiveTextFg }};
+telenokLayerIconLink: icon {{ "menu/link", windowActiveTextFg }};
