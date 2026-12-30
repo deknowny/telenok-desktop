@@ -1,0 +1,20 @@
+                    if data.options == nil {
+                        Card { LoadingRow().id("options-loading") }
+                    } else {
+                        let filtered = filteredOptions()
+                        let shown = visibleOptions(filtered)
+                        for opt, i in shown key opt.id {
+                            if i > 0 { SectionGap() }
+                            OptionCard(opt: opt)
+                        }
+                        if !isOptionsRevealed(filtered) {
+                            SectionGap()
+                            Card {
+                                Row(id: "show-more") {
+                                    RowTitle(text: l10n("Star.List.Item.ShowMore"), color: "accent")
+                                    Spacer()
+                                    Image("icon.starShowMore").accessibility(role: "none")
+                                }.onTap { withAnimation { revealed = true } }
+                            }
+                        }
+                    }
