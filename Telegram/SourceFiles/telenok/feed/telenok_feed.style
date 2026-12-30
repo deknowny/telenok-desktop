@@ -1,0 +1,249 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+
+using "ui/widgets/widgets.style";
+using "info/info.style";
+
+telenokFeedTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px semibold);
+	}
+	textFg: windowBoldFg;
+}
+telenokFeedTitleLeft: 18px;
+telenokFeedTitleTop: 17px;
+telenokFeedTabsSkip: 16px;
+telenokFeedWeek: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 120px;
+}
+telenokFeedWeekPadding: margins(18px, 8px, 18px, 8px);
+telenokFeedEmptyWidth: 320px;
+telenokFeedEmptyPadding: margins(16px, 12px, 16px, 12px);
+telenokFeedServerAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 200px;
+}
+telenokFeedPersonMargin: margins(10px, 6px, 10px, 6px);
+telenokFeedPersonMaxWidth: 520px;
+telenokFeedPersonPadding: margins(12px, 10px, 12px, 8px);
+telenokFeedPersonRadius: 12px;
+telenokFeedPersonPhoto: 36px;
+telenokFeedPersonNameLeft: 46px;
+telenokFeedPersonNameTop: 1px;
+telenokFeedPersonSubTop: 19px;
+telenokFeedPersonSkip: 8px;
+telenokFeedPersonImageMinAspect: 0.5;
+telenokFeedPersonImageRadius: 8px;
+telenokFeedPersonMoreFont: font(15px semibold);
+telenokFeedPersonButtonsHeight: 30px;
+telenokFeedPersonButtonSkip: 18px;
+telenokFeedPersonNameFont: font(14px semibold);
+telenokFeedPersonSubFont: font(12px);
+telenokFeedButtonSize: 56px;
+telenokFeedButtonMargin: 20px;
+telenokFeedButtonShadow: 2px;
+telenokFeedButtonDot: 10px;
+telenokFeedButtonDotShift: 6px;
+telenokFeedButtonMinColumn: 240px;
+telenokFeedButtonIcon: icon {{ "menu/topics", windowActiveTextFg }};
+telenokFeedButtonIconActive: icon {{ "menu/topics", activeButtonFg }};
+telenokFeedChip: RoundButton(defaultLightButton) {
+	width: -24px;
+	height: 28px;
+	textTop: 5px;
+	fullRadius: true;
+	textBg: windowBgOver;
+	textFg: windowFg;
+	textFgOver: windowFg;
+}
+telenokFeedChipActive: RoundButton(defaultActiveButton) {
+	width: -24px;
+	height: 28px;
+	textTop: 5px;
+	fullRadius: true;
+}
+telenokFeedChipsHeight: 44px;
+telenokFeedChipsLeft: 12px;
+telenokFeedChipsTop: 8px;
+telenokFeedChipSkip: 6px;
+telenokFeedChipsMax: 12;
+telenokFeedTabsWidth: 360px;
+telenokFeedPersonChipHeight: 28px;
+telenokFeedPersonChipPadding: 10px;
+telenokFeedPersonChipSkip: 6px;
+telenokFeedPersonFooterSkip: 6px;
+telenokFeedPersonCommentsHeight: 36px;
+telenokFeedPersonCollapsedLines: 10;
+telenokGuestColumnWidth: 360px;
+telenokGuestColumnMin: 640px;
+telenokGuestTopHeight: 54px;
+telenokGuestSearch: margins(56px, 10px, 12px, 10px);
+telenokGuestSkeletonTop: 70px;
+telenokGuestSkeletonRow: 72px;
+telenokGuestSkeletonPhoto: 54px;
+telenokGuestSkeletonLeft: 12px;
+telenokGuestSkeletonLine: 10px;
+telenokGuestCardMargin: margins(16px, 220px, 16px, 0px);
+telenokGuestCardPadding: margins(20px, 24px, 20px, 20px);
+telenokGuestCardRadius: 14px;
+telenokGuestIconSize: 64px;
+telenokGuestSkip: 12px;
+telenokGuestTitle: FlatLabel(defaultFlatLabel) {
+	align: align(top);
+	style: TextStyle(defaultTextStyle) {
+		font: font(16px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 200px;
+}
+telenokGuestAbout: FlatLabel(defaultFlatLabel) {
+	align: align(top);
+	textFg: windowSubTextFg;
+	minWidth: 200px;
+}
+telenokGuestButton: RoundButton(defaultActiveButton) {
+	height: 42px;
+	textTop: 12px;
+	radius: 21px;
+}
+telenokGuestButtonLight: RoundButton(defaultLightButton) {
+	height: 42px;
+	textTop: 12px;
+	radius: 21px;
+}
+telenokGuestPopoverWidth: 340px;
+telenokGuestPopoverPadding: margins(16px, 14px, 16px, 14px);
+telenokGuestPopoverRadius: 12px;
+telenokGuestPopoverText: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(14px semibold);
+	}
+	textFg: windowBoldFg;
+	minWidth: 200px;
+}
+telenokGuestPopoverButton: RoundButton(defaultActiveButton) {
+	height: 34px;
+	textTop: 8px;
+	radius: 17px;
+	width: -28px;
+}
+telenokGuestPopoverButtonLight: RoundButton(defaultLightButton) {
+	height: 34px;
+	textTop: 8px;
+	radius: 17px;
+	width: -28px;
+}
+telenokGuestFeedTop: 98px;
+
+// The feed card: iOS TelenokFeedPostItem's numbers (TelenokFeedMetrics:
+// side 8, gap 12, inset 11, avatar 36, header top 11; text 9 under the
+// header, 7 after a picture; bars and buttons 42). Fonts: iOS's 17 is the
+// chat font here (13px), the rest keep their ratio to it.
+telenokCardSide: 8px;
+telenokCardGap: 12px;
+telenokCardMaxWidth: 640px;
+telenokCardRadius: 16px;
+telenokCardInset: 11px;
+telenokCardHeaderTop: 11px;
+telenokCardAvatar: 36px;
+telenokCardNameLeft: 57px;
+telenokCardNameFont: font(13px semibold);
+telenokCardQuietFont: font(12px);
+telenokCardQuietTop: 1px;
+telenokCardVerified: 14px;
+telenokCardTextTop: 9px;
+telenokCardTextAfterMedia: 7px;
+telenokCardMediaTop: 9px;
+telenokCardMediaSkip: 2px;
+telenokCardMoreFont: font(15px semibold);
+telenokCardStatusTop: 6px;
+telenokCardStatusBottom: 6px;
+telenokCardChipHeight: 28px;
+telenokCardChipLeft: 9px;
+telenokCardChipRight: 10px;
+telenokCardChipSkip: 6px;
+telenokCardChipCountSkip: 5px;
+telenokCardChipFont: font(12px semibold);
+telenokCardDateFont: font(12px);
+telenokCardDateSkip: 6px;
+telenokCardEye: 14px;
+telenokCardEyeSkip: 3px;
+telenokCardBarHeight: 42px;
+telenokCardBarFont: font(14px);
+telenokCardFace: 30px;
+telenokCardFaceStep: 20px;
+telenokCardFaceLeft: 13px;
+telenokCardBarTextLeft: 50px;
+telenokCardArrowRight: 15px;
+telenokCardButtonHeight: 42px;
+telenokCardButtonSkip: 2px;
+telenokCardButtonRadius: 8px;
+telenokCardButtonFont: font(13px semibold);
+telenokCardJoin: 18px;
+telenokCardMaxLinesText: 11;
+telenokCardMaxLinesMedia: 7;
+// An album at the default visuality: one row of tiles under the text.
+telenokCardStripTop: 8px;
+telenokCardStripRadius: 8px;
+// The link preview (iOS placeLink): its block, its small picture top right.
+telenokCardLinkTop: 6px;
+telenokCardLinkPadding: margins(10px, 6px, 8px, 7px);
+telenokCardLinkPicture: 54px;
+telenokCardLinkPictureRadius: 4px;
+telenokCardLinkTitleLines: 2;
+telenokCardLinkTextLines: 4;
+telenokCardCommentsIcon: icon {{ "history_comments", msgInServiceFg }};
+telenokCardArrow: icon {{ "history_comments_open", msgInServiceFg }};
+telenokCardEyeIcon: icon {{ "history_views", msgInDateFg }};
+
+// The header: «Новое / Подписки / Мои» as iOS's capsule, the compose button.
+telenokHeaderHeight: topBarHeight;
+telenokFeedRefresh: IconButton(defaultIconButton) {
+	width: 52px;
+	height: topBarHeight;
+	icon: icon {{ "menu/restore", menuIconFg }};
+	iconOver: icon {{ "menu/restore", menuIconFgOver }};
+	iconPosition: point(14px, 11px);
+	rippleAreaPosition: point(5px, 2px);
+	rippleAreaSize: 42px;
+	ripple: RippleAnimation(defaultRippleAnimation) {
+		color: windowBgOver;
+	}
+}
+telenokHeaderFont: font(13px semibold);
+
+// Telenok's own thread (app_thread): the post, the tree, the field.
+telenokThreadQuotePadding: margins(10px, 3px, 8px, 3px);
+telenokThreadQuoteRadius: 5px;
+telenokThreadQuoteBar: 3px;
+telenokThreadQuoteSkip: 3px;
+telenokThreadAvatar: 30px;
+telenokThreadBubbleLeft: 40px;
+telenokThreadBubblePadding: margins(10px, 6px, 10px, 6px);
+telenokThreadBubbleRadius: 14px;
+telenokThreadSkip: 6px;
+telenokThreadNameFont: font(12px semibold);
+telenokThreadDateFont: font(11px);
+telenokThreadFieldHeight: 52px;
+telenokThreadField: InputField(defaultInputField) {
+	textMargins: margins(14px, 14px, 14px, 6px);
+	heightMin: 52px;
+	heightMax: 160px;
+	border: 0px;
+	borderActive: 0px;
+}
+telenokCardNameStyle: TextStyle(defaultTextStyle) {
+	font: font(13px semibold);
+}
+telenokCardChipStyle: TextStyle(defaultTextStyle) {
+	font: font(12px semibold);
+}
+telenokCardButtonStyle: TextStyle(defaultTextStyle) {
+	font: font(13px semibold);
+}
