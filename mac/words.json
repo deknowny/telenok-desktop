@@ -1,0 +1,758 @@
+{
+ "1Xt-HY-uBw.title": [
+  "Телёнок",
+  null
+ ],
+ "4sb-4s-VLi.title": [
+  "Завершить Телёнок",
+  null
+ ],
+ "5kV-Vb-QxS.title": [
+  "О приложении Телёнок",
+  null
+ ],
+ "AccountSettings.FAQ": [
+  "Помощь",
+  "Help"
+ ],
+ "AppDelegate.LocalErasureFailed": [
+  "Телёнку не удалось завершить очистку локальных данных",
+  null
+ ],
+ "AppDelegate.LocalErasureFailedInfo": [
+  "Некоторые объекты в папке данных Телёнка заблокированы или защищены от записи, поэтому их нельзя удалить или переместить. Пока это не удастся, Телёнок не запустится.\n\nВ Finder выберите заблокированные объекты в папке ниже, выберите «Файл» > «Свойства» и снимите флажок «Защищено» (или выдайте себе разрешение «Чтение и запись»), либо удалите папку. Затем нажмите «Повторить».\n\n%1$@",
+  null
+ ],
+ "AppDelegate.NewerData": [
+  "Эти данные уже обновила более новая версия Телёнка.",
+  "This data was updated by a newer version of Telenok."
+ ],
+ "AppDelegate.NewerDataInfo": [
+  "Чтобы открыть их, установите последнюю версию Телёнка.",
+  null
+ ],
+ "AppDelegate.OlderCopies": [
+  "Переместить старые копии Телёнка в Корзину?",
+  null
+ ],
+ "AppDelegate.OlderCopiesInfo": [
+  "Эти старые копии Телёнка не смогут открыть ваши нынешние данные и могут попросить код-пароль, которого вы не задавали:\n\n%1$@",
+  null
+ ],
+ "AppDelegate.WaitingForLocalErasure": [
+  "Ожидание завершения очистки локальных данных Телёнка",
+  null
+ ],
+ "AppDelegate.WaitingForLocalErasureInfo": [
+  "Другое окно Телёнка ещё очищает локальные данные. Телёнок продолжит работу, как только очистка завершится.",
+  null
+ ],
+ "AppUpdate.UpdatedTo": [
+  "Телёнок обновлён до версии %@",
+  null
+ ],
+ "AppUpdate.Uptodate": [
+  "У Вас установлена свежая версия Телёнка.",
+  null
+ ],
+ "ApplyLanguage.UnsufficientDataText": [
+  "В этом переводе (%@) нет текстов для Mac. Дополнить его можно на платформе переводов.",
+  "This translation (%@) has no texts for the Mac app. You can add them on the translations platform."
+ ],
+ "Cag-YX-WT6.title": [
+  "Скрыть Телёнок",
+  null
+ ],
+ "Call.Camera.Error": [
+  "Для видеозвонков Телёнку нужен доступ к камере.",
+  null
+ ],
+ "Call.RatingModal.Text": [
+  "Пожалуйста, оцените качество звонка",
+  "Please rate the quality of your call"
+ ],
+ "Call.Screen.Error": [
+  "Чтобы показать экран, разрешите Телёнку запись экрана.",
+  null
+ ],
+ "ChangePhone.UseMobile": [
+  "Изменить номер можно только на телефоне.",
+  "You can only change your number on your phone."
+ ],
+ "Chat.Input.Dictation.Error.Microphone": [
+  "Телёнку нужен доступ к микрофону для диктовки сообщений. Разрешить его можно в Системных настройках → Конфиденциальность и безопасность → Микрофон.",
+  null
+ ],
+ "Chat.Input.Dictation.Error.Speech": [
+  "Для диктовки разрешите Телёнку доступ к распознаванию речи в системных настройках → Конфиденциальность и безопасность → Распознавание речи.",
+  null
+ ],
+ "Chat.Message.Ad.Text": [
+  "Рекламу в каналах показывает Telegram. Телёнок не выбирает её и не получает за неё денег.",
+  "Ads in channels are shown by Telegram. Telenok doesn't choose them or earn from them."
+ ],
+ "Chat.Message.Unsupported": [
+  "Ваша версия Телёнка не умеет показывать это сообщение. Обновите приложение.",
+  "This version of Telenok can't show this message. Please update the app."
+ ],
+ "Chat.Message.UnsupportedNew": [
+  "Ваша версия Телёнка не умеет показывать это сообщение. Обновите приложение.",
+  "This version of Telenok can't show this message. Please update the app."
+ ],
+ "Chat.MessageMenuItems.SponsoredInfo": [
+  "Рекламу в каналах показывает Telegram. Телёнок не выбирает её и не получает за неё денег.",
+  "Ads in channels are shown by Telegram. Telenok doesn't choose them or earn from them."
+ ],
+ "Chat.ProxySponsored.AlertText": [
+  "Этот канал показан прокси-сервером. Чтобы убрать канал из списка чатов, отключите прокси в настройках Телёнка.",
+  null
+ ],
+ "Chat.Unsupported.BlockInfo": [
+  null,
+  null
+ ],
+ "Chat.Unsupported.MessageInfo": [
+  null,
+  null
+ ],
+ "ColdStart.PasslockController.DiskUnavailable": [
+  "Не удаётся открыть данные Телёнка на этом Mac: диск занят, заполнен или недоступен. Освободите место на диске и закройте другие приложения, использующие данные Телёнка, затем попробуйте снова.",
+  null
+ ],
+ "ColdStart.PasslockController.EncryptionKeyDamaged": [
+  "Локальный ключ шифрования Телёнка повреждён, и открыть его не удаётся. Попробуйте снова или выйдите, чтобы заново настроить Телёнок.",
+  null
+ ],
+ "ColdStart.PasslockController.EraseConfirmation": [
+  "Будет выполнен выход из всех аккаунтов, а сообщения, медиа и другие локальные данные Телёнка на этом Mac будут удалены. Затем Телёнок перезапустится.",
+  null
+ ],
+ "ColdStart.PasslockController.EraseFailed": [
+  null,
+  null
+ ],
+ "ColdStart.PasslockController.KeyDamaged": [
+  "Ключ, защищающий данные Телёнка на этом Mac, повреждён, поэтому сохранённые здесь данные открыть нельзя. Выйдите, чтобы заново настроить Телёнок; облачные чаты вернутся после входа.",
+  null
+ ],
+ "ColdStart.PasslockController.KeyMismatch": [
+  "Данные Телёнка защищены ключом с другого Mac или от предыдущей установки, поэтому открыть их на этом Mac нельзя. Выйдите, чтобы заново настроить Телёнок; облачные чаты вернутся после входа.",
+  null
+ ],
+ "ColdStart.PasslockController.KeyMissing": [
+  "Ключ, защищающий данные Телёнка на этом Mac, отсутствует, поэтому сохранённые здесь данные открыть нельзя. Если Вы перешли на этот Mac или восстановили его, ключ можно вернуть, восстановив прежнюю связку ключей входа. В противном случае выйдите, чтобы заново настроить Телёнок; облачные чаты вернутся после входа.",
+  null
+ ],
+ "ColdStart.PasslockController.KeyUnavailable": [
+  null,
+  null
+ ],
+ "ColdStart.Recovery.NotReady": [
+  "Телёнок пока не смог открыть данные на этом Mac. Попробуйте чуть позже; если не поможет, перезагрузите Mac.",
+  null
+ ],
+ "ColdStart.Recovery.Opening": [
+  "Открываем Телёнок…",
+  null
+ ],
+ "ColdStart.Recovery.ResetConfirmation": [
+  "Вы выйдете из всех аккаунтов, а сообщения, медиа и другие данные Телёнка на этом Mac удалятся, включая секретные чаты и неотправленные сообщения. Облачные чаты вернутся после входа. Затем Телёнок перезапустится.",
+  null
+ ],
+ "ColdStart.Recovery.ResetNoPasscode": [
+  "Код-пароль для Телёнка на этом Mac не задан, поэтому выходить из аккаунта ради него не нужно. Если Телёнок просто ждёт macOS, закройте его и откройте позже.",
+  null
+ ],
+ "ColdStart.ShareExtension.DataUnavailable": [
+  "Телёнок не может открыть свои данные на этом Mac. Откройте само приложение, чтобы вернуть доступ.",
+  "Telenok can't open its data on this Mac. Open the app to recover access."
+ ],
+ "ColdStart.ShareExtension.DiskUnavailable": [
+  "Телёнок сейчас не может открыть свои данные: диск занят, заполнен или недоступен. Попробуйте чуть позже.",
+  null
+ ],
+ "CrashOnLaunch.Information": [
+  null,
+  null
+ ],
+ "CrashRecovery.AppStoreDetail": [
+  "В App Store доступна последняя версия Телёнка.",
+  null
+ ],
+ "CrashRecovery.CheckingDetail": [
+  "Проверка обновлений Телёнка.",
+  null
+ ],
+ "CrashRecovery.Description": [
+  null,
+  null
+ ],
+ "CrashRecovery.DownloadingVersion": [
+  "Загрузка Телёнка %1$@...",
+  null
+ ],
+ "CrashRecovery.Failed": [
+  null,
+  null
+ ],
+ "CrashRecovery.FailedDetail": [
+  "Попробуйте снова или скачайте последнюю версию на telenok.me.",
+  "Try again, or download the latest version from telenok.me."
+ ],
+ "CrashRecovery.InstallingDetail": [
+  null,
+  null
+ ],
+ "CrashRecovery.OpenWebsite": [
+  "Открыть telenok.me",
+  "Open telenok.me"
+ ],
+ "CrashRecovery.PreparingVersion": [
+  "Подготовка Телёнка %1$@…",
+  null
+ ],
+ "CrashRecovery.Quit": [
+  null,
+  null
+ ],
+ "CrashRecovery.ReadyDetail": [
+  null,
+  null
+ ],
+ "CrashRecovery.ReadyVersion": [
+  "Версия Телёнка %1$@ готова к установке",
+  null
+ ],
+ "CrashRecovery.ResetInfo": [
+  null,
+  null
+ ],
+ "CrashRecovery.Title": [
+  null,
+  null
+ ],
+ "CrashRecovery.UpToDateDetail": [
+  null,
+  null
+ ],
+ "CrashRecovery.Update": [
+  null,
+  null
+ ],
+ "CrashRecovery.WebsiteDetail": [
+  "Новая версия Телёнка — на telenok.me.",
+  "The newest Telenok is at telenok.me."
+ ],
+ "CrashRecovery.WebsiteLink": [
+  "telenok.me",
+  "telenok.me"
+ ],
+ "CrashReport.Caption": [
+  "Отчёт о сбое Телёнка %1$@ (%2$@, %3$@)",
+  null
+ ],
+ "CrashReport.CardTitle": [
+  null,
+  null
+ ],
+ "CrashReport.CardTitleTimes_other": [
+  null,
+  null
+ ],
+ "Deprecated.Alert.Text": [
+  "Приложение больше не будет обновляться в этой версии операционной системы. Пожалуйста, установите новую версию системы, чтобы получать последние обновления Телёнка.",
+  null
+ ],
+ "DeviceKeyRecovery.AutomaticContinuation": [
+  "Телёнок продолжит сам.",
+  null
+ ],
+ "EditImage.CanvasController.WeatherLoadFailed": [
+  "Телёнку не удалось загрузить погоду. Попробуйте чуть позже.",
+  null
+ ],
+ "EmptyChat.StorageUsage.CacheDesc": [
+  null,
+  null
+ ],
+ "EmptyChat.StorageUsage.CacheDescEmpty": [
+  null,
+  null
+ ],
+ "EmptyChat.StorageUsage.Tooltip.App": [
+  null,
+  null
+ ],
+ "EncryptedExport.EncryptedDescription": [
+  null,
+  null
+ ],
+ "EncryptedExport.FolderPermissionDenied": [
+  null,
+  null
+ ],
+ "EncryptedExport.LowDiskSpace": [
+  null,
+  null
+ ],
+ "EncryptedExport.PasswordCopiedAdvice": [
+  null,
+  null
+ ],
+ "EncryptedExport.SavePasswordAdvice": [
+  null,
+  null
+ ],
+ "EncryptedExport.SavePasswordReminder": [
+  null,
+  null
+ ],
+ "EncryptedExport.UncopiedPasswordWarning": [
+  null,
+  null
+ ],
+ "ExportData.StoriesAbout": [
+  "Все истории, которые вы опубликовали.",
+  "All stories you posted."
+ ],
+ "FastSettings.LockTelegram": [
+  "Заблокировать Телёнок",
+  null
+ ],
+ "Gift.Transfer.UpdateRequired.Text": [
+  "Пожалуйста, обновите Телёнок до последней версии.",
+  "Please update Telenok to the latest version."
+ ],
+ "GroupCall.InviteLinks.Invited": [
+  "Вас приглашают присоединиться к групповому звонку.",
+  "You are invited to join a group call."
+ ],
+ "HiddenChats.About.Footer": [
+  "Скрытые чаты остаются в вашем аккаунте, и серверы Telegram хранят их как обычно. На этом Mac они лежат в зашифрованной базе Телёнка, и тот, кто увидит, как вы вводите фразу, сможет их открыть.",
+  "Hidden chats are still part of your account, and Telegram's servers keep them as usual. On this Mac they stay in Telenok's encrypted database, and anyone who watches you type the phrase can open them."
+ ],
+ "HiddenChats.About.ThisMacText": [
+  "Фразы и скрытые чаты хранятся в Телёнке на этом Mac и не синхронизируются: на телефоне и в других приложениях эти чаты видны как обычно.",
+  "Phrases and hidden chats are kept by Telenok on this Mac. They don't sync: your phone and other apps keep showing these chats as usual."
+ ],
+ "Legacy.Intro.Description1": [
+  "Добро пожаловать в Телёнок — приложение для ваших чатов Telegram.",
+  "Welcome to Telenok, an app for your Telegram chats."
+ ],
+ "LiteMode.Key.animations.Info": [
+  "Остальные анимации в приложении.",
+  "Other animations in the app."
+ ],
+ "LiteMode.Key.liquidGlass.Title": [
+  "Стеклянные панели",
+  "Glass Panels"
+ ],
+ "LiveLocationActions.SharingNote": [
+  "Положение обновляется, пока им делятся. share_live_location отправляет геопозицию по заданным координатам; сам Телёнок положение Mac прочитать не может.",
+  "Positions update while they share. share_live_location shares one from coordinates you give; Telenok can't read the Mac's position."
+ ],
+ "LocalWebWidget.Fallback": [
+  "Для 3D-виджета нужна более новая версия Телёнка.",
+  "This 3D widget needs a newer version of Telenok."
+ ],
+ "Lockdown.FileActions.DownloadRiskyFileInfo": [
+  null,
+  null
+ ],
+ "Lockdown.Intro.DisableInfo": [
+  "Для медиа, ссылок и файлов вернутся обычные настройки. Правила режима блокировки сохранятся на следующий раз, изменённые настройки конфиденциальности останутся. Редкие форматы изображений вернутся при следующем запуске Телёнка.",
+  null
+ ],
+ "Lockdown.Intro.Footer": [
+  "Режим начинает действовать сразу. Чтобы потом снова разрешить редкие форматы изображений, Телёнок нужно перезапустить.",
+  null
+ ],
+ "Lockdown.Settings.Category.rareImageFormats.Subtitle": [
+  "Чтобы разрешить больше форматов, перезапустите Телёнок",
+  null
+ ],
+ "Lockdown.Settings.Category.webPayments.Subtitle": [
+  "Страницы оплаты, открытые в Телёнке",
+  null
+ ],
+ "Lockdown.Settings.Footer": [
+  "Режим блокировки — крайняя необязательная защита для тех, кто может стать личной целью сложных цифровых атак. Выберите, что Телёнку делать с содержимым и действиями ниже.",
+  null
+ ],
+ "Lockdown.Settings.RulesFooter": [
+  "Правила действуют, только пока режим блокировки включён. Чтобы изменения для веб-страниц сработали, откройте страницы заново. Чтобы разрешить редкие форматы изображений, перезапустите Телёнок.",
+  "Rules apply only while Lockdown Mode is on. Ask requires drag confirmation; Never blocks the action. Reopen pages to apply browser changes. Allowing rare image formats requires restarting Telenok."
+ ],
+ "Lockdown.SettingsController.DisableInfo": [
+  "Для медиа, ссылок, файлов и ИИ-агента вернутся обычные настройки. Изменённые настройки конфиденциальности сохранятся. Редкие форматы изображений снова станут доступны при следующем запуске Телёнка.",
+  null
+ ],
+ "Lockdown.SettingsController.EnableInfo": [
+  null,
+  null
+ ],
+ "Lockdown.SettingsController.Footer": [
+  null,
+  null
+ ],
+ "Lockdown.SettingsController.IntroFooter": [
+  "Режим начинает действовать сразу. Редкие форматы изображений остаются заблокированными до следующего запуска Телёнка после отключения.",
+  null
+ ],
+ "Login.New.PhoneNumber": [
+  "Введите номер вашего Telegram.\nКод придёт туда, а не в СМС",
+  null
+ ],
+ "Login.QR.Help1": [
+  "Откройте Telegram или Телёнок на телефоне",
+  "Open Telegram or Telenok on your phone"
+ ],
+ "Login.QR1.Help1": [
+  "Откройте Telegram или Телёнок на телефоне",
+  "Open Telegram or Telenok on your phone"
+ ],
+ "NotificationSound.Tones.Title": [
+  "ЗВУКИ УВЕДОМЛЕНИЙ",
+  "NOTIFICATION TONES"
+ ],
+ "Opmize.DatabaseView.KeepOpen": [
+  null,
+  null
+ ],
+ "Passcode.Controllers.RecoveryRequired": [
+  null,
+  null
+ ],
+ "Passcode.Controllers.WalletDifferentPasscode": [
+  null,
+  null
+ ],
+ "Passcode.Controllers.WalletEarlierPasscode": [
+  null,
+  null
+ ],
+ "Passcode.LockController.EncryptionKeyDamaged": [
+  "Локальный ключ шифрования Телёнка повреждён, открыть его нельзя. Попробуйте снова или выйдите, чтобы настроить Телёнок заново.",
+  null
+ ],
+ "Passcode.LockController.EraseConfirmation": [
+  "Будет выполнен выход из всех аккаунтов, а сообщения, медиафайлы и другие локальные данные Телёнка на этом Mac будут удалены. Затем Телёнок перезапустится.",
+  null
+ ],
+ "Passcode.LockController.EraseFailed": [
+  "Телёнку не удалось начать удаление локальных данных. Убедитесь, что на диске есть свободное место, и попробуйте снова.",
+  null
+ ],
+ "Passcode.LockController.KeyDamaged": [
+  "Ключ, защищающий данные Телёнка на этом Mac, повреждён, поэтому сохранённые здесь данные открыть нельзя. Выйдите, чтобы настроить Телёнок заново; облачные чаты вернутся после входа.",
+  null
+ ],
+ "Passcode.LockController.KeyMismatch": [
+  "Данные Телёнка здесь защищены ключом с другого Mac или от предыдущей установки, поэтому их нельзя открыть на этом Mac. Выйдите, чтобы настроить Телёнок заново; облачные чаты вернутся после входа.",
+  null
+ ],
+ "Passcode.LockController.KeyMissing": [
+  "Ключ, защищающий данные Телёнка на этом Mac, отсутствует, поэтому сохранённые здесь данные невозможно открыть. Если Вы перешли на этот Mac или восстановили его, восстановите прежнюю связку ключей «login», и ключ вернётся. В противном случае выйдите из аккаунта, чтобы настроить Телёнок заново; облачные чаты станут доступны после входа.",
+  null
+ ],
+ "Passcode.LockController.KeyUnavailable": [
+  null,
+  null
+ ],
+ "Passcode.SettingsViewController.LockTelegram": [
+  "Заблокировать Телёнок",
+  null
+ ],
+ "Passcode.TurnOnDescription": [
+  null,
+  null
+ ],
+ "PasscodeController.Text": [
+  null,
+  null
+ ],
+ "Payments.Unsupported": [
+  "Оплатить счёт в Телёнке на Mac пока нельзя. Попробуйте на телефоне.",
+  "You can't pay in Telenok for Mac yet. Please try on your phone."
+ ],
+ "RequestAcces.Error.HaveNotAccess.Call": [
+  "Для звонков Телёнку нужен доступ к микрофону.",
+  null
+ ],
+ "RequestAcces.Error.HaveNotAccess.VideoMessages": [
+  "Для видеосообщений Телёнку нужен доступ к микрофону и камере.",
+  null
+ ],
+ "RequestAcces.Error.HaveNotAccess.VoiceMessage.Audio": [
+  "Для голосовых сообщений Телёнку нужен доступ к микрофону.",
+  null
+ ],
+ "RequestAcces.Error.HaveNotAccess.VoiceMessage.Camera": [
+  "Для видеосообщений Телёнку нужен доступ к камере.",
+  "Telenok needs access to your camera to record video messages."
+ ],
+ "RequestAcces.Error.HaveNotAccess.VoiceMessages": [
+  "Для голосовых сообщений Телёнку нужен доступ к микрофону.",
+  null
+ ],
+ "SecureId.AppVersionOutdated": [
+  null,
+  null
+ ],
+ "SettingsSearch.EmptyItem": [
+  "Здесь появятся результаты поиска по настройкам.",
+  "Search results from Settings will appear here."
+ ],
+ "ShareExtension.Unauthorized.Description": [
+  "Чтобы поделиться, откройте Телёнок и войдите в аккаунт.",
+  "To share, open Telenok and log in."
+ ],
+ "StatusBar.Activate": [
+  "Показать Телёнок",
+  null
+ ],
+ "StorageUsage.Calculating": [
+  null,
+  null
+ ],
+ "StorageUsage.Controller.UsageLessThan": [
+  null,
+  null
+ ],
+ "StorageUsage.Controller.UsageText": [
+  null,
+  null
+ ],
+ "StorageUsage.TelegramUsage.Empty": [
+  null,
+  null
+ ],
+ "StorageUsage.TelegramUsage.Empty.Peer": [
+  "На этот чат приходится менее 1% кэша Телёнка.",
+  null
+ ],
+ "StorageUsage.TelegramUsage.Text": [
+  null,
+  null
+ ],
+ "StorageUsage.TelegramUsage.Text.Peer": [
+  "На этот чат приходится **%2$@** кэша Телёнка.",
+  null
+ ],
+ "StoriesHooksInstall.ReactionLoadFailed": [
+  "Телёнку не удалось загрузить эту реакцию.",
+  null
+ ],
+ "Story.Media.Unsupported": [
+  "Ваша версия Телёнка не умеет показывать эту историю. Обновите приложение.",
+  "This version of Telenok can't show this story. Please update the app."
+ ],
+ "StoryCreationController.AudioOpenFailed": [
+  "Телёнку не удалось открыть этот аудиофайл.",
+  null
+ ],
+ "StoryCreationController.CameraAccessRequired": [
+  "Чтобы снять историю, разрешите Телёнку доступ к камере в Системных настройках.",
+  null
+ ],
+ "StoryCreationController.CombineCamerasFailed": [
+  "Телёнку не удалось объединить обе камеры. Запись с одной камеры готова к редактированию.",
+  null
+ ],
+ "StoryCreationController.DualCameraOpenFailed": [
+  "Телёнку не удалось открыть обе камеры одновременно.",
+  null
+ ],
+ "StoryCreationController.JoinRecordingsFailed": [
+  "Телёнку не удалось склеить записи с камер. Фрагменты доступны по отдельности.",
+  null
+ ],
+ "StoryCreationController.MediaOpenFailed": [
+  "Телёнку не удалось открыть это фото или видео.",
+  null
+ ],
+ "StoryCreationController.PhotosImportFailed": [
+  "Телёнку не удалось импортировать выбранное из приложения «Фото».",
+  null
+ ],
+ "StoryCreationController.RecordingZoomFailed": [
+  "Телёнку не удалось применить увеличение при записи. Исходная запись готова к редактированию.",
+  null
+ ],
+ "StoryCreationController.SaveDraftFailed": [
+  "Телёнку не удалось сохранить черновик истории.",
+  null
+ ],
+ "StoryCreationController.VideoNoteCameraAccessRequired": [
+  "Для записи видеосообщения разрешите Телёнку доступ к камере.",
+  null
+ ],
+ "StoryCreationController.VideoNoteRecordingFailed": [
+  "Телёнку не удалось записать это видеосообщение.",
+  null
+ ],
+ "StoryCreationController.VideoRecordingFailed": [
+  "Телёнку не удалось записать видео. Попробуйте ещё раз.",
+  null
+ ],
+ "Telegram.UpgradeDatabase.Text": [
+  "Телёнку необходимо оптимизировать базу данных после данного обновления. Это может занять несколько минут, извините за неудобства.",
+  null
+ ],
+ "Telenok.Licenses": [
+  "Лицензии",
+  "Licenses"
+ ],
+ "Telenok.Licenses.Base": [
+  "Телёнок сделан на основе программы Telegram for macOS с открытым кодом. Мы её изменили.",
+  "Telenok is based on the open-source app Telegram for macOS. We have modified it."
+ ],
+ "Telenok.Licenses.Source": [
+  "Исходный код",
+  "Source code"
+ ],
+ "Telenok.Licenses.Terms": [
+  "Лицензия: GNU GPL версии 2, без гарантий.",
+  "Licensed under the GNU GPL, version 2, with no warranty."
+ ],
+ "Telenok.MessageTails": [
+  "Хвостики у сообщений",
+  "Message Tails"
+ ],
+ "Telenok.OpenTelegram": [
+  "Открыть Telegram",
+  "Open Telegram"
+ ],
+ "Telenok.SignInByQR": [
+  "Не получилось. Войдите по QR-коду с телефона",
+  "That didn't work. Use the QR code instead"
+ ],
+ "Telenok.Unofficial": [
+  "Неофициальный клиент Telegram, не связан с Telegram.",
+  "An unofficial Telegram client, not affiliated with Telegram."
+ ],
+ "TermsOfService.Disagree.Text": [
+  "Без согласия с условиями Telegram пользоваться аккаунтом нельзя.",
+  "You can't use your account without accepting Telegram's terms."
+ ],
+ "TermsOfService.Disagree.Text.Last": [
+  "Аккаунт Telegram будет удалён безвозвратно вместе со всем, что хранится на серверах Telegram.\n\nЕсли данные нужны, нажмите «Отмена» и сначала сохраните их: в настройках Телёнка есть «Экспорт данных из Telegram».",
+  "This will irreversibly delete your Telegram account and all the data you store in the Telegram cloud.\n\nIf you need the data, cancel now and save it first: Telenok's settings have Export Telegram Data."
+ ],
+ "Update.UpdateTelegram": [
+  null,
+  null
+ ],
+ "UpdateApp.TelegramUpdate": [
+  "Обновление Телёнка",
+  null
+ ],
+ "UpdateApp.UpdateTelegram": [
+  "Обновить Телёнок",
+  null
+ ],
+ "Vdr-fp-XzO.title": [
+  "Скрыть остальные",
+  "Hide Others"
+ ],
+ "VoiceChat.RequestAccess": [
+  "Чтобы говорить, разрешите Телёнку доступ к микрофону.",
+  null
+ ],
+ "VoiceChat.Settings.PushToTalk.Access": [
+  "Чтобы сочетание клавиш работало, когда Телёнок не в фокусе, разрешите ему [мониторинг ввода](input)",
+  null
+ ],
+ "VoiceChat.Settings.PushToTalk.Access.Old": [
+  "Разрешите Телёнку «Универсальный доступ» в настройках [Конфиденциальности](access).\n\nВозможно, приложение понадобится перезапустить.",
+  null
+ ],
+ "WebApp.Confirm.OpenWebapp": [
+  "Вы точно хотите открыть %@ в Телёнке?",
+  null
+ ],
+ "WebApp.QrIsNotSupported": [
+  "На компьютере считать QR-код для бота нельзя. Откройте этого бота на телефоне.",
+  "QR codes for bots can't be scanned on a computer. Open this bot on your phone."
+ ],
+ "Webpage.ModalController.ImportTokenInformation": [
+  "Старая версия Телёнка сохранила биометрический токен для %1$@, не указав, какому аккаунту Telegram он принадлежит. Импортируйте его в %2$@, только если он относится к этому аккаунту. Исходный токен будет сохранён.",
+  "An older version of Telenok saved a biometric token for %1$@ without recording which Telegram account owns it. Only import it into %2$@ if it belongs to this account. The original token will be kept."
+ ],
+ "uQy-DD-JDr.title": [
+  "Телёнок",
+  null
+ ],
+ "Telenok.FeedEmpty": [
+  "Подпишитесь на каналы, и их посты появятся здесь",
+  "Subscribe to channels, and their posts will appear here"
+ ],
+ "Telenok.FeedMore": [
+  "Ещё {n} от канала",
+  "{n} more from this channel"
+ ],
+ "Telenok.FeedShow": [
+  "Показывать в ленте",
+  "Show in Feed"
+ ],
+ "Telenok.FeedHide": [
+  "Не показывать в ленте",
+  "Don't Show in Feed"
+ ],
+ "MainViewController.News": [
+  "Лента",
+  "Feed"
+ ],
+ "News.Controller.News": [
+  "Лента",
+  "Feed"
+ ],
+ "Telenok.FeedOnePost": [
+  "1 пост",
+  "1 post"
+ ],
+ "News.Channels.PostOf": [
+  "%1$@ из %2$@",
+  null
+ ],
+ "News.Channels.Reading": [
+  "Читаете · %@",
+  null
+ ],
+ "News.Channels.New": [
+  " · новых: %@",
+  null
+ ],
+ "News.Channels.Now": [
+  "Сейчас",
+  null
+ ],
+ "News.Channels.EarlierToday": [
+  "Сегодня",
+  null
+ ],
+ "News.Channels.Yesterday": [
+  "Вчера",
+  null
+ ],
+ "News.Controller.Latest": [
+  "К новым",
+  null
+ ],
+ "News.File.VoiceMessage": [
+  "Голосовое сообщение",
+  null
+ ],
+ "News.File.Default": [
+  "Файл",
+  null
+ ],
+ "Telenok.FeedStory": [
+  "Ещё об этом ({n})",
+  "More on this story ({n})"
+ ],
+ "Telenok.FeedLess": [
+  "Не показывать такое",
+  "Show Less Like This"
+ ]
+}
