@@ -1,0 +1,8 @@
+# Telenok: the build context of telenok/build-linux.sh. Never send keys or build output.
+/telenok/secrets/
+/out/
+/build-tmp/
+/result/
+.git
+**/.git
+/result-check/
