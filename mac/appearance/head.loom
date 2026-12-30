@@ -1,0 +1,270 @@
+title "Telegram.AppearanceViewController"
+meta analytics = "settings.appearance"
+meta rightButton = "more"
+meta priority = "medium"
+meta background = "clear"
+
+import appearance
+import ui
+
+state data = ["ready": false, "bubbled": false, "tails": true, "dark": false, "nameColor": ""] from appearance.state()
+state focus = ""
+state tip = false
+state more = ["image": "icon.chatActions", "label": "VoiceOver.Common.More", "hidden": true]
+state pendingTheme = ""
+state pendingRemove = ""
+
+func isMonochrome(parent) = parent == "monochrome" || parent == "monochromeDark"
+func rgba(argb) = "#" + padStart(hex((argb % 16777216) * 256 + floor(argb / 16777216)), 8, "0")
+func hueName(hsb) = hsb.hue < 15 ? "Red" : hsb.hue < 33 ? "Orange" : hsb.hue < 70 ? "Yellow" : hsb.hue < 150 ? "Green"
+    : hsb.hue < 175 ? "Emerald" : hsb.hue < 203 ? "Cyan" : hsb.hue < 235 ? "Blue" : hsb.hue < 290 ? "Violet" : hsb.hue < 338 ? "Pink" : hsb.hue < 349 ? "Raspberry" : "Red"
+func lookTitle(t) = t.title != "" ? t.title
+    : t.own == true ? l10n("Telenok.Look.Own")
+    : t.hsb != nil ? l10n("Telenok.Look." + hueName(t.hsb))
+    : t.id == "system" ? l10n("Telenok.Look.Graphite")
+    : l10n("AppearanceSettings.ColorTheme." + t.id)
+func tiles() = data.tiles ?? []
+func plate() = data.dark ? "card" : tip ? "surface" : "clear"
+func chosen() = first(tiles(), t => t.selected == true)
+func mode() = data.systemBased == true ? "system" : data.dark ? "dark" : "light"
+func monochromeContent() = data.saturation == 0 && data.tint == nil
+func fontTitle(family) = family == "system" ? l10n("Appearance.Settings.Font.System")
+    : family == "rounded" ? l10n("Appearance.Settings.Font.Rounded")
+    : family == "serif" ? l10n("Appearance.Settings.Font.Serif")
+    : family == "monospaced" ? l10n("Appearance.Settings.Font.Monospaced")
+    : family == "helveticaNeue" ? "Helvetica Neue" : family == "avenirNext" ? "Avenir Next" : ""
+func fontMenu() = map(data.families, f => f == data.fontFamily ? ["id": f, "title": fontTitle(f), "icon": "menu_check_selected"] : ["id": f, "title": fontTitle(f)])
+func fontSizes() = [11, 12, 13, 14, 15, 16, 17, 18]
+func sizeIndex() {
+    let index = indexOf(fontSizes(), floor(data.fontSize))
+    return index >= 0 ? index : !data.ready && data.fontSize != nil ? 2 : 0
+}
+func autoNightTitle() = data.systemBased ? l10n("AutoNight.Settings.SystemBased") : data.scheduled ? l10n("AutoNight.Settings.Scheduled") : l10n("AutoNight.Settings.Disabled")
+
+func cloudMenu(canEdit) = (canEdit ? [["title": l10n("Appearance.Theme.Edit"), "id": "edit", "icon": "menu_edit"]] : []) + [["title": l10n("Appearance.Theme.Share"), "id": "share", "icon": "menu_share"], ["separator": true], ["title": l10n("Appearance.Theme.Remove"), "id": "remove", "destructive": true, "icon": "menu_delete"]]
+func moreMenu() = [["title": l10n("Appearance.NewTheme"), "id": "new", "icon": "menu_change_colors"], ["title": l10n("Appearance.ExportTheme"), "id": "export", "icon": "menu_save_as"]] + (data.activeCloud != nil ? [["title": l10n("Appearance.Theme.Share"), "id": "share", "icon": "menu_share"]] : []) + (data.activeCloud != nil || data.customAccent ? [["title": l10n("Appearance.Reset"), "id": "reset", "icon": "menu_reset"]] : [])
+
+on change(slot) {
+    if slot == "data" { more["hidden"] = data.activeParent == nil || data.activeParent == "system" }
+}
+on appear() { if focus != "" { ui.reveal(focus) } }
+
+on open(id) {
+    if data.ready {
+        if id == "theme_wallpaper" {
+            appearance.chatBackground(id)
+        } else if id == "name_color" {
+            appearance.nameColor()
+        } else if id == "theme_auto_night" {
+            appearance.autoNight()
+        }
+    }
+}
+on look(id) { if data.ready { if id == "custom" { appearance.accent("custom") } else { appearance.pickLook(id) } } }
+on side(id) { if data.ready && id != mode() { appearance.mode(id) } }
+on view(bubbled) { if data.ready && bubbled != data.bubbled { appearance.bubbles(bubbled) } }
+on toggle(id) {
+    if data.ready {
+        if id == "telenok_message_tails" {
+            appearance.messageTails(!data.tails)
+        } else if id == "theme_monochrome_content" {
+            appearance.monochrome(!monochromeContent())
+        }
+    }
+}
+on menu(id) {
+    if data.ready && id == "theme_font_family" { ui.menu("pickFont", fontMenu()) }
+}
+on lookMenu(id, creator) {
+    pendingTheme = id
+    ui.menu("themeMenu", cloudMenu(creator))
+}
+on themeMenu(action) {
+    if action == "edit" { appearance.editTheme(pendingTheme) } else if action == "share" { appearance.shareTheme(pendingTheme) } else if action == "remove" {
+        pendingRemove = pendingTheme
+        ui.confirm("removeConfirmed", l10n("Appearance.Confirm.RemoveTitle"), l10n("Appearance.Confirm.RemoveText"), l10n("Appearance.Confirm.RemoveOK"))
+    }
+}
+on removeConfirmed() { appearance.removeTheme(pendingRemove) }
+on select(id, index) {
+    if data.ready {
+        if id == "theme_text_size" { appearance.fontSize(fontSizes()[index]) } else if id == "theme_font_family" { ui.menu("pickFont", fontMenu()) }
+    }
+}
+on pickFont(value) { appearance.fontFamily(value) }
+on rightButton() { if data.activeParent != "system" { ui.menu("moreMenu", moreMenu()) } }
+on moreMenu(action) {
+    if action == "new" { appearance.newTheme() } else if action == "export" { appearance.exportTheme() } else if action == "share" { appearance.shareCurrent() } else if action == "reset" { appearance.reset() }
+}
+
+component Dot(color, size, x, y) { Rect().background(color).cornerRadius(size / 2).frame(width: size, height: size).margin(leading: x, top: y) }
+component Bar(color, width, x, y, height = 3) { Rect().background(color).cornerRadius(height / 2).frame(width: width, height: height).margin(leading: x, top: y) }
+component Mark(on) {
+    ZStack {
+        Svg("<svg viewBox='0 0 18 18' width='18' height='18'><circle cx='9' cy='9' r='9' fill='currentColor'/></svg>").color("accent").frame(width: 18, height: 18)
+        Svg("<svg viewBox='0 0 18 18' width='18' height='18'><path d='M4.6 9.3 L5.7 8.2 L7.8 10.3 L12.3 5.8 L13.4 6.9 L7.8 12.5 Z' fill='currentColor'/></svg>").color("accentText").frame(width: 18, height: 18)
+    }.frame(width: 18, height: 18).opacity(on ? 1 : 0).scale(on ? 1 : 0.6).animation(duration: 0.2, curve: "easeOut")
+}
+component Out(colors, width, height, radius, x, y) {
+    if count(colors) > 1 {
+        Rect().gradient(colors: map(colors, c => rgba(c)), angle: 180).cornerRadius(radius, curve: "continuous").frame(width: width, height: height).margin(leading: x, top: y)
+    } else {
+        Rect().background(rgba(colors[0])).cornerRadius(radius, curve: "continuous").frame(width: width, height: height).margin(leading: x, top: y)
+    }
+}
+component Window(t, width, height) {
+    let side = round(width * 0.34)
+    let room = width - side
+    ZStack(alignment: .topLeading) {
+        Rect().background(rgba(t.chat)).frame(width: width, height: height)
+        if isMonochrome(t.id) && !data.dark { Rect().background("black@0.04").frame(width: width, height: height) }
+        Rect().background(rgba(t.list)).frame(width: side, height: height)
+        // The column of the chosen look has the colour of the card it lies on: a little darker, its edge is seen.
+        if data.dark && (isMonochrome(t.id) || (t.selected == true && t.id != "ours")) { Rect().background("black@0.25").frame(width: side, height: height) }
+        Rect().background(rgba(t.chosen)).cornerRadius(4, curve: "continuous").frame(width: side - 6, height: 16).margin(leading: 3, top: 21)
+        for i in [0, 1, 2, 3] key i {
+            Dot(color: i == 1 ? rgba(t.accent) : rgba(t.grey), size: 9, x: 5, y: 7 + i * 17)
+            Bar(color: rgba(t.text), width: side - 21, x: 17, y: 8 + i * 17, height: 2.5)
+            Bar(color: rgba(t.grey), width: side - 23, x: 17, y: 13 + i * 17, height: 2)
+        }
+        Rect().background(rgba(t.in)).cornerRadius(6, curve: "continuous").frame(width: round(room * 0.6), height: 18).margin(leading: side + 6, top: 9)
+        Bar(color: rgba(t.text), width: round(room * 0.6) - 14, x: side + 13, y: 14)
+        Bar(color: rgba(t.grey), width: round(room * 0.3), x: side + 13, y: 20, height: 2)
+        Out(colors: t.out, width: round(room * 0.54), height: 13, radius: 6, x: width - round(room * 0.54) - 6, y: 31)
+        Bar(color: rgba(t.outText), width: round(room * 0.54) - 14, x: width - round(room * 0.54) + 1, y: 36)
+    }.frame(width: width, height: height)
+}
+component Look(t, width, height) {
+    VStack(spacing: 6, alignment: .center) {
+        ZStack(alignment: .bottomTrailing) {
+            Window(t: t, width: width, height: height)
+            if t.ready == false {
+                Image("theme:" + t.id).frame(width: 78, height: 53).opacity(0)
+                ZStack { Spinner().frame(width: 20, height: 20) }.frame(width: width, height: height).background("surface")
+            }
+            Mark(on: t.selected == true).margin(trailing: 5, bottom: 5)
+        }.frame(width: width, height: height).cornerRadius(12, curve: "continuous").clip()
+        Text(lookTitle(t)).font(size: 12, weight: t.selected == true ? "medium" : "regular").color(t.selected == true ? "text" : "secondary").lineLimit(1).textAlign(.center).frame(width: width)
+    }.frame(width: width).pressScale(0.97).onTap { emit("look", t.id) }.onMenu { if t.cloud == true { emit("lookMenu", t.id, t.creator == true) } }
+        .accessibility(lookTitle(t), role: "radioButton", value: t.selected == true).id("look." + t.id)
+}
+component OwnColor(width, height) {
+    VStack(spacing: 6, alignment: .center) {
+        ZStack {
+            ZStack(alignment: .topLeading) {
+                Dot(color: "#d33213", size: 8, x: 12, y: 13)
+                Dot(color: "#f08200", size: 8, x: 12, y: 0)
+                Dot(color: "#edb400", size: 8, x: 23, y: 6.5)
+                Dot(color: "#70bb23", size: 8, x: 23, y: 19.5)
+                Dot(color: "#5396fa", size: 8, x: 12, y: 26)
+                Dot(color: "#9472ee", size: 8, x: 1, y: 19.5)
+                Dot(color: "#eb6ca4", size: 8, x: 1, y: 6.5)
+            }.frame(width: 32, height: 34)
+        }.frame(width: width, height: height).background("secondary@0.14").cornerRadius(12, curve: "continuous")
+        Text(l10n("Telenok.Look.Own")).font(size: 12).color(.secondary).lineLimit(1).textAlign(.center).frame(width: width)
+    }.frame(width: width).pressScale(0.97).onTap { emit("look", "custom") }.accessibility(l10n("VoiceOver.Common.CustomColor"), role: "button").id("look.custom")
+}
+component ModeIcon(id, color) {
+    if id == "system" {
+        Svg("<svg viewBox='0 0 16 16' width='16' height='16'><path fill-rule='evenodd' d='M8 1.5 A6.5 6.5 0 1 0 8 14.5 A6.5 6.5 0 1 0 8 1.5 Z M8 3 A5 5 0 0 1 8 13 Z' fill='currentColor'/></svg>").color(color).frame(width: 16, height: 16)
+    } else if id == "dark" {
+        Svg("<svg viewBox='0 0 16 16' width='16' height='16'><path d='M6.4 1.9 A6.3 6.3 0 1 0 14.1 9.6 A5.2 5.2 0 0 1 6.4 1.9 Z' fill='currentColor'/></svg>").color(color).frame(width: 16, height: 16)
+    } else {
+        Svg("<svg viewBox='0 0 16 16' width='16' height='16'><path d='M8 4.7 A3.3 3.3 0 1 0 8 11.3 A3.3 3.3 0 1 0 8 4.7 Z M7.3 0.8 H8.7 V3 H7.3 Z M7.3 13 H8.7 V15.2 H7.3 Z M0.8 7.3 H3 V8.7 H0.8 Z M13 7.3 H15.2 V8.7 H13 Z M2.4 3.4 L3.4 2.4 L4.95 3.95 L3.95 4.95 Z M11.05 12.05 L12.05 11.05 L13.6 12.6 L12.6 13.6 Z M12.6 2.4 L13.6 3.4 L12.05 4.95 L11.05 3.95 Z M3.95 11.05 L4.95 12.05 L3.4 13.6 L2.4 12.6 Z' fill='currentColor'/></svg>").color(color).frame(width: 16, height: 16)
+    }
+}
+component ModeItem(id, title, width) {
+    let on = data.ready && mode() == id
+    ZStack {
+        Rect().background("accent").cornerRadius(14, curve: "continuous").frame(width: width, height: 28).opacity(on ? 1 : 0).animation(duration: 0.2, curve: "easeOut")
+        HStack(spacing: 6) {
+            ModeIcon(id: id, color: on ? "accentText" : "secondary")
+            Text(title).font(size: 13, weight: .medium).color(on ? "accentText" : "text").lineLimit(1)
+        }.justify(.center).pixelCenter("round")
+    }.frame(width: width, height: 28).pressScale(0.97).onTap { emit("side", id) }.accessibility(title, role: "radioButton", value: on).id("side." + id)
+}
+component Modes(width) {
+    let one = floor((width - 4) / 3)
+    HStack(spacing: 0) {
+        ModeItem(id: "system", title: l10n("Telenok.Look.System"), width: one)
+        ModeItem(id: "dark", title: l10n("EmptyChat.Appearance.Dark"), width: one)
+        ModeItem(id: "light", title: l10n("EmptyChat.Appearance.Light"), width: one)
+    }.padding(h: 2, v: 2).frame(width: width, height: 32).background("secondary@0.14").cornerRadius(16, curve: "continuous").accessibility(l10n("Telenok.Look.Mode"), role: "radioGroup").id("theme_night_mode")
+}
+component Lines(t, width, height) {
+    let k = height / 90
+    ZStack(alignment: .topLeading) {
+        Rect().background(rgba(t.chat)).frame(width: width, height: height)
+        for i in [0, 1] key i {
+            Dot(color: i == 0 ? rgba(t.grey) : rgba(t.accent), size: round(22 * k), x: round(14 * k), y: round((14 + i * 36) * k))
+            Bar(color: i == 0 ? rgba(t.grey) : rgba(t.accent), width: round(width * 0.22), x: round(46 * k), y: round((15 + i * 36) * k), height: max(2.5, 4 * k))
+            Bar(color: rgba(t.text), width: round(width * (i == 0 ? 0.58 : 0.4)), x: round(46 * k), y: round((26 + i * 36) * k), height: max(2.5, 4 * k))
+        }
+    }.frame(width: width, height: height)
+}
+component Bubbles(t, width, height) {
+    let k = height / 90
+    ZStack(alignment: .topLeading) {
+        Rect().background(rgba(t.chat)).frame(width: width, height: height)
+        Rect().background(rgba(t.in)).cornerRadius(11 * k, curve: "continuous").frame(width: round(width * 0.56), height: round(30 * k)).margin(leading: round(14 * k), top: round(10 * k))
+        Bar(color: rgba(t.text), width: round(width * 0.56 - 26 * k), x: round(26 * k), y: round(18 * k), height: max(2.5, 4 * k))
+        Bar(color: rgba(t.grey), width: round(width * 0.28), x: round(26 * k), y: round(28 * k), height: max(2.5, 4 * k))
+        Out(colors: t.out, width: round(width * 0.46), height: round(18 * k), radius: 9 * k, x: width - round(width * 0.46) - round(14 * k), y: round(44 * k))
+        Bar(color: rgba(t.outText), width: round(width * 0.46 - 26 * k), x: width - round(width * 0.46) - round(2 * k), y: round(51 * k), height: max(2.5, 4 * k))
+    }.frame(width: width, height: height)
+}
+
+component Rest() {
+    SectionGap()
+    Card {
+        if data.bubbled {
+            SwitchRow(title: l10n("Telenok.MessageTails"), on: data.tails, id: "telenok_message_tails", enabled: data.ready)
+            RowSeparator()
+            LinkRow(title: l10n("GeneralSettings.ChatBackground"), id: "theme_wallpaper")
+            RowSeparator()
+        }
+        Row(id: "name_color") {
+            RowTitle(text: l10n("Appearance.YourNameColor"))
+            Spacer()
+            if data.nameColor != "" {
+                Image(data.nameColor).frame(width: data.nameColorWidth, height: 24).margin(leading: 6)
+            } else {
+                ShimmerBlock(radius: 6).frame(width: 44, height: 20).margin(leading: 6)
+            }
+        }
+        if isMonochrome(data.parent) {
+            RowSeparator()
+            SwitchRow(title: l10n("Appearance.Settings.Monochrome"), on: monochromeContent(), id: "theme_monochrome_content", enabled: data.ready)
+        }
+    }
+    if isMonochrome(data.parent) { Footer(text: l10n("Appearance.Settings.MonochromeInfo")) }
+    SectionGap()
+    Header(text: l10n("AppearanceSettings.TextSize.Header"))
+    Card {
+        StepSliderRow(value: sizeIndex(), steps: map(fontSizes(), s => ["label": str(s)]), id: "theme_text_size", markers: [11, 15]).id("theme_text_size")
+        if !data.ready {
+            Row(id: "theme_font_family", enabled: false) {
+                RowTitle(text: l10n("Appearance.Settings.Font"))
+                Spacer()
+                ShimmerBlock(radius: 6).frame(width: 54, height: 13)
+                RowNext()
+            }
+        } else {
+            SelectorRow(title: l10n("Appearance.Settings.Font"), value: fontTitle(data.fontFamily), id: "theme_font_family")
+        }
+    }
+    SectionGap()
+    Header(text: l10n("Appearance.Settings.AutoNightHeader"))
+    Card {
+        Row(id: "theme_auto_night") {
+            RowTitle(text: l10n("Appearance.Settings.AutoNight"))
+            Spacer()
+            if !data.ready {
+                ShimmerBlock(radius: 6).frame(width: 60, height: 13).margin(leading: 16)
+            } else {
+                RowValue(text: autoNightTitle()).lineLimit(1).padding(leading: 16)
+            }
+            RowNext()
+        }
+    }
+}

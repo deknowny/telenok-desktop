@@ -1,0 +1,64 @@
+component LookRow() {
+    HStack(spacing: 0) {
+        Spacer().frame(width: 16)
+        if data.ready {
+            for t in tiles() key t.id { Look(t: t, width: 104, height: 74).margin(trailing: 10) }
+            OwnColor(width: 104, height: 74).margin(trailing: 10)
+        } else {
+            for i in [0, 1, 2, 3, 4] key i { ShimmerBlock(radius: 12).frame(width: 104, height: 74).margin(trailing: 10) }
+        }
+        Spacer().frame(width: 6)
+    }
+}
+component Looks() {
+    // In the settings the page itself scrolls: the wheel over the row moves the page. The card of the empty window has nothing else to scroll.
+    if tip {
+        ScrollView(.horizontal, reveal: "look." + (chosen().id ?? "ours")) { LookRow() }.fillWidth().accessibility(l10n("VoiceOver.Common.Theme"), role: "group").id("theme_list")
+    } else {
+        ScrollView(.horizontal, wheel: "horizontal", reveal: "look." + (chosen().id ?? "ours")) { LookRow() }.fillWidth().accessibility(l10n("VoiceOver.Common.Theme"), role: "group").id("theme_list")
+    }
+}
+component View(id, title, on) {
+    HStack(spacing: 10) {
+        ZStack {
+            if id == "lines" { Lines(t: data.look, width: 78, height: 44) } else { Bubbles(t: data.look, width: 78, height: 44) }
+        }.frame(width: 78, height: 44).cornerRadius(9, curve: "continuous").clip()
+        Text(title).font(size: 13, weight: on ? "medium" : "regular").color(on ? "text" : "secondary").lineLimit(1)
+        Spacer()
+        Mark(on: on)
+    }.padding(leading: 6, trailing: 12).frame(height: 56).grow().background(on ? "secondary@0.14" : "clear").cornerRadius(14, curve: "continuous").pressScale(0.98)
+        .onTap { emit("view", id == "bubbles") }.accessibility(title, role: "radioButton", value: on).id("view." + id)
+}
+component Page() {
+    VStack(spacing: 10) {
+        ZStack(alignment: .topLeading) {
+            if data.bubbled { Wallpaper(phase: 0) } else { Rect().background(data.backdrop != nil ? rgba(data.backdrop) : plate()) }
+            // The messages in bubbles take less room than in lines: with the same room for both the page stays where it is when the view changes.
+            if data.ready {
+                VStack(spacing: 0) {
+                    if data.bubbled { Spacer().frame(height: 18) }
+                    Media("appearance.preview:" + str(data.preview)).fillWidth()
+                    if data.bubbled { Spacer().frame(height: 18) }
+                }.fillWidth()
+            } else { Spacer().frame(height: 214) }
+        }.fillWidth().cornerRadius(20, curve: "continuous").clip().accessibility(l10n("AppearanceSettings.ChatPreview.Header")).id("theme_preview")
+        VStack(spacing: 0, alignment: .center) {
+            Spacer().frame(height: 14)
+            Modes(width: 330)
+            Spacer().frame(height: 16)
+            Looks()
+            Spacer().frame(height: 12)
+            HStack(spacing: 10) {
+                if data.ready {
+                    View(id: "bubbles", title: l10n("Telenok.Look.Bubbles"), on: data.bubbled)
+                    View(id: "lines", title: l10n("Telenok.Look.Lines"), on: !data.bubbled)
+                } else {
+                    ShimmerBlock(radius: 14).frame(height: 56).grow()
+                    ShimmerBlock(radius: 14).frame(height: 56).grow()
+                }
+            }.padding(h: 10).fillWidth().accessibility(l10n("EmptyChat.Appearance.ChatMode"), role: "radioGroup").id("theme_chat_mode")
+            Spacer().frame(height: 10)
+        }.fillWidth().background(plate()).cornerRadius(20, curve: "continuous")
+    }.fillWidth()
+}
+component Fitted() { Page().padding(h: tip ? 0 : pageInset) }
