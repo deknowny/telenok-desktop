@@ -1,0 +1,111 @@
+name: telenok-mac-list
+# Every kind of row, the bar and the menu bar, in each look; the build comes from look.yml, the colours and screens from here.
+on:
+  push:
+    branches: [run/mac-fold-before]
+
+permissions:
+  contents: read
+concurrency:
+  group: telenok-mac-list-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stored:
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.find.outputs.branch }}
+      matrix: ${{ steps.which.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The look's files
+        run: |
+          mkdir from
+          for screen in ChatListUI/chatlist.list ChatListUI/main.tabbar ChatListUI/main.shell ChatListUI/chatlist.stories-strip ChatListUI/contacts.list SettingsUI/settings.root; do
+            package="${screen%/*}"; name="${screen#*/}"
+            curl -fsSL --retry 5 --retry-all-errors -m 60 -o "from/$name.loom" "https://raw.githubusercontent.com/TelegramMessenger/Telegram-macOS/46a3378ec0/packages/$package/Sources/$package/Loom/$name.loom"
+          done
+          mkdir looks
+          for one in a a10 b now; do
+            kind="${one%%[0-9]*}"; side="${one#"$kind"}"; [ "$kind" != now ] || kind=
+            python3 mac/looks/make.py from "looks/$one" "$kind" "${side:-20}"
+          done
+          # The list of chats laid out in six ways, without lines and with the iPhone's hairlines; TRIAL is for a build made before them.
+          for one in 1a 1b 2a 2b 3a 3b 4a 4b 5a 5b 6a 6b; do
+            python3 mac/looks/make.py from "looks/$one" "$one"; TRIAL=1 python3 mac/looks/make.py from "looks/t$one" "$one"
+          done
+          TABS_COUNT=24 python3 mac/looks/make.py from looks/count24 b
+          TABS_COUNT=120 python3 mac/looks/make.py from looks/count120 b
+      - uses: actions/upload-artifact@v4
+        with:
+          name: looks
+          path: looks
+      # Words like a.ru, a10.en or built.ru: a folder made above, "built" for the look inside the app, "final" for the same in the newest build for people (then every word is "final").
+      - id: which
+        run: |
+          python3 - "${{ 'before.ru.fold.macos-26' }}" >> "$GITHUB_OUTPUT" <<'P'
+          import json, sys
+          print("matrix=" + json.dumps([dict(zip(("look", "language", "what", "on"), (one.split(".") + ["film", "macos-26"])[:4] if one.count(".") == 1 else (one.split(".") + ["macos-26"])[:4])) for one in sys.argv[1].split("_")]))
+          P
+      - id: find
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+          TELENOK_BUILDS_REPO: ${{ secrets.TELENOK_BUILDS_REPO }}
+          LOOKS: ${{ 'before.ru.fold.macos-26' }}
+        run: |
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes"
+          kind=look; [[ "$LOOKS" != final* ]] || kind=mac; [[ "$LOOKS" != feed* ]] || kind=feed
+          git ls-remote --heads "git@github.com:${TELENOK_BUILDS_REPO:?}.git" "builds/$kind-*" > "$RUNNER_TEMP/heads"
+          which=-1; [[ "$LOOKS" != before* ]] || which=+1  # "before": the first of them, its own look inside, is what people have had till now.
+          branch="$(sed 's|.*refs/heads/||' "$RUNNER_TEMP/heads" | sort -V | tail -n $which | head -1)"
+          rm "$RUNNER_TEMP/id"
+          echo "build ${branch:-is not there yet}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+  shots:
+    needs: [stored]
+    if: needs.stored.outputs.branch != ''
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.stored.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: looks
+          path: looks
+      - name: Take the build from the private repository
+        env:
+          KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+          TELENOK_BUILDS_REPO: ${{ secrets.TELENOK_BUILDS_REPO }}
+          BRANCH: ${{ needs.stored.outputs.branch }}
+        run: |
+          keys="$(mktemp -d)"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$keys/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$keys/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $keys/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$keys/known_hosts -o StrictHostKeyChecking=yes"
+          git clone -q --depth 1 --branch "$BRANCH" "git@github.com:${TELENOK_BUILDS_REPO:?}.git" "$RUNNER_TEMP/build"
+          cd "$RUNNER_TEMP/build"
+          [ -f Telenok-mac-arm64.zip ] || cat Telenok-mac-arm64.zip.part-* > Telenok-mac-arm64.zip
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k Telenok-mac-arm64.zip "$RUNNER_TEMP/app"
+      - name: The list
+        run: |
+          case "${{ matrix.what }}" in store|cards|six|full|many|about|screens|button|feed|pins|fresh|fold) export STORE_SCREEN="1152 720" ;; laptop) export STORE_SCREEN="960 600" ;; esac
+          set +e; source mac/desktop.sh shots; set -e
+          look="${{ matrix.look }}"; case "$look" in built|final|feed|before|after) look=- ;; *) look="looks/$look" ;; esac
+          app="$RUNNER_TEMP/app/Telenok.app"
+          if [[ " about screens " == *" ${{ matrix.what }} "* ]]; then  # The stored build keeps its older number; the next one's is shown.
+            for one in "$app/Contents" "$app/Contents/PlugIns/TelegramShare.appex/Contents"; do plutil -replace CFBundleVersion -string "$(cat mac/build)" "$one/Info.plist"; done
+          fi
+          [ "$look" != looks/native ] || { app=native; look=-; }
+          bash mac/looks/list.sh "$app" "$look" shots "${{ matrix.language }}" "${{ matrix.what }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: list-${{ matrix.look }}-${{ matrix.language }}-${{ matrix.what }}-${{ matrix.on }}
+          path: shots
