@@ -1,0 +1,178 @@
+name: Telenok call table.
+
+# Calls of Telegram's own library with itself and with mthell on bad networks,
+# in network namespaces of the runner (.github/scripts/telenok-call-table.py).
+# No account and no server of ours. mthell's side is a finished program of the
+# closed repository; with it the results go there too, never to an artifact.
+
+on:
+  push:
+    branches: [run/lag-w300]
+
+concurrency:
+  group: telenok-call-table-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+jobs:
+  build:
+    name: The call program
+    if: ${{ '52326668018' == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Image.
+        run: |
+          TAG="centos_env-${{ hashFiles('Telegram/build/docker/centos_env/**') }}"
+          IMAGE="ghcr.io/deknowny/telenok-desktop-build:${TAG:0:24}"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+          echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
+          curl -sSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
+          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+
+      - name: Free up some disk space.
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          tool-cache: true
+
+      - name: Pull the image.
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull -q "$IMAGE"
+
+      # Only read: the full build owns this cache.
+      - name: Restore the build's cache.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: telenok-linux-ccache-stand
+          restore-keys: telenok-linux-ccache-
+
+      - name: Patch tgcalls.
+        # Not as in the app: no echo canceller. Both clients sound all the time here, and it cuts pieces out of that.
+        run: |
+          git -C Telegram/ThirdParty/tgcalls apply "$PWD/.github/patches/tgcalls-public-port.patch"
+          sed -i 's/audioOptions.echo_cancellation = true;/audioOptions.echo_cancellation = false;/' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+          ! grep -n 'audioOptions.echo_cancellation = true;' Telegram/ThirdParty/tgcalls/tgcalls/v2/InstanceV2Impl.cpp
+
+      - name: Build.
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          docker run --rm -u $(id -u) \
+          -v $PWD:/usr/src/tdesktop \
+          -v $CCACHE_DIR:/var/cache/ccache \
+          -e CCACHE_SLOPPINESS=pch_defines,time_macros \
+          $IMAGE \
+          env -u CCACHE_DISABLE bash -c 'cd /usr/src/tdesktop/Telegram &&
+            ./configure.sh -D TDESKTOP_API_TEST=ON -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON &&
+            cmake --build ../out --config Release --target test_telenok_call_stand -- -k 0'
+
+      - name: Take the program.
+        run: |
+          BIN="$(find out -type f -name test_telenok_call_stand -perm -u+x | head -1)"
+          test -n "$BIN"
+          ldd "$BIN" | grep "not found" || true
+          mkdir program
+          strip -o program/test_telenok_call_stand "$BIN"
+
+      - uses: actions/upload-artifact@v7
+        name: Keep the program.
+        with:
+          name: call-program
+          path: program/
+          retention-days: 14
+
+  calls:
+    name: The table, Linux
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || '52326668018' != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Clone.
+        uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        name: The program.
+        with:
+          name: call-program
+          path: program
+          run-id: ${{ '52326668018' || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Take mthell's side.
+        if: ${{ 'stand/peer-w300' != '' }}
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+          PEER: ${{ 'stand/peer-w300' }}
+        run: |
+          (umask 077; printf '%s\n' "$TELENOK_MTHELL_SSH_KEY" > "$RUNNER_TEMP/id")
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/id -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes"
+          git clone -q --depth 1 --branch "$PEER" git@github.com:deknowny/telenok-desktop-builds.git "$RUNNER_TEMP/peer"
+          rm "$RUNNER_TEMP/id"
+          cd "$RUNNER_TEMP/peer"
+          sha256sum -c --quiet SHA256SUMS
+          chmod +x stand_peer
+          echo "PEER_DIR=$RUNNER_TEMP/peer" >> "$GITHUB_ENV"
+          echo "CALL_TABLE_QUIET=1" >> "$GITHUB_ENV"
+
+      - name: Networks.
+        run: |
+          sudo modprobe sch_netem || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)"
+            sudo modprobe sch_netem
+          }
+          ldconfig -p | grep -q libopus.so.0 || {
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq libopus0
+          }
+          chmod +x program/test_telenok_call_stand
+
+      - name: Calls.
+        env:
+          CALL_TABLE_ONLY: ${{ 'tgcalls_loss15-no-relay.0_v13/tgcalls-mthell_loss15-no-relay.1_v13/mthell-tgcalls_lossin15.0_v13' }}
+          CALL_TABLE_CALLS: ${{ '20' }}
+          CALL_TABLE_KEEPS: ${{ inputs.keeps }}
+          CALL_TABLE_OLD_APP: ${{ inputs.old }}
+        run: sudo --preserve-env=CALL_TABLE_QUIET,CALL_TABLE_ONLY,CALL_TABLE_CALLS,CALL_TABLE_KEEPS,CALL_TABLE_OLD_APP python3 .github/scripts/telenok-call-table.py program/test_telenok_call_stand table $PEER_DIR
+
+      # The phone's end of a link is mthell's own test program: its tests run here too, the names only in the closed results.
+      - name: Tests of the phone's end.
+        if: ${{ !cancelled() && 'stand/peer-w300' != '' && 'no' != 'no' }}
+        run: |
+          [ -x "$PEER_DIR/road" ] || exit 0
+          mkdir -p "$RUNNER_TEMP/unit"; code=0
+          (cd "$RUNNER_TEMP/unit"; timeout 600 "$PEER_DIR/road" --test-threads=2 > unit.txt 2>&1) || code=$?
+          sudo cp "$RUNNER_TEMP/unit/unit.txt" table/unit.txt
+          grep -o "^test result: .*passed; [0-9]* failed" "$RUNNER_TEMP/unit/unit.txt" || echo "no result line"
+          exit $code
+
+      - name: Keep the results privately.
+        if: always() && 'stand/peer-w300' != ''
+        env:
+          TELENOK_MTHELL_SSH_KEY: ${{ secrets.TELENOK_MTHELL_BUILDS_KEY }}
+        run: |
+          sudo chown -R "$USER" table
+          .github/scripts/telenok-build-store.sh table table
+
+      - uses: actions/upload-artifact@v7
+        name: Upload the result.
+        if: always() && 'stand/peer-w300' == ''
+        with:
+          name: call-table
+          path: table/
+          if-no-files-found: warn
+          retention-days: 14
