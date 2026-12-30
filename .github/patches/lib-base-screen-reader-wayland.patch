@@ -1,0 +1,16 @@
+diff --git a/base/platform/linux/base_screen_reader_state_linux.cpp b/base/platform/linux/base_screen_reader_state_linux.cpp
+index e0d377d..eecbe19 100644
+--- a/base/platform/linux/base_screen_reader_state_linux.cpp
++++ b/base/platform/linux/base_screen_reader_state_linux.cpp
+@@ -33,8 +33,10 @@ constexpr auto kAlwaysOnEnvironmentVariable
+ 	return qEnvironmentVariableIsSet(kAlwaysOnEnvironmentVariable);
+ }
+ 
++// Telenok: on Wayland too. QAccessible::isActive() is true there for any
++// assistive program, not only for a screen reader.
+ [[nodiscard]] bool UseX11ScreenReaderDetection() {
+-	return ::Platform::IsX11();
++	return true;
+ }
+ 
+ [[nodiscard]] Gio::DBusProxyFlags StatusProxyFlags() {

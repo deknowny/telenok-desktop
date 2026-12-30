@@ -1,0 +1,62 @@
+/*
+This file is part of Telenok, a fork of Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+
+// The size and the place of the bar in Telegram for macOS.
+telenokTabBarHeight: 48px;
+telenokTabBarMaxWidth: 500px;
+telenokTabBarInset: 4px;
+telenokTabBarKey: 44px;
+telenokTabBarMargin: point(20px, 16px);
+// The selected tab with its name, when the bar is not narrower than this.
+telenokTabBarSelected: 136px;
+telenokTabBarNarrow: 230px;
+telenokTabBarOther: 40px;
+telenokTabBarIcon: 30px;
+telenokTabBarTextSkip: 6px;
+telenokTabBarTextPadding: 4px;
+telenokTabBarFont: font(14px semibold);
+telenokTabBarBadgeFont: font(11px bold);
+telenokTabBarBadgeHeight: 18px;
+telenokTabBarBadgePadding: 5px;
+// From the top left corner of the icon's place, when there is no name.
+telenokTabBarBadgeShift: point(17px, -4px);
+telenokTabBarUserpic: 30px;
+telenokTabBarShadow: 36px;
+// Where the list starts to go out, from the bottom.
+telenokTabBarFade: 104px;
+// The icons of Telegram for macOS, 48px with wide fields inside.
+telenokTabBarCalls: icon {{ "telenok/tab_calls", windowFg }};
+telenokTabBarChats: icon {{ "telenok/tab_chats", windowFg }};
+
+// The box about the second layer of encryption.
+telenokLayerLottieSize: 96px;
+telenokLayerLottiePadding: margins(0px, 24px, 0px, 0px);
+telenokLayerTitle: FlatLabel(defaultFlatLabel) {
+	textFg: windowBoldFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(17px semibold);
+	}
+	align: align(top);
+	minWidth: 240px;
+}
+telenokLayerTitleMargin: margins(0px, 10px, 0px, 14px);
+telenokLayerText: FlatLabel(defaultFlatLabel) {
+	minWidth: 20px;
+}
+telenokLayerServers: FlatLabel(telenokLayerText) {
+	textFg: windowSubTextFg;
+}
+telenokLayerTrying: FlatLabel(telenokLayerServers) {
+	align: align(top);
+	minWidth: 240px;
+}
+telenokLayerParagraphMargin: margins(0px, 0px, 0px, 14px);
+telenokLayerIconPosition: point(3px, -1px);
+telenokLayerIconLock: icon {{ "menu/lock", windowActiveTextFg }};
+telenokLayerIconLink: icon {{ "menu/link", windowActiveTextFg }};
